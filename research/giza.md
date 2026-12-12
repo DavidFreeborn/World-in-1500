@@ -20,7 +20,7 @@ Petrie recorded remnants of the top two courses only at the north-east corner. T
 
 On the north face, the model shows an opening beneath paired stone beams and a lower entrance. [Rainer Stadelmann’s illustrated account](https://gizamedia.rc.fas.harvard.edu/documents/stadelmann_treasures_112-137.pdf#page=18) identifies both features. The [University of Memphis](https://www.memphis.edu/egypt/resources/colortour/giza3.php) discusses the traditional attribution of the lower opening. The extent to which either entrance lay exposed in 1500 is uncertain. Their precise outlines, the blocks, gaps, damage and rubble in the model are approximations.
 
-The other pyramids, temples, tombs, settlements and the valley are omitted so the exterior can be seen from any angle. The horizon shows an illustrative desert surface.
+The [neighbouring pyramid and cemeteries](settings.md#giza) help place the building on its plateau. The model leaves out much of the wider complex, nearby settlements and the Nile valley. The desert beyond is illustrative.
 
 ## Human scale
 

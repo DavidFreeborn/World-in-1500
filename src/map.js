@@ -1,5 +1,6 @@
 import {sites} from './sites.js'
 import {geoEqualEarth} from 'd3-geo'
+import {politicalLayer} from './polities.layer.js'
 
 const p=geoEqualEarth().fitWidth(1440,{type:'Sphere'})
 const placement={
@@ -47,26 +48,51 @@ export function setupMap(){
  document.querySelector('#index').innerHTML=sites.map((s,i)=>`<a href="#${s.id}"><span class="key">${i+1}</span><img alt="" src="./plates/${s.id}-small.webp"><span>${s.name}<em>${s.place}</em></span><span aria-hidden="true">→</span></a>`).join('')
  const bigger=document.querySelector('[data-scale=in]'),smaller=document.querySelector('[data-scale=out]'),fit=document.querySelector('[data-scale=fit]')
  let scale=1,dx=0,dy=0,moved=false,loaded=false
+ const layer=politicalLayer({
+   project:p,sites,
+   locate(x=720,y=350.5,requestedWidth=0){
+     const w=frame.clientWidth
+     scale=requestedWidth?Math.min(limit(),Math.max(scale,requestedWidth/w)):1
+     dx=(720-x)*scale*w/1440
+     dy=(350.5-y)*scale*w/1440
+     render()
+   }
+ })
+ // At the highest detail, phones can see the same names as a wide screen.
+ function limit(){return layer.active?Math.max(5,5040/Math.max(285,frame.clientWidth)):5}
  function render(){
-   const maxX=frame.clientWidth*(scale-1)/2,maxY=frame.clientHeight*(scale-1)/2
+   const width=frame.clientWidth
+   if(!width)return
+   scale=Math.min(scale,limit())
+   const taller=layer.active&&width<675&&scale>1
+   const naturalHeight=width*701/1440
+   // A little more room for names when zooming on phones. The paper always
+   // keeps its natural aspect ratio, even while the visible window grows taller.
+   frame.style.height=taller?Math.min(330,naturalHeight*scale)+'px':''
+   const h=frame.clientHeight
+   paper.style.height=taller?naturalHeight+'px':''
+   paper.style.top=taller?(h-naturalHeight)/2+'px':''
+   const maxX=width*(scale-1)/2,maxY=taller?Math.max(0,(naturalHeight*scale-h)/2):h*(scale-1)/2
    dx=Math.max(-maxX,Math.min(maxX,dx));dy=Math.max(-maxY,Math.min(maxY,dy))
    paper.style.transform='translate('+dx+'px,'+dy+'px) scale('+scale+')'
    frame.classList.toggle('enlarged',scale>1)
    svg.style.setProperty('--shrink',1/scale**.76)
-   bigger.disabled=scale>=5;smaller.disabled=scale<=1;fit.disabled=scale===1
+   bigger.disabled=scale>=limit();smaller.disabled=scale<=1;fit.disabled=scale===1
+   if(layer.active)layer.draw(width,h,scale,dx,dy)
    if(!loaded&&scale>1.26){loaded=true;paper.querySelector('img').src='./earth-large.webp'}
  }
  function zoom(s,cx=0,cy=0){
-   const next=Math.max(1,Math.min(5,s))
+   const next=Math.max(1,Math.min(limit(),s))
    dx=cx+(dx-cx)*next/scale;dy=cy+(dy-cy)*next/scale;scale=next
    render()
  }
  bigger.onclick=()=>zoom(scale*1.5)
  smaller.onclick=()=>zoom(scale/1.5)
- fit.onclick=()=>zoom(1)
+ fit.onclick=()=>{layer.clear();zoom(1)}
  frame.addEventListener('keydown',e=>{
+   if(e.target.closest('button')&&e.key===' ')return
    switch(e.key){
-     case 'Home':zoom(1);break
+     case 'Home':layer.clear();zoom(1);break
      case '+':case '=':zoom(scale*1.5);break
      case '-':zoom(scale/1.5);break
      case 'ArrowLeft':dx+=65;break
@@ -92,7 +118,7 @@ export function setupMap(){
    if(e.button!==0)return
    if(touches.size===0)moved=false
    touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
-   if(!e.target.closest('a'))frame.setPointerCapture(e.pointerId)
+   if(!e.target.closest('a,button'))frame.setPointerCapture(e.pointerId)
  })
  frame.addEventListener('pointermove',e=>{
    if(!touches.has(e.pointerId))return
@@ -107,7 +133,10 @@ export function setupMap(){
    else render()
  })
  for(const action of ['pointerup','pointercancel','lostpointercapture'])frame.addEventListener(action,e=>touches.delete(e.pointerId))
- frame.addEventListener('click',e=>{if(moved&&e.detail){e.preventDefault();moved=false}},true)
+ frame.addEventListener('click',e=>{
+   if(moved&&e.detail){e.preventDefault();e.stopPropagation();moved=false;return}
+   if(layer.active&&!e.target.closest('button'))layer.clear()
+ },true)
  frame.addEventListener('wheel',e=>{
    if(!e.ctrlKey&&scale===1)return
    e.preventDefault()

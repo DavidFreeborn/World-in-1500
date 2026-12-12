@@ -44,6 +44,31 @@ function workshop() {
       u += ring1[i].distanceTo(ring1[next])
     }
   }
+  // Unwrap each stone about its vertical axis. Hide the texture seam on
+  // the landward side and share vertices across the weather-rounded edges.
+  function foundation(m, levels, eastBank) {
+    const { p, uv, indices } = batch(m)
+    const start = p.length / 3, count = levels[0].length
+    const seam = Math.round(count * (eastBank ? (levels[0][0].x > 0 ? .5 : 0) : .25))
+    const stride = count + 1
+    let v = 0
+    levels.forEach((ring, i) => {
+      let u = 0
+      if (i) v += ring[seam].distanceTo(levels[i-1][seam])
+      for (let j = 0; j <= count; j++) {
+        const k = (seam + j) % count
+        const { x, y, z } = ring[k]
+        if (j) u += levels[1][k].distanceTo(levels[1][(k + count - 1) % count])
+        p.push(x, y, z)
+        uv.push(u, v)
+        if (!i || !j) continue
+        const a = start + (i - 1) * stride + j - 1, b = a + 1
+        indices.push(a, b, b + stride, a, b + stride, a + stride)
+      }
+    })
+    const top = start + (levels.length - 1) * stride
+    for (let k = 1; k < count - 1; k++) indices.push(top, top + k, top + k + 1)
+  }
   function cap(m, ring) {
     const { p, uv, indices } = batch(m), start = p.length / 3
     const u = ring[1].clone().sub(ring[0]).normalize()
@@ -127,12 +152,12 @@ function workshop() {
     }
     return group
   }
-  return { rand, facet, beam, box, spindle, finish }
+  return { rand, facet, beam, box, spindle, foundation, finish }
 }
 
 export function build({ mat, variant }) {
   const shifted = variant === 'miyakami'
-  const { rand, facet, beam, box, spindle, finish } = workshop()
+  const { rand, facet, beam, box, spindle, foundation, finish } = workshop()
   const timber = mat('wood', 0x875d41, 1.6)
   const honey = mat('wood', 0xa77a54, 1.6)
   const cedar = mat('wood', 0x674533, 1.6)
@@ -140,13 +165,13 @@ export function build({ mat, variant }) {
   const dark = mat('wood', 0x231912, 1.6)
   const black = mat('wood', 0x3f3530, 2, { roughness: .44 })
   const iron = mat('bronze', 0x503e30, .8)
-  const golden = mat('gold', 0xffc553, 1.308, { roughness: .36, metalness: .56 })
-  const gilt = mat('gold', 0xffda76, 1.308, { roughness: .29, metalness: .66 })
-  const ochre = mat('gold', 0xe9a348, 1.308, { roughness: .44, metalness: .57 })
+  const golden = mat('gold', 0xffd05c, 1.308, { roughness: .32, metalness: .61 })
+  const gilt = mat('gold', 0xffe580, 1.308, { roughness: .255, metalness: .71 })
+  const ochre = mat('gold', 0xeaae52, 1.308, { roughness: .41, metalness: .59 })
   const shadow = mat('wood', 0x110d0b, 2)
   const paper = mat('plaster', 0xefe6ce, 2)
-  const stone = [0x696a5b, 0x595951, 0x807969].map(c => mat('stone', c, 1.1))
-  const bark = [0x59483f, 0x57443a, 0x604e45].map(c => mat('wood', c, 1.1))
+  const stone = [0x6f7574, 0x525856, 0x85827b].map(c => mat('stone', c, 1.1))
+  const bark = [0x695d50, 0x65594d, 0x6e5f53].map(c => mat('wood', c, .83))
   const mid = shifted ? black : golden, midTrim = shifted ? black : gilt
   const midShade = shifted ? dark : ochre, topRail = shifted ? black : golden
 
@@ -179,26 +204,27 @@ export function build({ mat, variant }) {
 
   // Low stone bank, individual foundation pads and posts below the veranda.
   function rock(x, y, z, w, h, d) {
-    const c = stone[Math.floor(rand() * stone.length)], n = 8 + Math.floor(rand() * 4)
+    const c = stone[Math.floor(rand() * stone.length)], n = 13 + Math.floor(rand() * 6)
+    const phase = rand() * tau, split = .64 + rand() * .33
     const base = Array.from({ length: n }, (_, i) => {
-      const a = (i + rand() * .45) * tau / n
-      return [Math.cos(a) * (.8 + rand() * .28), -Math.sin(a) * (.8 + rand() * .28)]
+      const a = (i + rand() * .37) * tau / n
+      const r = Math.min(1 + .092 * Math.sin(3 * a + phase), split / Math.max(.1, Math.cos(a - phase)))
+      return [Math.cos(a) * r * (.86 + rand() * .19), -Math.sin(a) * r * (.84 + rand() * .21)]
     })
-    const sx = (rand() - .5) * .41, sz = (rand() - .5) * .4
-    const levels = [[-.62, .87], [-.057, 1.02], [.13, .99], [.405, .77], [.504, .443]].map(([height, r]) =>
+    const sx = (rand() - .5) * .38, sz = (rand() - .5) * .41
+    const layers = [[-.62,.91],[-.15,1.04],[.057,.99],[.248,.94],[.401,.86],[.539,.62],[.604,.38],[.63,.16]]
+    const levels = layers.map(([height, r]) =>
       base.map(([a, b]) => V(x + w * (a * r * (.91 + rand() * .16) + sx * height),
-        y + h * (height + rand() * .108), z + d * (b * r * (.92 + rand() * .15) + sz * height))))
-    levels.forEach((ring, j) => {
-      if (!j) return
-      ring.forEach((p, k) => {
-        const l = (k + 1) % n
-        facet(c, levels[j - 1][k], levels[j - 1][l], ring[l], p, rand(), rand())
-        if (j === levels.length - 1) facet(c, p, ring[l], V(x, y + h * .633, z))
-      })
-    })
+        y + h * (height + (rand() * .069 + sx * b * .39) * r),
+        z + d * (b * r * (.9 + rand() * .185) + sz * height))))
+    foundation(c, levels, Math.abs(x) > 6 && Math.abs(z) < 4.28)
   }
   box(stone[1], 0, -.28, 0, 12.36, .745, 9.18)
   for (const x of series(-6.08, 6.08, 12)) rock(x, -.18, 4.60, .73 + rand() * .24, .75 + rand() * .37, .46 + rand() * .25)
+  for (const x of series(-5.87, 5.87, 18)) {
+    const extent = .29 + .19 * rand()
+    rock(x, -.203, 4.92 + .143 * rand(), extent, .33 + rand() * .28, extent * .78)
+  }
   for (const s of [-1, 1]) {
     for (const z of series(-4.2, 4.25, 10)) rock(s * 6.09, -.15, z, .49, .72 + rand() * .31, .62)
     for (const z of [-rimZ, -2.13, 0, 2.13, rimZ]) {
@@ -869,12 +895,38 @@ export function build({ mat, variant }) {
   phoenix()
 
   const result = finish()
+  const wood = [timber, honey, cedar, teak, dark, black]
   for (const { geometry, material } of result.children) {
-    if (!stone.includes(material)) continue
+    const roof = bark.includes(material), grain = wood.includes(material)
+    if (!stone.includes(material) && !roof && !grain) continue
+    const uv = geometry.attributes.uv
     const pos = geometry.attributes.position, colour = new Float32Array(pos.count * 3)
     for (let i = 0; i < pos.count; i++) {
-      const wet = THREE.MathUtils.smoothstep(pos.getY(i), -.36, -.16)
-      colour.set([.39 + .61 * wet, .47 + .53 * wet, .40 + .60 * wet], i * 3)
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
+      if (roof) {
+        // Long-weathered cypress. Keep the patches of greyed bark
+        // continuous across the separate layers on each slope.
+        const wash = Math.cos(2.5*x+1.8*z+.7*Math.sin(z*3.7))*.36 +
+          Math.sin(3.7*z-1.65*x)*.29 + Math.sin(8.7*y+6.6*x-4.85*z)*.19 +
+          Math.cos(13.3*x+5.61*z+4.13*y)*.17
+        const edge = Math.abs(geometry.attributes.normal.getY(i)) < .41
+        const fade = (edge ? .69 : .93) + .24*wash
+        colour.set([fade,fade+.042*wash,fade+.104*wash], i*3)
+        continue
+      }
+      if (grain) {
+        // The sampled wood grain follows V. The mesher keeps the long
+        // side on U so that the measurement of each beam stays explicit.
+        uv.setXY(i,uv.getY(i),uv.getX(i))
+        const tone = .94 + .083*Math.sin(.71*x+1.4*z+2.08*y) + .043*Math.sin(7.2*x-3*y+.78*z)
+        const dry = .68+.32*THREE.MathUtils.smoothstep(y,-.25,.37)
+        colour.set([tone*dry,tone*dry*1.02,tone*dry*1.11],i*3)
+        continue
+      }
+      const cloud = Math.sin(x*11.2+z*7.3)+.6*Math.cos(z*17.2+y*18.9)+.34*Math.sin(x*30.1-y*23.9)
+      const dry = THREE.MathUtils.smoothstep(y + .034 * cloud, -.302, -.123)
+      const algae = THREE.MathUtils.smoothstep(cloud - y*3, .61, 1.87)
+      colour.set([(.31 + .69 * dry)*(1-.36*algae), .39+.61*dry, (.29 + .71 * dry)*(1-.46*algae)], i * 3)
     }
     geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3))
   }

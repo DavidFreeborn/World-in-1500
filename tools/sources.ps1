@@ -12,14 +12,21 @@ foreach ($layer in 'ne_50m_land','ne_50m_lakes','ne_50m_rivers_lake_centerlines'
 Get-AtlasSource 'https://naturalearth.s3.amazonaws.com/10m_raster/SR_HR.zip' 'SR_HR.zip'
 Get-AtlasSource 'https://api.polyhaven.com/assets?t=textures' 'textures.json'
 Get-AtlasSource 'https://api.polyhaven.com/assets?t=hdris' 'sky.json'
-foreach ($t in 'sandstone_cracks','marble_rock_01','fine_grained_wood','grey_plaster','grass_path_2','sandy_gravel','red_sandstone_pavement','sparse_grass','white_sandstone_blocks_02','belfast_open_field','epping_forest_02','qwantani_afternoon_puresky','kloofendal_38d_partly_cloudy_puresky','qwantani_sunset_puresky') {
+foreach ($t in 'sandstone_cracks','marble_rock_01','fine_grained_wood','grey_plaster','grass_path_2','sandy_gravel','red_sandstone_pavement','sparse_grass','white_sandstone_blocks_02','qwantani_afternoon_puresky','kloofendal_38d_partly_cloudy_puresky','qwantani_sunset_puresky') {
   Get-AtlasSource "https://api.polyhaven.com/files/$t" "$t.json"
   $data = Get-Content -Raw ".cache/$t.json" | ConvertFrom-Json
-  if ($t.EndsWith('puresky') -or $t -in 'belfast_open_field','epping_forest_02') {
+  if ($t.EndsWith('puresky')) {
     Get-AtlasSource $data.hdri.'4k'.hdr.url "$t.hdr"
   } else {
     foreach ($suffix in 'Diffuse','nor_gl') {
       Get-AtlasSource $data.$suffix.'1k'.jpg.url "$t-$suffix.jpg"
     }
   }
+}
+foreach($name in 'pine_tree_01','island_tree_03'){
+ $type = if ($name -eq 'pine_tree_01') {'twig'} else {'leaves'}
+ foreach ($map in 'diff','alpha'){
+   $file = $name+'_'+$type+'_'+$map+'_1k.jpg'
+   Get-AtlasSource "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/$name/$file" $file
+ }
 }

@@ -1,0 +1,59 @@
+/* Both views share the same graticule, scale controls and gestures. */
+.mapHeading{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;margin:9px 0 12px}
+.mapHeading .invitation{margin:0}
+.mapMode{justify-self:start}
+#centreSelect{justify-self:end;width:min(100%,237px);text-overflow:ellipsis}
+.political #viewport{width:100%}
+.political .mapTools{z-index:2}
+#centres{position:absolute;inset:0;pointer-events:none}
+.tool-page #centres .place{
+  position:absolute;left:0;top:0;margin:-13px 0 0 -13px;
+  width:26px;height:26px;min-height:0;overflow:visible;
+  padding:0;border:0;background:none;color:#43281e;
+  pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;
+}
+.place .seal{
+  position:absolute;left:8px;top:8px;width:10px;height:10px;border:2px solid #802f1c;
+  background:#fff8da;box-shadow:0 0 0 1.6px #fffbee;transform:rotate(45deg)
+}
+.place .seal::after{content:'';position:absolute;inset:1.5px;background:#802f1c}
+.placeLabel{
+  position:absolute;white-space:nowrap;font:600 17px/22px var(--tool-serif);
+  paint-order:stroke;-webkit-text-stroke:3.3px #fbf7e8
+}
+.placeLabel i{display:block;font:italic 16px/17px var(--tool-serif)}
+.place:is(:hover,:focus-visible,[aria-expanded=true]){z-index:1}
+.place:is(:hover,:focus-visible,[aria-expanded=true]) .seal{background:#fff8da;transform:rotate(45deg) scale(1.24)}
+.place:is(:hover,:focus-visible,[aria-expanded=true]) .seal::after{inset:0}
+.place:is(:hover,:focus-visible,[aria-expanded=true]) .placeLabel{color:#8e2718;text-decoration:underline;text-underline-offset:3px}
+#placeCard{
+  position:absolute;z-index:2;width:310px;padding:15px 17px 14px;background:var(--paper);
+  border:1px solid #a49b85;box-shadow:0 4px 15px #282e2729;
+  font:18px/1.24 var(--tool-serif)
+}
+#placeDetails h2{font-size:24px;line-height:1.06;margin:0 22px 0 0}
+#placeDetails .seat{font-style:italic;color:var(--accent);font-size:20px;margin:2px 0 8px}
+#placeDetails .related{margin-top:9px;color:var(--accent)}
+#placeDetails .reference{font:13px/1.35 var(--tool-sans);color:var(--muted);margin-top:11px}
+.tool-page #closePlace{
+  position:absolute;top:1px;right:1px;min-height:36px;width:36px;padding:0;
+  border:0;background:none;font-size:23px!important;color:var(--muted)
+}
+.tool-page #closePlace:hover{color:var(--accent)}
+@media(max-width:1020px){
+ .mapHeading{grid-template-columns:1fr auto;gap:7px}
+ .mapHeading .invitation{justify-self:end}
+ .political .invitation{display:none}
+ #centreSelect{width:237px}
+}
+@media(max-width:780px){
+ .mapHeading{display:flex;flex-direction:column;justify-content:center;margin:10px 0}
+ .mapHeading .invitation{margin:0}
+ #centreSelect{width:min(100%,335px)}
+ #placeCard{position:relative;top:auto;left:auto;width:100%;box-shadow:none;padding:10px 4px 7px;border-width:1px 0 0}
+ .political .mapTools::before{content:'Zoom in for more names';font-size:16px}
+ .tool-page #closePlace{width:42px;min-height:42px}
+}
+@media(max-width:380px){
+ .political .mapTools::before{content:'Zoom for more'}
+}

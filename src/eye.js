@@ -1,20 +1,17 @@
 import {Euler,MathUtils,Vector3} from 'three'
 
-// A second navigation mode keeps the eye at a fixed height above the rendered
-// terrain. Its limits leave clearance for projecting stairs, rocks and eaves.
-const limits={
- pisa:[9.5,42],delhi:[8.38,46],chichen:[34.4,60],giza:[117.87,146]
-}
-export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet){
+// Walking follows the ground. Flight keeps the current view direction.
+const limits={pisa:[9.2,48],delhi:[8.12,46],chichen:[34.4,65],giza:[117.87,178]}
+export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet,constrainFlight){
  const stage=canvas.closest('.stage')
  const pad=stage.querySelector('.walk')
  const controls=[...pad.querySelectorAll('[data-walk]')]
- const keys={w:'forward',s:'back',a:'left',d:'right'}
+ const keys={w:'forward',s:'back',a:'left',d:'right',q:'sink',e:'rise'}
  const presses=new Map(),fingers=new Map()
  const attitude=new Euler(0,0,0,'YXZ'),direction=new Vector3()
  const jp=site.id==='kyoto'
  const clamp=MathUtils.clamp
- let active=false,yaw=0,pitch=0,frame=0,last=0
+ let fly=false,sprint=false,active=false,yaw=0,pitch=0,frame=0,last=0
  function turn(){
    pitch=clamp(pitch,-1.495,1.56)
    camera.quaternion.setFromEuler(attitude.set(pitch,yaw,0))
@@ -41,50 +38,79 @@ export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet){
    if(step==='out')zoom(1.25)
    turn()
  }
- function move(right,front){
+ function move(right,front,vertical=0){
    const pos=camera.position
-   let x=pos.x+right*Math.cos(yaw)-front*Math.sin(yaw)
-   let z=pos.z-right*Math.sin(yaw)-front*Math.cos(yaw)
+   const travel=fly?front*Math.cos(pitch):front
+   let x=pos.x+right*Math.cos(yaw)-travel*Math.sin(yaw)
+   let z=pos.z-right*Math.sin(yaw)-travel*Math.cos(yaw)
+   const [floor,human]=feet()
+   if(fly){
+     pos.set(x,pos.y+vertical+front*Math.sin(pitch),z)
+     constrainFlight(true)
+     turn()
+     return
+   }
    if(jp){
-     x=clamp(x,-9.4,9.4);z=clamp(z,8.76,21.5)
+     x=clamp(x,-15,13);z=clamp(z,8.76,25)
    }else{
      const [lo,hi]=limits[site.id]
-     const dist=site.id==='giza'||site.id==='chichen'?Math.max(Math.abs(x),Math.abs(z)):Math.hypot(x,z)
-     const factor=clamp(dist,lo,hi)/Math.max(.01,dist)
-     x*=factor;z*=factor
+     if(['giza','chichen'].includes(site.id)){
+       x=clamp(x,-hi,hi);z=clamp(z,-hi,hi)
+       const wall=site.id==='giza'?lo:Math.min(Math.abs(x),Math.abs(z))<5.12?lo:28.7
+       if(Math.max(Math.abs(x),Math.abs(z))<wall){
+          if(Math.abs(pos.x)>=Math.abs(pos.z))x=Math.sign(pos.x)*wall
+          else z=Math.sign(pos.z)*wall
+       }
+     }else{
+       const dist=Math.hypot(x,z),factor=clamp(dist,lo,hi)/Math.max(.01,dist)
+       x*=factor;z*=factor
+     }
    }
-   const [floor,human]=feet()
-   if(human&&Math.hypot(x-site.figure[0],z-site.figure[2])<.56)return
+   if(human){
+     const dx=x-site.figure[0],dz=z-site.figure[2],d=Math.hypot(dx,dz)
+     if(d<.63&&d>.0001){x=site.figure[0]+dx*.63/d;z=site.figure[2]+dz*.63/d}
+   }
    pos.set(x,jp?site.near[0][1]:floor(x,z)+site.near[0][1],z)
    invalidate()
  }
+ function distance(){
+   const {x,y,z}=camera.position
+   const d=['giza','chichen'].includes(site.id)?Math.max(Math.abs(x),Math.abs(z)):Math.hypot(x,z)
+   const side=site.width*.5*(site.id==='giza'?Math.max(0,1-y/146.6):site.id==='chichen'?Math.max(.26,1-y/36):1)
+   return Math.max(d-side,y-site.height,0)
+ }
+ const speed=()=>fly?clamp(1.8+.26*distance(),2,48):2.25
  function tick(t){
    frame=0
    if(!active||!presses.size)return
-   let dx=0,dz=0
+   let dx=0,dz=0,dy=0
    for(const action of presses.values()){
      if(action==='forward')dz++
      if(action==='back')dz--
      if(action==='right')dx++
      if(action==='left')dx--
+     if(action==='rise')dy++
+     if(action==='sink')dy--
    }
-   if(dx||dz){
-     const d=Math.min(54,t-last)*.00235/Math.hypot(dx,dz)
-     move(dx*d,dz*d)
+   if(dx||dz||dy){
+     const d=clamp(t-last,0,50)*.001*speed()*(sprint?3:1)/Math.hypot(dx,dz,dy)
+     move(dx*d,dz*d,dy*d)
    }
    last=t;frame=requestAnimationFrame(tick)
  }
  function press(key,action){
    if(!active||presses.has(key))return
    presses.set(key,action)
+   tap(action)
    if(!frame){last=performance.now();frame=requestAnimationFrame(tick)}
  }
  function clear(){
    cancelAnimationFrame(frame);frame=0
-   presses.clear();fingers.clear()
+   presses.clear();fingers.clear();sprint=false
  }
  function tap(action){
-   move(action==='left'?-.58:action==='right'?.58:0,action==='forward'?.58:action==='back'?-.58:0)
+   const d=Math.min(1.4,speed()*.053)
+   move(action==='left'?-d:action==='right'?d:0,action==='forward'?d:action==='back'?-d:0,action==='sink'?-d:action==='rise'?d:0)
  }
  for(const b of controls){
    const action=b.dataset.walk
@@ -92,7 +118,6 @@ export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet){
      if(e.button!==0)return
      e.preventDefault()
      b.setPointerCapture(e.pointerId)
-     tap(action)
      press(e.pointerId,action)
    },{signal})
    for(const event of ['lostpointercapture','pointercancel','pointerup']){
@@ -101,12 +126,13 @@ export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet){
    b.addEventListener('click',e=>{if(e.detail===0)tap(action)},{signal})
    b.addEventListener('contextmenu',e=>e.preventDefault(),{signal})
  }
- canvas.addEventListener('keydown',e=>{
-   if(!active||e.ctrlKey||e.metaKey||e.altKey)return
-   const key=e.key.toLowerCase(),action=Object.hasOwn(keys,key)&&keys[key]
-   if(action){e.preventDefault();press(e.code,action)}
- },{signal})
- window.addEventListener('keyup',e=>presses.delete(e.code),{signal})
+ function moveKey(e){
+   const action=keys[e.key.toLowerCase()]
+   sprint=e.shiftKey
+   if(action)press(e.code||e.key,action)
+ }
+ window.addEventListener('keydown',e=>{if(e.key==='Shift')sprint=true},{signal})
+ window.addEventListener('keyup',e=>{presses.delete(e.code||e.key);if(e.key==='Shift')sprint=false},{signal})
  window.addEventListener('blur',clear,{signal})
  canvas.addEventListener('blur',clear,{signal})
  document.addEventListener('visibilitychange',clear,{signal})
@@ -114,7 +140,9 @@ export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet){
  canvas.addEventListener('wheel',e=>{
     if(!active)return
     e.preventDefault()
-    zoom(Math.exp(clamp(e.deltaY*(e.deltaMode?13:1)*.0016,-.27,.27)))
+    const d=clamp(e.deltaY*(e.deltaMode?13:1),-200,200)
+    if(e.ctrlKey)zoom(Math.exp(d*.0016))
+    else move(0,-d*.00225*speed())
  },{passive:false,signal})
  canvas.addEventListener('pointerdown',e=>{
     if(!active||e.button!==0)return
@@ -138,11 +166,18 @@ export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet){
  }
  return {
    get active(){return active},aim,lookAt,
-   set(enabled){
-     active=enabled;orbit.enabled=!enabled;pad.hidden=!enabled
+   moveKey,
+   set(mode){
+     active=mode==='near'||mode==='fly';fly=mode==='fly'
+     orbit.enabled=!active;pad.hidden=!active;pad.dataset.mode=mode
      clear()
+     if(fly){
+       attitude.setFromQuaternion(camera.quaternion,'YXZ')
+       yaw=attitude.y;pitch=attitude.x;turn()
+       return
+     }
      camera.fov=40;camera.updateProjectionMatrix()
-     if(!enabled)return
+     if(!active)return
      const [eye,target]=site.near
      camera.position.fromArray(eye)
      if(camera.aspect<.9)camera.position.z+=(eye[2]-target[2])*(Math.min(1.6,.9/camera.aspect)-1)

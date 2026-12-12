@@ -3,6 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {resources} from './mesh.js'
 import {landscape} from './landscape.js'
 import {ruler} from './ruler.js'
+import {finish} from './finish.js'
 import {contact} from './ground.js'
 import {eyeLevel} from './eye.js'
 
@@ -55,9 +56,11 @@ export async function createViewer(canvas,site,config,signal,report){
  const mobile=matchMedia('(max-width: 730px)').matches
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:false})
  const scene=new T.Scene()
- scene.fog=new T.FogExp2(0xe5ddc8,(site.id==='kyoto'?.312:site.id==='giza'?.346:.405)/site.horizon)
+ scene.fog=new T.Fog(0xe5ddc8,0,site.horizon*2.63)
  const res=resources(signal,renderer.capabilities.getMaxAnisotropy())
+ const render=finish(renderer,res.own,mobile)
  const sky=makeSky(scene,res)
+ const reach={pisa:138,delhi:181,kyoto:54,giza:596,chichen:146}[site.id]
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
@@ -85,18 +88,21 @@ export async function createViewer(canvas,site,config,signal,report){
  source.target.position.set(0,site.height*.43,0)
  const hemi=new T.HemisphereLight(0xc9e6ff,0xe5bd9c,1.18)
  scene.add(source,source.target,hemi)
- let main,person,water,raf=0,alive=true,ready=false,clock=0,motion=false,last=0,preset='home'
+ let main,person,water,setting,raf=0,alive=true,ready=false,clock=0,motion=false,last=0,preset='home'
  let frameTimeout,skyKey=0,rev=0
  const tape=ruler(canvas,camera,signal,()=>[main,...(person.visible?[person]:[])])
  let floor,w=1,h=1
- const eyeMode=eyeLevel(canvas,camera,orbit,site,signal,invalidate,()=>[floor,person.visible])
+ const eyeMode=eyeLevel(canvas,camera,orbit,site,signal,invalidate,()=>[floor,person.visible],constrain)
+ // Only continuous camera input counts towards the frame budget. Ignore
+ // idle time, tab switching, loading the scene and the slower ripple clock.
+ let resolution=1,lastInput=0,movingFrames=0,misses=0,settle=0,still=false
  const cached=new Map(),environments=new Map()
  const observer=new ResizeObserver(resize)
  function dispose(){
    if(!alive)return
    alive=false
    cancelAnimationFrame(raf)
-   clearTimeout(frameTimeout)
+   clearTimeout(frameTimeout);clearTimeout(settle)
    observer.disconnect()
    orbit.dispose();source.shadow.dispose();res.dispose()
    renderer.renderLists.dispose();renderer.dispose()
@@ -105,6 +111,32 @@ export async function createViewer(canvas,site,config,signal,report){
  }
  signal.addEventListener('abort',dispose,{once:true})
  function changedShadow(){renderer.shadowMap.needsUpdate=true;invalidate()}
+ const previous=new T.Matrix4()
+ function budget(t){
+   if(previous.equals(camera.matrixWorldInverse))return
+   if(resolution<1){
+     clearTimeout(settle)
+     if(still){still=false;pixels()}
+     settle=setTimeout(()=>{
+       if(!alive)return
+       still=true
+       pixels()
+       invalidate()
+     },600)
+   }
+   const dt=t-lastInput
+   previous.copy(camera.matrixWorldInverse)
+   lastInput=t
+   if(dt>130||dt<1){movingFrames=misses=0;return}
+   if(dt>26)misses++
+   if(++movingFrames===28){
+      if(misses>=13&&resolution>.59){
+         resolution=Math.max(.57,resolution*.78)
+         pixels()
+      }
+      movingFrames=misses=0
+   }
+ }
  function draw(t){
    raf=0
    if(!alive||!ready)return
@@ -115,9 +147,15 @@ export async function createViewer(canvas,site,config,signal,report){
    }
    last=t
    const d=camera.position.distanceTo(orbit.target)
-   camera.near=eyeMode.active?.055:Math.max(.065,d*.002)
+   camera.near=eyeMode.active?.07:Math.max(.065,d*.0013)
+   // The haze must meet the sky before the outer edge of the ground.
+   scene.fog.near=Math.max(0,camera.position.length()*.88-site.height*.24)
+   scene.fog.far=scene.fog.near+site.horizon*(site.id==='kyoto'?3.12:3.24)
    camera.updateProjectionMatrix()
-   renderer.render(scene,camera)
+   camera.updateMatrixWorld()
+   budget(t)
+   setting?.update(camera,eyeMode.active?null:orbit.target)
+   render(scene,camera)
    tape.draw()
    if(moving){
      clearTimeout(frameTimeout)
@@ -136,32 +174,39 @@ export async function createViewer(canvas,site,config,signal,report){
    if(fit&&preset==='home'){
      const avail=2*Math.tan(T.MathUtils.degToRad(20))*camera.aspect*rel.length()
      factor=Math.max(1,site.span/avail)
-     orbit.maxDistance=Math.max(site.horizon*1.7,rel.length()*factor*1.2)
+     orbit.maxDistance=Math.max(reach,rel.length()*factor*1.09)
    }else if(fit&&camera.aspect<.9)factor=Math.min(1.63,.9/camera.aspect)
    rel.x*=factor;rel.z*=factor
    camera.position.copy(orbit.target).add(rel)
    orbit.update()
    invalidate()
  }
+ function pixels(){
+   const density=Math.min(devicePixelRatio,Math.sqrt((mobile?1.15e6:2.23e6)/(w*h)),2)
+   renderer.setDrawingBufferSize(w,h,density*(still?1:resolution))
+ }
  function resize(){
    w=canvas.clientWidth;h=canvas.clientHeight
    if(!alive||!w||!h)return
-   renderer.setPixelRatio(Math.min(devicePixelRatio,Math.sqrt((mobile?1.15e6:3.2e6)/(w*h)),2))
-   renderer.setSize(w,h,false)
+   pixels()
    camera.aspect=w/h;camera.updateProjectionMatrix()
    if(preset)reposition()
    invalidate()
  }
  // Keep the eye clear of the ground and outside a conservative envelope.
  // The camera can still rise above the terraces and look straight down.
- function constrain(){
+ function constrain(flight=false){
    const eye=camera.position
+   if(flight===true){
+     const limit=Math.max(reach,orbit.maxDistance)+site.width*.26
+     if(eye.length()>limit)eye.setLength(limit)
+   }
    const y=Math.max(.65,eye.y)
    const radiusBySite={
      giza:Math.max(0,(115.3-y*.775)+2),
-     chichen:Math.max(7.15,Math.max(28.6-y*.782,Math.min(33.55-y*.964,Math.abs(eye.x)<5||Math.abs(eye.z)<5?34:0))),
+     chichen:Math.max(8.45,Math.max(28.6-y*.782,Math.min(34.63-y*.964,Math.abs(eye.x)<5||Math.abs(eye.z)<5?34:0))),
      kyoto:Math.max(Math.abs(eye.x)<11.7&&eye.x< -6.33&&y<6?8.78:7.15,y<10?7.35:6.15),
-     delhi:8.67-y*.056,
+     delhi:Math.max(4.75,9.12-y*.058),
      pisa:9.2
    }
    const id=site.id
@@ -178,7 +223,14 @@ export async function createViewer(canvas,site,config,signal,report){
      if(extra<limit-d||d<.05)eye.y=site.height+.76
      else{eye.x+=dx*extra/d;eye.z+=dz*extra/d}
    }
-   eye.y=Math.max(.65,eye.y)
+   const clearance=eyeMode.active?.86:.76
+   const overshoot=Math.max(0,Math.hypot(eye.x,eye.z)-reach*.79)
+   eye.y=Math.max(.65,eye.y,(floor?.(eye.x,eye.z)??0)+clearance,overshoot*.22)
+   if(person?.visible&&eye.y<person.position.y+2){
+     const tx=eye.x-person.position.x,tz=eye.z-person.position.z,l=Math.hypot(tx,tz)
+     if(l<.53){eye.x=person.position.x+.53*(l?tx/l:1);eye.z=person.position.z+.53*(l?tz/l:0)}
+   }
+   if(flight===true)return
    orbit.target.y=T.MathUtils.clamp(orbit.target.y,-.1,site.height+1)
    const k=site.width*.62
    orbit.target.x=T.MathUtils.clamp(orbit.target.x,-k,k)
@@ -232,9 +284,9 @@ export async function createViewer(canvas,site,config,signal,report){
    sky.plate.value=plate
    sky.azimuth.value=Math.atan2(pos.x,pos.z)
    source.position.copy(source.target.position).addScaledVector(pos,radius*2.5)
-   source.color.setHex(warm?0xffbe79:0xffebd3)
+   source.color.setHex(warm?0xffbe79:0xffeddb)
    source.intensity=warm?3.1:3.34
-   hemi.color.setHex(warm?0xffded3:0xc2d9fa)
+   hemi.color.setHex(warm?0xffded3:0xbdd7fb)
    hemi.intensity=warm?.92:1.31
    scene.fog.color.setHex(warm?0xf8bf92:site.id==='giza'?0xefd7b7:0xe5e7de)
    sky.haze.value.copy(scene.fog.color)
@@ -257,6 +309,7 @@ export async function createViewer(canvas,site,config,signal,report){
    resize()
    const outputs=await Promise.all([variant(config.alt),res.model('person-'+site.id),landscape(scene,site,res,mobile),light(config.dusk)])
    if(!alive)return
+   setting=outputs[2].setting
    person=outputs[1];water=outputs[2].water;floor=outputs[2].terrainHeight
    person.position.fromArray(site.figure);person.rotation.y=site.figure[3]
    contact(person,res.own)
@@ -271,7 +324,10 @@ export async function createViewer(canvas,site,config,signal,report){
    report({triangles:renderer.info.render.triangles,calls:renderer.info.render.calls})
    return {
      nudge,light,variant,
-     view(name){preset=name;eyeMode.set(name==='near');reposition()},
+     moveKey:eyeMode.moveKey,
+     view(name){preset=name;eyeMode.set(name);reposition()},
+     setting(show){setting?.set(show);invalidate()},
+     stucco(level){res.retention.value=level;invalidate()},
      human(show){person.visible=show;tape.clear();changedShadow()},
      measure(on){tape.enable(on)},
      play(on){motion=on;invalidate()},

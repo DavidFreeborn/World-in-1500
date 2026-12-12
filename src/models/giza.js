@@ -4,10 +4,17 @@ import {random,quarry} from './masonry.js'
 // Profile from Petrie's NE course levels. Block divisions, chips, displaced stones
 // and the local disturbance around both north-face openings are illustrative.
 export function build({mat}){
- const group=new T.Group(), rand=random(2589)
+ const group=new T.Group(), rand=random(2589),wear=random(4080)
  const stone=mat('stone',0xffffff,2.18)
  const q=quarry(group,stone),{face}=q
  const slope=115.17/146.59
+ // A continuous dark backing behind the joints, including the top course.
+ for(let j=0;j<4;j++){
+   q.turn(j)
+   const a=112.9,b=a-slope*levels.at(-1)
+   q.tint(0x57432f)
+   face([-a,0,a],[a,0,a],[b,levels.at(-1),b],[-b,levels.at(-1),b])
+ }
  const hues=[0xd7bc9a,0xe7d2b6,0xcab295,0xebd1a8,0xe5cfaa,0xe0c5a6,0xe5c59c]
  for(let i=0;i<203;i++){
    const bottom=levels[i],top=levels[i+1],h=top-bottom
@@ -53,8 +60,19 @@ export function build({mat}){
              C[0]-=rand()**2*.124;D[0]+=rand()**2*.132
              A[0]+=rand()**2*.057;B[0]-=rand()**2*.061
              A[1]+=rand()**2*.082;B[1]+=rand()**2*.08
-             face(A,e,belly,left);face(e,B,right,belly)
-             face(left,belly,c,D);face(belly,right,C,c)
+             const weathered=i<6||i<18&&Math.abs(mid)<23
+             const damage=wear()**1.67
+             c[1]-=wear()*.103*damage
+             C[1]-=.167*damage;D[1]-=.14*wear()
+             right[2]+=(.5-wear())*.09;left[2]+=(.5-wear())*.09
+             belly[2]+=(wear()-.33)*.091
+             A[0]+=wear()**3*.12;B[0]-=wear()**3*.12
+             if(weathered){
+               q.patch([A,e,B,left,belly,right,D,c,C],Array.from({length:9},()=>wear()*.177-.11))
+             }else{
+               face(A,e,belly,left);face(e,B,right,belly)
+               face(left,belly,c,D);face(belly,right,C,c)
+             }
              face([l,y,back],A,left,[l,left[1],back],.76)
              face([l,left[1],back],left,D,rearLeft,.8)
              face(B,[x,y,back],[x,right[1],back],right,.79)
@@ -107,6 +125,13 @@ export function build({mat}){
    const x=rand()*229-114,z=114.5+rand()**3*3.3
    const size=.16+(rand()**2)*.92
    const chunk=new T.Mesh(new T.DodecahedronGeometry(size),mat('stone',hues[i%7]))
+   const p=chunk.geometry.attributes.position
+   for(let k=0;k<p.count;k++){
+     const x=p.getX(k),y=p.getY(k),z=p.getZ(k)
+     const f=.94+.18*Math.sin(x*893+y*42+z*276)
+     p.setXYZ(k,f*x,y*f,z*f)
+   }
+   chunk.geometry.computeVertexNormals()
    chunk.position.set(x*Math.cos(theta)+z*Math.sin(theta),-.04,z*Math.cos(theta)-x*Math.sin(theta))
    chunk.scale.set(.83,.47,.67);chunk.rotation.set(rand(),rand(),rand()*.7);group.add(chunk)
  }

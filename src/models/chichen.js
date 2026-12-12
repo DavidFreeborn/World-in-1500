@@ -8,7 +8,7 @@ export function build({mat}){
  const root=new T.Group(), rand=random(1520)
  const wall=quarry(root,mat('ashlar',0xffffff,4.6))
  const skin=quarry(root,mat('stone',0xffffff,1.47))
- const lime=0xdfd2b4,bright=0xefe2be,old=0xc2b59a,stained=0xbbb096
+ const lime=0xe3dbc5,bright=0xefe6ce,old=0xc8bfa8,stained=0xc8c0ae
  function part(parent,geo,m,x,y,z){
     const o=new T.Mesh(geo,m);o.position.set(x,y,z);parent.add(o);return o
  }
@@ -19,11 +19,20 @@ export function build({mat}){
  function course(q,y,top,r,t,col,ledge=0,cap=col){
    for(let i=0;i<4;i++){
      q.turn(i)
-     q.tint(col,.93+rand()*.08,rand()*5,rand()*4)
-     q.face([-r,y,r],[r,y,r],[t,top,t],[-t,top,t])
-     if(ledge>0){
-       q.tint(cap,.96,0,0)
-       q.face([-t,top,t],[t,top,t],[t-ledge,top,t-ledge],[-t+ledge,top,t-ledge])
+     const radius=1.04
+     function rim(d,h,i){
+        const a=i*Math.PI/14,k=d-radius
+        if(d<radius)return [0,h,0]
+        if(i<0)return [-k,h,d]
+        return [k+radius*Math.sin(a),h,k+radius*Math.cos(a)]
+     }
+     for(let i=-1;i<7;i++){
+        q.tint(col,.915+rand()*.078,rand()*5,rand()*4)
+        q.face(rim(r,y,i),rim(r,y,i+1),rim(t,top,i+1),rim(t,top,i))
+        if(ledge>0){
+           q.tint(cap,.96,0,0)
+           q.face(rim(t,top,i),rim(t,top,i+1),rim(t-ledge,top,i+1),rim(t-ledge,top,i))
+        }
      }
    }
  }
@@ -104,6 +113,8 @@ export function build({mat}){
  }
  wall.finish();skin.finish()
  const nearStone=mat('stone',lime,1.1)
+ const stucco=mat('plaster',0xe2d3b8,1.28)
+ const chalk=mat('plaster',0xeee2ce,1.18)
  function carvedHead(x,y,z,scale,atFoot){
    const parent=new T.Group();root.add(parent)
    parent.position.set(x,y,z);parent.scale.setScalar(scale)
@@ -165,17 +176,21 @@ export function build({mat}){
          start=end
        }
      }
-     box(side,(hole+.135)*sign,25.56,z-.45,.275,2.78,1.18,old)
+     box(side,(hole+.135)*sign,25.56,z-.45,.275,2.78,1.18,old).material=stucco
+     const jamb=(hole+.17)*sign
+     box(side,jamb,25.56,z+.14,.33,2.76,.096,old).material=chalk
+     for(const u of [-1,1])box(side,jamb+.13*u,25.56,z+.201,.029,2.75,.026,old)
+     for(let j=0;j<8;j++)box(side,jamb,24.28+j*.353,z+.204,.26,.026,.03,lime)
    }
    if(i>0)box(side,0,25.5,z-2.9,5,2.84,.38,0x5d5143)
-   box(side,0,27.121,z-.35,hole*2+.8,.307,1.13,0x63503b)
+   box(side,0,27.121,z-.35,hole*2+.8,.307,1.13,0x63503b).material=mat('wood',0x6a4934,1.87)
  }
  box(root,0,25.64,1.5,9.3,2.92,.73,0x82715c)
  box(root,0,25.62,1.93,2.34,2.87,.11,0x423a2e)
  for(const sign of [-1,1]){
    const x=1.025*sign
    for(let k=0;k<4;k++){
-     part(root,new T.CylinderGeometry(.35,.35,.619,28),mat('stone',k===1?old:lime,.85),x,24.48+k*.625,5.41)
+     part(root,new T.CylinderGeometry(.35,.35,.619,28),k===1?stucco:chalk,x,24.48+k*.625,5.41)
      for(let n=0;n<4;n++){
        const band=new T.Mesh(new T.TorusGeometry(.349,.012,4,26),nearStone)
        band.rotation.x=Math.PI/2;band.position.set(x,24.305+k*.625+n*.123,5.41);root.add(band)
@@ -203,8 +218,32 @@ export function build({mat}){
       const edge=box(side,x*1.076,29.754,z+.375,w/9*1.076-.01,.511,.505,rand()<.6?old:lime)
       edge.rotation.x=.23
    }
+   // Curled stone crest ornaments. Five across each side follows the
+   // elevation in González de la Mata et al., fig. 4. Survival is unknown.
+   for(let j=-2;j<=2;j++){
+     const x=j*w*.444
+     const edge=box(side,x,30.065,z+.091,.87,.218,.5,stained,.024)
+     box(side,x,30.24,z+.098,.706,.226,.42,old,.038)
+     part(side,new T.CylinderGeometry(.359,.359,.39,24),stucco,x,30.5,z+.1).rotation.x=Math.PI/2
+     const pts=[]
+     for(let k=0;k<=29;k++){
+       const a=k*.31,r=.306-k*.009
+       pts.push(new T.Vector3(x+Math.cos(a)*r,30.5+Math.sin(a)*r,z+.316))
+     }
+     part(side,new T.TubeGeometry(new T.CatmullRomCurve3(pts),33,.039,5),nearStone,0,0,0)
+   }
    // Recess in the centre of the upper frieze
    box(side,0,28.384,z+.123,1.32,1.145,.119,old)
+   // Stylised relief above each portal. No claim of an exact copy.
+   box(side,0,28.406,z+.226,.751,.68,.135,old,.048)
+   for(const f of [-1,1]){
+      box(side,f*.211,28.51,z+.337,.264,.17,.12,stained,.03)
+      part(side,new T.TorusGeometry(.101,.037,7,17),nearStone,f*.207,28.529,z+.402)
+      box(side,f*.201,28.695,z+.357,.322,.069,.125,bright).rotation.z=f*.16
+      for(let k=0;k<4;k++)box(side,(k-1.5)*.116,28.156+f*.042,z+.334,.096,.072,.107,bright)
+   }
+   const nose=new T.CatmullRomCurve3([new T.Vector3(0,28.52,z+.32),new T.Vector3(0,28.432,z+.5),new T.Vector3(0,28.24,z+.552),new T.Vector3(0,28.183,z+.693)])
+   part(side,new T.TubeGeometry(nose,12,.086,9),nearStone,0,0,0)
    for(const s of [-1,1]){
       box(side,s*.473,28.383,z+.207,.173,.939,.165,bright)
       box(side,0,28.377+s*.491,z+.224,1.117,.133,.18,bright)
@@ -213,5 +252,12 @@ export function build({mat}){
  box(root,0,29.167,0,13.74,.167,12.311,bright)
  box(root,0,29.352,0,13.548,.216,12.263,old)
  box(root,0,29.686,0,13.912,.516,12.714,stained)
+ // Match the extents of the temple roof in the published survey.
+ for(const child of root.children){
+   const bounds=new T.Box3().setFromObject(child)
+   if(bounds.min.y<23.96||Math.max(Math.abs(bounds.min.z),Math.abs(bounds.max.z),Math.abs(bounds.min.x),Math.abs(bounds.max.x))>8.2)continue
+   child.position.x*=1.028;child.scale.x*=1.028
+   child.position.z*=1.029;child.scale.z*=1.029
+ }
  return root
 }

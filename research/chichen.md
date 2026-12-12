@@ -12,10 +12,14 @@ A temple stands on a stepped pyramid with a staircase on each face. Beneath it l
 | --- | --- |
 | Base about 55.5 m square | The platform across the bottom of the nine terraces. The stairs project beyond it. |
 | Pyramid about 24 m high | Nine stages with sloping faces. Their rises are equal in the model. |
-| Temple about 6 m high | The combined height of about 30 m includes the temple. |
+| Temple about 6 m high | The roof reaches about 30 m. The model adds about 0.86 m for the carved crest. |
 | North stair and portico | The main entrance faces towards the Sacred Cenote. It faces the viewer in the front elevation. |
 
-The dimensions and the distinction between the two structures follow [Dominique Rissolo and colleagues, 2025, pp. 1303–04, figures 1–4](https://doi.org/10.5194/isprs-archives-XLVIII-M-9-2025-1303-2025). The researchers combine scans from several instruments. The exterior dimensions they give are rounded. We used their published views to estimate the stair projection, temple proportions and terrace setbacks. The atlas does not contain their point clouds.
+The dimensions and the distinction between the two structures follow [Dominique Rissolo and colleagues, 2025, pp. 1303–04, figures 1–4](https://doi.org/10.5194/isprs-archives-XLVIII-M-9-2025-1303-2025). The researchers combine scans from several instruments. The exterior dimensions they give are rounded. We used their published views to estimate the stair projection and terrace setbacks. The atlas does not contain their point clouds.
+
+[María Rocío González de la Mata, Francisco Pérez Ruíz and José Francisco J. Osorio León](https://www.mesoweb.com/Simposio/pdf/33/Gonzalez_de_la_Mata_et_al.2020.pdf#page=4) give a different base of 57.15 × 57.09 m. We retain the 55.5 m figure from Rissolo’s team. This difference is large enough to matter for anyone comparing the base with a plan. The temple above follows the proportions of the 15.20 × 13.65 m building described by González de la Mata and colleagues.
+
+[Their illustrations, figures 3 and 4](https://www.mesoweb.com/Simposio/pdf/33/Gonzalez_de_la_Mata_et_al.2020.pdf#page=10), informed the rounded corners, upper doorways and roof ornaments. The model repeats a row of five carved ornaments around the roof. The number still in place, their height and the carving above each doorway are uncertain. The comparison drawing includes the ornaments.
 
 ## The stairways
 
@@ -25,7 +29,17 @@ The model uses 91 steps on each face. Agustín Peña Castillo recounts how [the 
 
 The 3D view shows the two columns at the temple entrance with their heads, tongues and raised tails. [Scott McAvoy and colleagues, table 1 and figures 2, 5 and 6](https://doi.org/10.15184/aqy.2025.10223) matched displaced fragments to the surviving stone. Their measurements give each column a diameter of about 0.70 m and a height of about 2.5 m. A reconstructed head projects in front of the shaft and a curled tail forms the capital.
 
-The model shows a simplified version of this arrangement on both columns. The two heads at the foot of the stair are separate sculptures. Their carving is also simplified. The date when fragments of the upper columns broke away is unknown. The surviving fabric does not establish the extent of stucco, pigment, erosion or vegetation in 1500. The pale, weathered surface and relatively intact form are illustrative. The plaza, neighbouring buildings, hidden temple and its contents are outside the reconstruction.
+The model shows a simplified version of this arrangement on both columns. The two heads at the foot of the stair are separate sculptures. Their carving is also simplified. The date when fragments of the upper columns broke away is unknown.
+
+## Plaster and colour
+
+What would a visitor at the top of the stairs have seen? González de la Mata and colleagues report Alfred Maudslay’s observation of thick stucco on the jambs and columns. That is good reason to show plaster there. It leaves open the condition of the coating in 1500. We gave the plaster a pale lime colour. The flecks of red on the doorway are an interpretation. We have no colour sample securely dated to that year.
+
+The evidence for red on the ground is more direct. [The INAH and UC San Diego excavation report, operation AC1](https://pages.ucsd.edu/~gbraswel/docs/InformeChichenItza2009UCSD_opt.pdf#page=118), describes a red stucco floor east of the pyramid. The excavators considered crushed ceramic material a likely source of the colour. Several floors succeeded one another. [Landa’s later account, section XLII](https://amatl.com.mx/cronista/diego-de-landa), mentions remnants of lime paving between the buildings. We show a pale surface with patches of red. Neither the extent of that floor nor its exposure in 1500 is known.
+
+Use **Possible finish** to change the amount of stucco on the building. The first view shows a worn coating, particularly on the upper doorway. The other two imagine a more continuous coating and complete exposure of the masonry. The three views share a single geometry and the same plaza. None establishes the colour of the whole pyramid. The wear pattern comes from a texture calculation, independent of the locations of actual finds.
+
+The [surrounding structures](settings.md#chichén-itzá) give an idea of the scale of the plaza. The model leaves the earlier temple inside the pyramid out of view.
 
 ## Human scale
 

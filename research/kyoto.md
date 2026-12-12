@@ -35,3 +35,9 @@ The post spacing comes from [Hirai's comparative table, pp. 92–93](https://dl.
 The models concentrate on the exterior. Neither includes interiors fitted out for worship or the additional boat entrance proposed in [Miyakami’s reconstruction](https://ameblo.jp/orin-pos/entry-12431542258.html). The roof curves, weathering, shoreline and planting are interpretations. The gold texture uses [a modern Kanazawa sheet size of 10.9 cm](https://www.kanazawahaku-giken.jp/pdf/2024/ebook_20241028_En.pdf#page=7) as a craft analogy.
 
 The anonymous 1.70 m figure gives a common scale across the atlas. A [1449 portrait of the Kyoto abbot Keinan Eibun](https://www.metmuseum.org/art/collection/search/78157) offers a contemporary example of the layered robes of a Zen cleric. His height cannot be inferred from the portrait.
+
+## The pond and its islands
+
+From the opposite bank, look for the islands that interrupt the pavilion’s reflection. The [temple’s garden guide](https://www.shokoku-ji.jp/en/kinkakuji/guide/) names the large island Ashihara-jima and gives the present area of Kyōko-chi as about 6,600 m². It also records a restoration of the garden in the Edo period, long after 1500.
+
+The shoreline follows the broad outline and island positions on [Wang and Kunii’s published garden plan, figure 3](https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2025.1594362/pdf#page=7). We used the scale bar and adjusted the outer bank to match the temple’s approximate area. The bank below the building follows the architectural plans. The original water level, depth, individual stones and planting in 1500 remain uncertain. The ripples, water colour and weathering on the stones illustrate a calm day.

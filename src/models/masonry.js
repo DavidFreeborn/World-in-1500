@@ -24,6 +24,23 @@ export function quarry(group,material){
    index.push(n,n+1,n+2)
    if(D){point(D);uv.push(u,v+height);index.push(n,n+2,n+3)}
  }
+ // A grid of adjoining triangles shares vertices across the exposed face.
+ // The normals and stone grain therefore run continuously across it.
+ function patch(points,variation){
+   const start=pos.length/3
+   const [ox,oy]=points[0]
+   for(let i=0;i<points.length;i++){
+     const p=points[i],x=p[0]-ox,y=p[1]-oy
+     point(p);uv.push(u+x,v+y)
+     const k=1+variation[i]
+     color.push(t.r*k,t.g*k,t.b*k)
+   }
+   for(let j=0;j<2;j++)for(let i=0;i<2;i++){
+     const a=start+j*3+i
+     if(i===j)index.push(a,a+1,a+4,a,a+4,a+3)
+     else index.push(a,a+1,a+3,a+1,a+4,a+3)
+   }
+ }
  function finish(){
    if(!index.length)return
    const g=new T.BufferGeometry()
@@ -35,7 +52,7 @@ export function quarry(group,material){
    group.add(new T.Mesh(g,material))
    pos.length=color.length=index.length=uv.length=0
  }
- return {face,finish,
+ return {face,finish,patch,
    turn(s){side=s},
    tint(c,brightness=1,r=0,s=0){t.set(c).multiplyScalar(brightness);u=r;v=s}
  }

@@ -100,6 +100,9 @@ h2{font-size:35px;line-height:1.12;letter-spacing:-.018em}
 .walk{display:grid;grid-template-columns:repeat(3,39px);position:absolute;bottom:15px;left:15px;z-index:2;touch-action:none;user-select:none;-webkit-touch-callout:none}
 .walk button[data-walk]{font-size:19px;padding:0;height:40px;margin:-1px 0 0 -1px;touch-action:none}
 .walk button[data-walk]:active{background:var(--ink);color:var(--paper)}
+.walk:not([data-mode=fly]) [data-walk=rise],.walk:not([data-mode=fly]) [data-walk=sink]{display:none}
+.walk [data-walk=rise]{grid-row:1;grid-column:1;color:var(--accent)}
+.walk [data-walk=sink]{grid-row:1;grid-column:3;color:var(--accent)}
 .walk [data-walk="forward"]{grid-column:2;grid-row:1}
 .walk [data-walk="left"]{grid-column:1;grid-row:2}
 .walk [data-walk="back"]{grid-column:2;grid-row:2}
@@ -207,6 +210,12 @@ h2{font-size:35px;line-height:1.12;letter-spacing:-.018em}
  .compare-title h2{font-size:27px}
  main .tool-methodology{margin-top:14px;padding-top:12px}
  footer{font-size:15px}
+}
+@media(max-width:450px){
+ .view-frame .controls .cluster{display:grid;grid-template-columns:1fr 1fr}
+ .view-frame .controls .cluster button{margin:-1px 0 0 -1px;min-height:37px}
+ .view-frame:fullscreen .controls .cluster,.view-frame.fit .controls .cluster{display:flex;flex-wrap:wrap}
+ .view-frame:fullscreen .controls .cluster button,.view-frame.fit .controls .cluster button{flex:1;padding:3px;font-size:12px!important;line-height:1.14}
 }
 @media(max-width:390px){
  :root{--padding:10px}

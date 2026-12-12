@@ -1,36 +1,79 @@
 import * as T from 'three'
+import {stones} from './ground.js'
 import {MeshoptDecoder as codec} from 'meshoptimizer/decoder'
 
-const normalPower={marble:.115,stone:.67,wood:.44,plaster:.38,ashlar:.96,delhi:.78,gold:.55}
+const normalPower={marble:.22,stone:.67,wood:.44,plaster:.38,ashlar:.96,delhi:.78,gold:.55}
 const mapKind={tile:'stone',bronze:null,plain:null}
 // Fade accumulated dirt up from the ground. Mineral patina is continuous across
 // blocks and uses object metres, independent of the stone or carving UVs.
-function weather(m,map,strength,frequency){
- m.customProgramCacheKey=()=> 'weather'+strength+'x'+frequency
+function weather(m,map,strength,frequency,id,kind,retention){
+ const mineral=['stone','plaster','marble','tile'].includes(kind)
+ const coat=id==='chichen'&&['ashlar','stone','plaster'].includes(kind)
+ const ornament=kind==='plaster'
+ const rock=kind==='ashlar'
+ m.customProgramCacheKey=()=> 'weather'+id+kind+strength+'x'+frequency
  m.onBeforeCompile=s=>{
    s.uniforms.patina={value:map}
    s.uniforms.wear={value:strength}
+   s.uniforms.retention=retention
    s.uniforms.invLength={value:frequency}
-   s.vertexShader='varying vec3 atMetres;\n'+s.vertexShader.replace('#include <begin_vertex>',
+   // At grazing angles a narrow ledge may cover only one of a pixel's
+   // samples. Evaluate the interpolants within the covered triangle.
+   for(const stage of ['fragment','vertex']){
+     const target=stage+'Shader'
+     for(const key of ['color_pars_'+stage,'normal_pars_'+stage]){
+       s[target]=s[target].replace('#include <'+key+'>',T.ShaderChunk[key].replaceAll('varying ','centroid varying '))
+     }
+     s[target]=s[target].replace('varying vec3 vViewPosition;','centroid varying vec3 vViewPosition;')
+   }
+   s.vertexShader='centroid varying vec3 atMetres;\n'+s.vertexShader.replace('#include <begin_vertex>',
      '#include <begin_vertex>\n atMetres=position;')
-   s.fragmentShader='uniform sampler2D patina; uniform float wear; uniform float invLength; varying vec3 atMetres;\n'+s.fragmentShader.replace('#include <map_fragment>',`
-     #include <map_fragment>
+   s.fragmentShader=stones+'\nuniform sampler2D patina; uniform float retention; uniform float wear; uniform float invLength; centroid varying vec3 atMetres;\n'+s.fragmentShader.replace('#include <map_fragment>',`
      vec3 local=atMetres*invLength;
      vec2 pair=(mat3(.8,.19,.47,.06,1.,.11,.47,-.3,.94)*local).xy;
-     float streak=texture2D(patina,vec2(local.x*.48+local.z*.32,local.y*.052)).r;
-     float cloud=texture2D(patina,pair*.13).r;
-     float grit=texture2D(patina,pair*1.41).r;
-     float variegation=mix(streak,cloud,.47)*.79+grit*.21;
+     float cloud=texture2D(patina,pair*.057).r;
+     float grain=texture2D(patina,pair*1.36+.13*cloud).r;
+     float streak=texture2D(patina,vec2(local.x*.48+local.z*.32,local.y*.052)+grain*.018).r;
+     float erosion=texture2D(patina,pair*.27+vec2(.032*grain,.013*streak)).r;
+     float variation=mix(streak,cloud,.53)*.56+grain*.16+erosion*.28;
      float low=1.-smoothstep(.01,1.82,atMetres.y+cloud*.87);
-     float deposit=clamp(1.25-2.15*variegation+.53*low,0.,1.);
-     diffuseColor.rgb *= 1.+wear*(.088-.64*deposit+.30*(grit-.5));
-     diffuseColor.r *= 1.-.092*deposit*wear;
-   `)
+     float deposit=clamp(1.34-2.25*variation+.51*low,0.,1.);
+     float coatAmount=0.;
+     ${coat?`
+       float condition=variation+.085*grain+.042*streak-.094*low+.204*retention;
+       coatAmount=smoothstep(${ornament?'.35,.43':rock?'.447,.521':'.544,.647'},condition);
+       coatAmount*=.965*step(-.9,retention);
+     `:''}
+     ${mineral?`
+       vec3 limestone=patchwork(map,vMapUv);
+       diffuseColor.rgb*=limestone;
+     `:T.ShaderChunk.map_fragment}
+     ${coat?`
+       vec3 plaster=vec3(1.,.972,.941)*(.85+.17*erosion+.25*grain);
+       diffuseColor.rgb=mix(diffuseColor.rgb,plaster*pow(max(vec3(.04),vColor.rgb),vec3(.24)),coatAmount);
+       diffuseColor.rgb*=mix(.79,1.02,coatAmount);
+       diffuseColor.rgb*=1.-.21*(1.-abs(2.*coatAmount-1.));
+       ${ornament?`
+         // Colour was observed here, but no colour chart survives for 1500.
+         float flecks=1.-smoothstep(.351,.397,grain*.46+erosion*.32+streak*.22);
+         diffuseColor.rgb*=mix(vec3(1.),vec3(.75,.325,.187),flecks*.85);
+       `:''}
+     `:''}
+     diffuseColor.rgb *= 1.+wear*(.074-.59*deposit+.36*(grain-.5)+.23*(erosion-.5));
+     diffuseColor.r *= 1.-.109*deposit*wear;
+   `).replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps
+     .replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1. - .92 * coatAmount);')
+     .replaceAll('texture2D( normalMap, vNormalMapUv ).xyz',mineral?'patchwork(normalMap,vNormalMapUv)':'texture2D( normalMap, vNormalMapUv ).xyz'))
+     .replace('#include <roughnessmap_fragment>',`
+       #include <roughnessmap_fragment>
+       roughnessFactor=clamp(roughnessFactor+wear*(erosion-.46)*.27,.14,1.);
+     `)
  }
 }
 export const url=(file)=>import.meta.env.BASE_URL+file
 
 export function resources(signal,maxAnisotropy=4){
+ const retention={value:0}
  const live=new Set(),textures=new Map(),bitmaps=new Set()
  let dead=false
  function own(thing){
@@ -83,8 +126,8 @@ export function resources(signal,maxAnisotropy=4){
    const items=parts.map(async({kind,step,opts,count,triangles,bytes:[a,b]})=>{
      const start=offset;offset+=a+b
      const material=await surface(kind,opts)
-     const wear={chichen:.92,giza:.89,delhi:.49,pisa:.45,kyoto:.25,miyakami:.25}[id]
-     if(wear&&kind!=='plain'&&kind!=='gold')weather(material,await texture('patina'),wear,id==='giza'?.48:1)
+     const wear={chichen:.92,giza:.89,delhi:.85,pisa:.64,kyoto:.25,miyakami:.25}[id]
+     if(wear&&kind!=='plain'&&kind!=='gold')weather(material,await texture('patina'),wear,id==='giza'?.55:1,id,kind,retention)
      const data=new Uint8Array(count*16), indices=new Uint32Array(triangles*3)
      codec.decodeVertexBuffer(data,count,16,raw.subarray(start,start+a))
      codec.decodeIndexBuffer(new Uint8Array(indices.buffer),indices.length,4,raw.subarray(start+a,start+a+b))
@@ -114,7 +157,7 @@ export function resources(signal,maxAnisotropy=4){
    group.add(...await Promise.all(items))
    return group
  }
- return {own,texture,surface,model,dispose(){
+ return {own,texture,surface,model,retention,dispose(){
    dead=true
    live.forEach(t=>t.dispose())
    bitmaps.forEach(x=>x.close())

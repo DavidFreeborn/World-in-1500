@@ -5,6 +5,7 @@ import {gunzipSync} from 'node:zlib'
 import {MeshoptDecoder} from 'meshoptimizer/decoder'
 import {geoEqualEarth} from 'd3-geo'
 import {sites} from '../src/sites.js'
+import {centres} from '../src/polities.js'
 import {levels} from '../src/data/courses.js'
 
 await MeshoptDecoder.ready
@@ -23,6 +24,19 @@ test('Earth registration, distinct sites and NE course heights',()=>{
   assert.ok(levels.slice(1).every((n,i)=>n>levels[i]&&n-levels[i]<1.5))
   assert.ok(Math.abs(levels[70]-2237.7*.0254)<.0001)
   assert.ok(Math.abs(levels.at(-1)-5451.8*.0254)<.0001)
+})
+test('Each political centre has coordinates, a distinct seat and a documented source',()=>{
+  const notes=readFileSync('research/polities.md','utf8')
+  const projection=geoEqualEarth().fitWidth(1440,{type:'Sphere'})
+  assert.equal(centres.length,35)
+  assert.equal(new Set(centres.map(x=>x.seat)).size,centres.length)
+  for(const {seat,coords,source,url,text,at} of centres){
+    const [x,y]=projection(coords)
+    assert.ok(x>=0&&x<=1440&&y>=0&&y<=701,seat)
+    assert.ok(at>=0&&source&&text.length>30,seat)
+    assert.equal(new URL(url).protocol,'https:')
+    assert.ok(notes.includes(url),seat)
+  }
 })
 for(const {id,height} of [...sites,{id:'miyakami',height:14},...sites.map(s=>({id:'person-'+s.id,height:1.7}))]){
  test(id+' web mesh decodes in bounds and agrees with the orthographic drawing',()=>{

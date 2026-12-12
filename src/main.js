@@ -36,7 +36,9 @@ function launch(site,signal){
         <canvas aria-label="3D reconstruction of ${site.name}. Arrow keys rotate and tilt. Use plus and minus to zoom, Home to reset." tabindex="0"></canvas>
         <div id="measureText" role="status" hidden></div>
         <div class="loading" role="status">Loading 3D model…</div>
-        <div class="walk" role="group" aria-label="Move at eye level" hidden>
+        <div class="walk" role="group" aria-label="Move around the building" hidden>
+          <button data-walk="rise" aria-label="Fly up" title="Fly up">↥</button>
+          <button data-walk="sink" aria-label="Fly down" title="Fly down">↧</button>
           <button data-walk="forward" aria-label="Move forward" title="Move forward">↑</button>
           <button data-walk="left" aria-label="Move left" title="Move left">←</button>
           <button data-walk="back" aria-label="Move back" title="Move back">↓</button>
@@ -55,20 +57,23 @@ function launch(site,signal){
           <button data-pose="home">Full view</button>
           <button data-pose="near">${jp?'Pond view':'Ground level'}</button>
           <button data-pose="close">${site.detail}</button>
+          <button data-pose="fly" title="Move freely from this position">Fly</button>
         </div>
         <div class="options">
           <button id="tape" aria-pressed="false" title="Measure a straight line on the model">Measure</button>
           <label><input type="checkbox" id="show" checked> Person</label>
+          ${jp?'':'<label title="Approximate neighbouring structures"><input type="checkbox" id="setting" checked> Setting</label>'}
           <label><input type="checkbox" id="dusk"> Sunset</label>
           ${jp?'<label class="ripple"><input type="checkbox" id="ripple"> Ripples</label>':''}
         </div>
       </div>
     </div>
-    <div class="support"><span>Drag to rotate · Scroll or pinch to zoom · Double-click a detail to centre it</span><button id="reset">Reset view</button></div>
+    <div class="support"><span>Drag to orbit · Scroll to zoom · Double-click to centre · Fly with W A S D</span><button id="reset">Reset view</button></div>
     <div class="site-notes">
        <div><h3>${site.period}</h3><p>${site.intro}</p></div>
        <div><h3>${fmt(site.height)} high</h3><p>${site.caveat} <button class="text-link" id="evidence">Evidence and sources</button></p>
-       ${jp?`<label class="interpret">Reconstruction <select id="alt"><option value="standard">Based on pre-fire surveys</option><option value="miyakami">Miyakami’s interpretation</option></select></label>`:''}</div>
+       ${jp?`<label class="interpret">Reconstruction <select id="alt"><option value="standard">Based on pre-fire surveys</option><option value="miyakami">Miyakami’s interpretation</option></select></label>`:''}
+       ${id==='chichen'?`<label class="interpret">Possible finish <select id="stucco"><option value="0">Worn stucco</option><option value="1">More stucco surviving</option><option value="-1">Exposed stone</option></select></label>`:''}</div>
     </div>`
  const stage=$('.stage'),frame=$('.view-frame'),canvas=stage.querySelector('canvas'),notice=$('.loading')
  const poster=stage.querySelector('.poster')
@@ -95,20 +100,30 @@ function launch(site,signal){
  const label=canvas.getAttribute('aria-label')
  let eye=false
  function setPose(pose){
-   eye=pose==='near'
+   const fly=pose==='fly'
+   eye=pose==='near'||fly
    api?.view(pose)
-   guide.textContent=eye?'Drag to look around · Move with the arrows on the left or W A S D · Scroll or pinch to zoom':normalGuide
-   canvas.setAttribute('aria-label',label+(eye?' Use W, A, S and D to move at eye level.':''))
+   guide.textContent=eye?'Drag to look · Arrows on the left or W A S D to move · '+(fly?'E up, Q down · Shift to move faster':'Scroll to move · Pinch or use + and − to zoom'):normalGuide
+   canvas.setAttribute('aria-label',label+' W, A, S and D to move. E to ascend, Q to descend. Shift for faster movement.')
    poses.forEach(b=>marked(b,b.dataset.pose===pose))
    if(eye)canvas.focus({preventScroll:true})
  }
  for(const b of poses)b.onclick=()=>setPose(b.dataset.pose)
  for(const b of host.querySelectorAll('[data-step]'))b.onclick=()=>{api?.nudge(b.dataset.step);custom()}
  $('#reset').onclick=()=>setPose('home')
+ // Movement works from every viewpoint and after using the toolbar.
+ window.addEventListener('keydown',e=>{
+   if(!api||e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented||!['w','a','s','d','q','e'].includes(e.key.toLowerCase()))return
+   if(e.target.closest?.('select,textarea,input[type=text],#methodology,[contenteditable=true]')||window.scrollY>stage.offsetTop+stage.clientHeight)return
+   e.preventDefault()
+   if(!eye||('qe'.includes(e.key.toLowerCase())&&padMode()!=='fly'))setPose('fly')
+   api.moveKey(e)
+ },{signal})
+ function padMode(){return stage.querySelector('.walk').dataset.mode}
  function custom(e){if(!eye&&e?.key!=='Home')poses.forEach(b=>marked(b,false))}
  for(const type of ['pointerdown','wheel','keydown'])canvas.addEventListener(type,custom,{signal})
  function disabled(state){
-    for(const b of host.querySelectorAll('.scene-tools button,.controls button,.controls input,#reset,#alt'))b.disabled=state
+    for(const b of host.querySelectorAll('.scene-tools button,.controls button,.controls input,#reset,#alt,#stucco'))b.disabled=state
  }
  disabled(true)
  function error(e){
@@ -147,6 +162,8 @@ function launch(site,signal){
       api.measure(on)
       if(on)canvas.focus({preventScroll:true})
    }
+   if(id==='chichen')$('#stucco').onchange=e=>api.stucco(+e.target.value)
+   if(!jp)$('#setting').onchange=e=>api.setting(e.target.checked)
    $('#show').onchange=e=>api.human(e.target.checked)
    $('#dusk').onchange=e=>guarded(()=>api.light(e.target.checked))
    if(jp){
