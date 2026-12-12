@@ -1,0 +1,32 @@
+# El Castillo, Chichén Itzá
+
+In 1500 the political centre of northern Yucatán had long since shifted away from Chichén Itzá. People still had reasons to visit. [Research on the afterlives of Maya cities](https://www.cambridge.org/core/journals/latin-american-antiquity/article/vibrant-maya-ruins-community-territorialization-in-ake-yucatan-mexico/3E50A898F53EE584E0EB34F241BD81F8) identifies Chichén Itzá as a place of pilgrimage in the Postclassic period. Whether anyone maintained all four sides of the pyramid at the turn of the sixteenth century remains an open question.
+
+The site marker is at [20.68289° N, 88.56861° W](https://www.openstreetmap.org/?mlat=20.68289&mlon=-88.56861#map=18/20.68289/-88.56861). Mexico’s National Institute of Anthropology and History (INAH) gives a [history of the site](https://lugares.inah.gob.mx/es/node/4335) and [dates the temple to the ninth to twelfth centuries](https://www.inah.gob.mx/foto-del-dia/el-castillo-de-chichen-itza-arquitectura-astronomia-y-tiempo). The broad date range allows for disagreement over the development of the city.
+
+## Shape and scale
+
+A temple stands on a stepped pyramid with a staircase on each face. Beneath it lies an earlier temple and pyramid. The exterior model follows the dimensions of the outer structure.
+
+| Feature | Basis in the evidence |
+| --- | --- |
+| Base about 55.5 m square | The platform across the bottom of the nine terraces. The stairs project beyond it. |
+| Pyramid about 24 m high | Nine stages with sloping faces. Their rises are equal in the model. |
+| Temple about 6 m high | The combined height of about 30 m includes the temple. |
+| North stair and portico | The main entrance faces towards the Sacred Cenote. It faces the viewer in the front elevation. |
+
+The dimensions and the distinction between the two structures follow [Dominique Rissolo and colleagues, 2025, pp. 1303–04, figures 1–4](https://doi.org/10.5194/isprs-archives-XLVIII-M-9-2025-1303-2025). The researchers combine scans from several instruments. The exterior dimensions they give are rounded. We used their published views to estimate the stair projection, temple proportions and terrace setbacks. The atlas does not contain their point clouds.
+
+## The stairways
+
+The model uses 91 steps on each face. Agustín Peña Castillo recounts how [the excavators adjusted the west stair](https://arqueologiamexicana.mx/mexico-antiguo/el-castillo-de-chichen-itza) to match the count recorded by the Spanish friar Diego de Landa. Rissolo and colleagues caution that much of the surviving terrace and stair geometry dates from twentieth-century restoration. A regular flight is one way to represent the architectural design. It cannot establish how many treads were intact in 1500.
+
+## The serpent columns
+
+The 3D view shows the two columns at the temple entrance with their heads, tongues and raised tails. [Scott McAvoy and colleagues, table 1 and figures 2, 5 and 6](https://doi.org/10.15184/aqy.2025.10223) matched displaced fragments to the surviving stone. Their measurements give each column a diameter of about 0.70 m and a height of about 2.5 m. A reconstructed head projects in front of the shaft and a curled tail forms the capital.
+
+The model shows a simplified version of this arrangement on both columns. The two heads at the foot of the stair are separate sculptures. Their carving is also simplified. The date when fragments of the upper columns broke away is unknown. The surviving fabric does not establish the extent of stucco, pigment, erosion or vegetation in 1500. The pale, weathered surface and relatively intact form are illustrative. The plaza, neighbouring buildings, hidden temple and its contents are outside the reconstruction.
+
+## Human scale
+
+The figure wears a light mantle secured at the shoulders, a waist cloth with hanging ends, and sandals. [Landa’s account of clothing in Yucatán](https://amatl.com.mx/cronista/diego-de-landa) describes the garments and ways of fastening them. A Spanish cleric writing after the conquest offers only indirect evidence for 1500. The border colour, hair, pose and precise arrangement of the cloth are interpretations.
