@@ -8,7 +8,7 @@ Explore eight monuments as they may have looked around 1500. Turn a building in 
 
 ## Exploring the buildings
 
-Open a numbered marker or its illustration to explore a building. The [map](research/regions.md) shows 44 political areas and 25 cultural regions. Turn either layer off to see more of the underlying terrain. Select an area or use **Find a region** for a closer look. The shading is approximate.
+Open a numbered marker or its illustration to explore a building. The [map](research/regions.md) shows 44 political areas and 25 cultural regions. Turn either layer off to see more of the underlying terrain. Select an area or use **Find a region** to read a short account and follow its source. The shading is approximate.
 
 - **Orbit** turns around the building. Drag to rotate, scroll or pinch to zoom, and double-click a detail to centre it. **Full view** returns to the starting point. **Aerial** shows the site from above.
 - **Walk** starts at the entrance. Drag right to look right. W and S move forward and back, A and D move sideways. You can also hold down the arrows on the screen. In Kyoto, **Pond view** takes you across the water.
@@ -37,7 +37,7 @@ Each building raises a different question about the year 1500. The notes link to
 
 At El Castillo, change **Possible finish** to compare different amounts of surviving plaster. The roofline stands about 30 m above the ground. The model allows just under another metre for the carved crest.
 
-Kyoto offers two interpretations. Switch between them below the viewer. The comparison use the version based on the pre-fire surveys.
+Kyoto offers two interpretations. Switch between them below the viewer. The comparison uses the version based on the pre-fire surveys.
 
 The models reconstruct exteriors. The simpler buildings around them give a sense of distance and position. The stonework, finishes, figures, lighting and landscapes include artistic interpretation. The map uses modern physical geography in the equal-area [Equal Earth projection](https://equal-earth.com/equal-earth-projection.html). It omits modern state borders and lakes classified as reservoirs. Coasts and waterways have changed over five centuries.
 
@@ -56,6 +56,7 @@ For a static build and local checks, run the following from the repository root.
 npm run build
 npm test
 node tools/check.mjs
+node tools/check-regions.mjs
 node tools/travel.mjs
 ```
 

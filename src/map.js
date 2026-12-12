@@ -52,11 +52,13 @@ export function setupMap(){
    const width=frame.clientWidth
    if(!width)return
    scale=Math.min(scale,limit())
-   const taller=width<675&&scale>1
+   const compact=matchMedia('(max-height:530px) and (orientation: landscape)').matches
+   const taller=width<675&&scale>1&&!compact
    const naturalHeight=width*701/1440
    // A little more room for names when zooming on phones. The paper always
    // keeps its natural aspect ratio, even while the visible window grows taller.
-   frame.style.height=taller?Math.min(Math.max(naturalHeight,Math.min(innerHeight*.34,330)),naturalHeight*scale)+'px':''
+   const space=innerHeight-frame.getBoundingClientRect().top+scrollY-240
+   frame.style.height=taller?Math.min(Math.max(naturalHeight,Math.min(innerHeight*.34,330,space)),naturalHeight*scale)+'px':''
    const h=frame.clientHeight
    frame.closest("#map").style.setProperty("--map-h",h+"px")
    paper.style.height=taller?naturalHeight+'px':''
@@ -79,6 +81,7 @@ export function setupMap(){
  smaller.onclick=()=>zoom(scale/1.5)
  fit.onclick=()=>{layer.clear();zoom(1)}
  frame.addEventListener('keydown',e=>{
+   if(e.ctrlKey||e.metaKey||e.altKey)return
    if(e.target.closest('button')&&e.key===' ')return
    switch(e.key){
      case 'Home':layer.clear();zoom(1);break
@@ -127,7 +130,7 @@ export function setupMap(){
    if(!e.target.closest('a,button,[data-region]'))layer.clear()
  },true)
  frame.addEventListener('wheel',e=>{
-   if(!e.ctrlKey&&scale===1&&document.documentElement.scrollHeight>innerHeight+2)return
+   if(e.ctrlKey||e.metaKey||scale===1&&document.documentElement.scrollHeight>innerHeight+2)return
    e.preventDefault()
    const b=frame.getBoundingClientRect()
    zoom(scale*Math.exp(-e.deltaY*.0025),e.clientX-b.x-b.width/2,e.clientY-b.y-b.height/2)

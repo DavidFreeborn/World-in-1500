@@ -10,6 +10,7 @@ import {terrain} from '../src/landscape.js'
 import {terrainMaterials} from '../src/data/land.js'
 import {sites} from '../src/sites.js'
 import {centres} from '../src/polities.js'
+import {regionNote} from '../src/regionNotes.js'
 import {build as heketa} from '../src/models/tonga.js'
 import {levels} from '../src/data/courses.js'
 
@@ -163,6 +164,18 @@ test('Map layers retain finite projected polygons and documented source joins',(
    assert.ok(name&&x>=0&&x<=1440&&y>=0&&y<=701)
    assert.ok(d.startsWith('M')&&d.endsWith('Z')&&!/NaN|Infinity/.test(d),name)
    if(entry!==null)assert.ok(centres[entry]?.url,name)
+ }
+})
+
+test('Every mapped region has its own history and a source',()=>{
+ const rows=readJSON('public/atlas/regions.json')
+ const texts=new Set()
+ for(const row of rows){
+   const {text,source,url}=regionNote(row)
+   assert.ok(text&&source&&url,row.name)
+   assert.equal(new URL(url).protocol,'https:',row.name)
+   assert.ok(!texts.has(text),row.name)
+   texts.add(text)
  }
 })
 

@@ -124,12 +124,16 @@ export function build({mat}){
    const j=i%4,theta=j*Math.PI/2
    const x=rand()*229-114,z=114.5+rand()**3*3.3
    const size=.16+(rand()**2)*.92
-   const chunk=new T.Mesh(new T.DodecahedronGeometry(size),mat('stone',hues[i%7]))
+   const chunk=new T.Mesh(new T.DodecahedronGeometry(size,size>.37?1:0),mat('stone',hues[i%7]))
    const p=chunk.geometry.attributes.position
+   // A continuous cut shared by neighbouring facets. The upper limit
+   // exposes a flatter fracture plane on the larger fragments.
+   const phase=i*2.399963
    for(let k=0;k<p.count;k++){
      const x=p.getX(k),y=p.getY(k),z=p.getZ(k)
-     const f=.94+.18*Math.sin(x*893+y*42+z*276)
-     p.setXYZ(k,f*x,y*f,z*f)
+     const f=.92+.12*Math.sin(phase+x*9+y*3+z*6)+.075*Math.sin(x*26-y*15+z*21)
+     const cut=size*(.58+.17*Math.cos(phase))+.18*x-.24*z
+     p.setXYZ(k,f*x,Math.min(cut,y*f),z*f)
    }
    chunk.geometry.computeVertexNormals()
    chunk.position.set(x*Math.cos(theta)+z*Math.sin(theta),-.04,z*Math.cos(theta)-x*Math.sin(theta))

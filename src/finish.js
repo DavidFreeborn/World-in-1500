@@ -31,9 +31,18 @@ export function finish(renderer,own,small){
        float z=texture2D(zBuffer,p).r;
        return planes.x/(1.-z*planes.y);
      }
-     float horizon(vec2 delta,float currentDepth,float radius){
-       float h=currentDepth-metric(vUv+delta*inverseSize);
-       return h*inversesqrt(h*h+radius*radius)*(1.-smoothstep(radius*2.,radius*6.,abs(h)));
+     // Use the neighbour on the same surface to estimate its tangent.
+     // A silhouette should not leave a dark band on the distant ground.
+     float slope(vec2 axis,float z){
+       float a=metric(vUv+axis)-z,b=z-metric(vUv-axis);
+       return abs(a)<abs(b)?a:b;
+     }
+     float horizon(vec2 delta,float z,float radius,vec3 normal){
+       vec2 p=vUv+delta*inverseSize;
+       float dh=(z-metric(p))/radius;
+       float rise=dot(normal,vec3(normalize(delta),dh));
+       float reach=1.-smoothstep(1.45,4.,abs(dh));
+       return max(0.,rise*inversesqrt(1.+dh*dh)-.07)*reach;
      }
      void main(){
        vec3 colour=texture2D(frame,vUv).rgb;
@@ -42,13 +51,15 @@ export function finish(renderer,own,small){
          float z=metric(vUv),stepMetres=metres*z;
          float blend=1.-smoothstep(fade.x,fade.y,z);
          vec2 axis=vec2(.809017,.587785);
+         vec3 normal=normalize(vec3(slope(vec2(inverseSize.x,0.),z),
+                                    slope(vec2(0.,inverseSize.y),z),stepMetres));
          float shadow=0.;
          if(blend>0.)for(int i=0;i<6;i++){
            float t=(float(i)+1.)*.166667;
            float width=1.6+min(18.,1.44/stepMetres)*t*t;
            vec2 o=axis*width;
            float d=width*stepMetres;
-           shadow+=max(0.,horizon(o,z,d)+horizon(-o,z,d)-.09);
+           shadow+=horizon(o,z,d,normal)+horizon(-o,z,d,normal);
            axis=mat2(.36236,-.93204,.93204,.36236)*axis;
          }
          colour*=max(.52,1.-.124*shadow*blend);

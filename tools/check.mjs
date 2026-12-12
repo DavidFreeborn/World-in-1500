@@ -47,6 +47,13 @@ async function snap(p,name){
      row.querySelector('a').hash.slice(1),Number(row.querySelector('.compare-number').textContent)
    ]))
    for(const [id,n] of key)assert.equal(sites[n-1]?.id,id,'Use the same number as the map')
+   if(spatial&&await p.locator('#plot').getAttribute('data-overlay')==='false'){
+     const labels=await p.locator('#plot [data-label]').evaluateAll(markers=>markers.map(marker=>{
+       const box=marker.getBoundingClientRect(),plot=marker.closest('#plot').getBoundingClientRect()
+       return [marker.dataset.label,Number(marker.textContent),box.left>=plot.left&&box.right<=plot.right&&box.top>=plot.top&&box.bottom<=plot.bottom]
+     }))
+     assert.deepEqual(labels,key.map(pair=>[...pair,true]),name+' must identify each building inside the plot')
+   }
  }
  const metrics=await p.evaluate(()=>({w:innerWidth,box:document.documentElement.clientWidth,content:document.documentElement.scrollWidth,top:scrollY}))
  assert.ok(metrics.box>=metrics.content-1,JSON.stringify(metrics))
@@ -105,6 +112,33 @@ async function comparisons(p){
  await p.waitForFunction(n=>+document.querySelector('#plot canvas').dataset.ppm>n,before.ppm)
  await p.click('[data-camera=fit]')
  await p.waitForFunction(n=>+document.querySelector('#plot canvas').dataset.ppm===n,before.ppm)
+ // Pan to the far right at high magnification. The overlay should still
+ // open centred, and closing it should recover the exact previous frame.
+ for(let i=0;i<4;i++)await p.click('[data-camera=in]')
+ await click('overlay')
+ const stack=await digest(p)
+ await click('overlay')
+ const centre=await digest(p)
+ await p.keyboard.down('Shift')
+ try{
+   for(let i=0;i<2;i++){
+     await p.mouse.move(b.x+b.width*.94,b.y+b.height*.5)
+     await p.mouse.down()
+     await p.mouse.move(b.x+b.width*.16,b.y+b.height*.5,{steps:3})
+     await p.mouse.up()
+   }
+ }finally{await p.keyboard.up('Shift')}
+ // Shift-drag leaves the canvas's keyboard focus ring visible. Put focus
+ // on the same control for both screenshots to compare every plot pixel.
+ await p.locator('[data-option=overlay]').focus()
+ const end=await digest(p),zoomed=await scale()
+ assert.notEqual(end,centre)
+ await click('overlay')
+ assert.equal(await digest(p),stack,'The stack must stay centred after panning the row')
+ assert.equal((await scale()).ppm,zoomed.ppm)
+ await click('overlay')
+ assert.equal(await digest(p),end,'Closing overlay must restore the panned row')
+ await p.click('[data-camera=fit]')
  await click('choose')
  assert.equal(await p.locator('#selection input').count(),sites.length)
  for(const id of ['giza','pisa','delhi'])await p.uncheck('#selection input[value='+id+']')
@@ -130,7 +164,11 @@ async function comparisons(p){
    const ruler=await scale()
    const image=await digest(p)
    await turn.click()
-   assert.notEqual(image,await digest(p))
+   // Playwright captures the toolbar over the canvas. Exclude button hover
+   // from both the rotation and exact frame restoration comparisons.
+   await p.mouse.move(0,0)
+   const turned=await digest(p)
+   assert.notEqual(image,turned)
    assert.deepEqual(await scale(),ruler)
    assert.deepEqual(await p.locator('#compare-key a').allTextContents(),names)
    const view=await canvas.getAttribute('data-yaw')
@@ -152,6 +190,7 @@ async function comparisons(p){
    await click(option)
    await pressed(option,mode==='detail')
    await stable()
+   assert.equal(await digest(p),turned,mode+' toggle must restore the prior frame')
  }
  await click('all')
  await click('choose')
@@ -244,8 +283,16 @@ try{
      await p.waitForSelector('.loading',{state:'hidden'})
      if(id!=='chichen')assert.notEqual(scene,await digest(p))
      await snap(p,'setting-'+id)
+     await p.click('[data-pose=aerial]')
+     await p.waitForTimeout(120)
+     await canvas.screenshot({path:root+'setting-aerial-'+id+'.png'})
      await p.uncheck('#setting')
      await p.waitForSelector('#settingNote',{state:'hidden'})
+     await p.waitForSelector('.loading',{state:'hidden'})
+     const restored=await digest(p)
+     await p.click('[data-pose=aerial]')
+     assert.equal(await digest(p),restored,id+' should reframe when surroundings change in Aerial')
+     await p.click('[data-pose=home]')
    }else assert.equal(await p.locator('#setting').count(),0)
    if(id==='chichen'){
      const worn=await digest(p)
@@ -400,6 +447,10 @@ try{
    await off.click('#compareLink')
    await off.waitForSelector('#plot[data-view="front"][aria-busy="false"] img')
    await snap(off,'fallback-compare')
+   const firstPlate=off.locator('#plot[aria-busy="false"] img[src$="/giza-front.webp"]')
+   const plateWidth=await firstPlate.evaluate(img=>img.style.width)
+   await off.click('[data-option=overlay]')
+   assert.equal(await firstPlate.evaluate(img=>img.style.width),plateWidth,'Static overlay must keep the same scale')
    // The static fallback still supports close crops and plan views.
    await off.click('[data-option=detail]')
    await off.waitForSelector('#plot[aria-busy="false"] .slice')
@@ -407,6 +458,7 @@ try{
    await off.click('[data-mode=plan]')
    await off.waitForSelector('#plot[aria-busy="false"] img[src$="-plan.webp"]')
    assert.equal(await off.locator('#plot img[src$="-plan.webp"]').count(),5)
+   assert.equal(await off.locator('[data-option=human]').getAttribute('aria-pressed'),'false')
    await off.close()
    // Hold one mesh while switching views. An earlier request must never
    // replace the most recent choice or mount a second canvas.

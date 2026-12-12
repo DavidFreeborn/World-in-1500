@@ -1,18 +1,8 @@
-import {centres} from './polities.js'
+import {regionNote} from './regionNotes.js'
 import './polities.css'
 
-const commentary={
-  34:['Brothers ruled the two territories separately in 1500. John Albert was king of Poland while Alexander was grand duke of Lithuania. The source gives only their combined outer limit.','Polish constitutional history','https://bip.brpo.gov.pl/pliki/12289971420.pdf#page=73'],
-  44:['The churches of Lalibela had already been standing for centuries when the Portuguese embassy reached the Ethiopian highlands in the 1520s.','Francisco Álvares','https://www.gutenberg.org/files/72622/72622-h/72622-h.htm#Page_129'],
-  47:['Khami was the centre of Torwa power. The Mutapa state lay closer to the Zambezi. The hatching marks a broad region containing several political traditions.','Metropolitan Museum of Art','https://www.metmuseum.org/ko/toah/ht/08/afa.html'],
-  64:['Husain Shah ruled an independent Bengal from 1494 to 1519. The shading covers part of the lower Ganges region.','India c. 1500','https://themaparchive.com/product/india-c-1500/'],
-  65:['The Tibetan plateau and the Himalayan valleys were home to many polities. In central Tibet the Gelug school of Buddhism was gaining influence.','Metropolitan Museum of Art','https://www.metmuseum.org/fr/toah/ht/08/ssh.html'],
-  78:['The Triple Alliance demanded tribute from cities across central Mexico. Its lands were discontinuous. Even Tlaxcala, close to the Valley of Mexico, remained independent. The colour marks the heartland.','Metropolitan Museum of Art','https://www.metmuseum.org/de/toah/ht/08/canm.html'],
-  211:['Ayutthaya lay on the river plain of the Chao Phraya. Farther north, the kings of Lanna ruled from Chiang Mai. The two kingdoms repeatedly went to war.','UNESCO','https://whc.unesco.org/en/tentativelists/6003/']
-}
 const palette=['#cb623e','#519483','#8b79a6','#ce9531','#588ab1']
 const $=s=>document.querySelector(s)
-const source='https://github.com/aourednik/historical-basemaps/tree/2bc211ee968eef5706857a171e68c199ae47c80f'
 export function politicalLayer({project,sites,locate}){
  const card=$('#placeCard'),select=$('#regionSelect'),ink=$('#boundaries')
  const pins=sites.map((s,i)=>({p:project(s.coords),id:s.id,g:document.querySelectorAll('.pin>g')[i]}))
@@ -32,17 +22,25 @@ export function politicalLayer({project,sites,locate}){
     const r=places.find(p=>p.id===id)
     if(!r)return
     selected=r
-    const [text,sourceName,url]=commentary[r.id]||[]
-    const info=text?{text,source:sourceName,url}:centres[r.entry]
+    const info=regionNote(r)
     const label=r.c==null?'Cultural region':r.focus?'Political heartland':'Political geography'
     r.toggle.checked=true
     r.shape.classList.add('active')
     select.value=id
-    $('#placeDetails').innerHTML=`<small>${label} · c. 1500</small><h3 id="placeName">${r.name}</h3>`+
-       (info?`<p>${info.text}</p><a href="${info.url}" target="_blank" rel="noopener">${info.source} ↗</a>`:
-       `<p>${r.c==null?'The hatching groups communities across a broad area. They could speak different languages and govern themselves independently.':'The tint shows an approximate extent of political power. Authority could be shared, disputed or exercised through local rulers.'}</p><a href="${source}" target="_blank" rel="noopener">Historical basemaps ↗</a>`)
+    const element=(tag,text)=>{
+      const el=document.createElement(tag)
+      el.textContent=text
+      return el
+    }
+    const link=(source,url)=>Object.assign(element('a',source+' ↗'),{href:url,target:'_blank',rel:'noopener noreferrer'})
+    const details=$('#placeDetails'),name=element('h3',r.name)
+    name.id='placeName'
+    details.replaceChildren(element('small',label+' · c. 1500'),name,element('p',info.text),link(info.source,info.url))
+    if(info.also)details.append(' · ',link(...info.also))
     card.hidden=false
-    if(focus)locate(r.x,r.y,Math.max(r.min,2140))
+    card.scrollTop=0
+    // Use enough of the available map to see even the smallest tints.
+    if(focus)locate(r.x,r.y,Math.max(r.min,2140,r.focus?19000/r.focus[0]:0))
     if(last)draw(...last)
  }
  $('#closePlace').onclick=()=>{clear();select.focus({preventScroll:true})}
@@ -57,6 +55,7 @@ export function politicalLayer({project,sites,locate}){
  function draw(w,h,scale,dx,dy){
    last=[w,h,scale,dx,dy]
    const span=w*scale,k=span/1440,sx=w*.5-720*k+dx,sy=h*.5-350.5*k+dy
+   if(selected)card.classList.toggle('left',sx+selected.x*k>w*.55)
    const used=[]
    const allOff=!states.checked&&!cultures.checked
    $('#ink').classList.toggle('physical',allOff)
@@ -78,7 +77,9 @@ export function politicalLayer({project,sites,locate}){
      const hw=r.width/2+3
      let printed=false
      if(on&&span>=Math.max(600,at[r.id]??r.min)&&x>=0&&x<w&&y>=0&&y<h){
-       for(const [ox,oy] of [[0,0],...offsets[r.id]||[]]){
+       const tiny=r.focus&&r.focus[0]*k<18
+       const positions=tiny?[[0,-26],[0,26],...offsets[r.id]||[]]:[[0,0],...offsets[r.id]||[]]
+       for(const [ox,oy] of positions){
          const tx=x+ox,ty=y+oy
          if(tx<hw||tx>w-hw||ty<10||ty>h-10)continue
          if(used.some(([u,v,a,b])=>Math.abs(u-tx)<a+hw&&Math.abs(v-ty)<b+9))continue

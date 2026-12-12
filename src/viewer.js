@@ -390,7 +390,8 @@ export async function createViewer(canvas,site,config,signal,report){
         if(!alive)return
         setting=context.setting
         tape.clear()
-        if(!eyeMode.active)constrain()
+        if(preset==='aerial')reposition()
+        else if(!eyeMode.active)constrain()
         else if(show&&setting){
           const p=camera.position
           if(setting.nav.blocked(p)){

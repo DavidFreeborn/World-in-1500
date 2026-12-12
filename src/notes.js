@@ -39,7 +39,7 @@ const entries={
  ]
 }
 export function chapter(s){
- return `<details id="notes-${s.id}"><summary>${s.name}, ${s.place}</summary><p><b>${s.period} · ${s.height} m high</b></p><p>${s.intro} ${s.caveat}</p>${entries[s.id].map(x=>'<p>'+x+'</p>').join('')}<p>${ref(repo+s.id+'.md','Detailed reconstruction notes and references')}</p></details>`
+ return `<details id="notes-${s.id}"><summary>${s.name}, ${s.place}</summary><p><b>${s.period} · Model height about ${s.height} m</b></p><p>${s.intro} ${s.caveat}</p>${entries[s.id].map(x=>'<p>'+x+'</p>').join('')}<p>${ref(repo+s.id+'.md','Detailed reconstruction notes and references')}</p></details>`
 }
 export function notes(){
  return `<p>What might a visitor have seen around 1500? Each reconstruction starts with the dimensions of a surviving building, an excavation or a measured drawing. We then ask which parts were already there, which were added later and what has since disappeared.</p>
@@ -48,11 +48,13 @@ export function notes(){
  ${sites.map(chapter).join('')}
  <h3>Comparing sizes</h3>
  <p>Drag sideways to turn all the buildings together. The ruler stays fixed as they turn. Parallel projection keeps a distant building at the same scale as a near one. Looking down shortens the apparent height of every building equally. Choose <b>Front</b> to read heights against the metre scale.</p>
- <p>The ruler measures a straight line between two points on the model, even when the line passes through a wall. The result depends on where you click and on the assumptions behind the model. Front and overhead views use the same three-dimensional models. Select <b>First 5 metres</b> to compare the people, steps and entrances at ground level.</p>
+ <p>You can turn the same three-dimensional models in <b>Front</b> and <b>From above</b>. Select <b>First 5 metres</b> to compare people, steps and entrances at ground level. <b>Overlay</b> aligns the centres of the buildings. Switch it off to return to the previous view.</p>
  <p>Each figure stands 1.70 m tall including headwear. This is a fixed reference for comparison. Clothing draws on period paintings and written accounts, sometimes from a neighbouring region. The poses, colours and individual features are illustrative.</p>
+ <p>When viewing a single building, choose <b>Measure</b> and select two points. The result gives the straight-line distance between them, even if the line passes through a wall. It depends on where you click and on the assumptions behind the model.</p>
  <h3>Reading the map</h3>
  <p>Each numbered marker corresponds to a model below the map. The ${ref('https://equal-earth.com/equal-earth-projection.html','Equal Earth projection')} preserves relative areas. Direction and distance vary with position. The grid marks 15° intervals.</p>
  <p>The map shows a selection of states and cultural regions. Colour gives a rough indication of political control. Where it fades away, only the heartland is shown. Hatching groups communities that could have different languages and rulers. An unshaded area may have been home to many states. Zoom in for more names or select a region to read about it.</p>
+ <p>Each note describes a particular place, community or event. Some traditions span centuries. The evidence can tell us that people settled in a region without telling us which settlements they occupied in 1500.</p>
  <p>The outlines adapt André Ourednik’s ${ref('https://github.com/aourednik/historical-basemaps','Historical Basemaps')}. They are too general to settle who controlled a town or where a frontier ran. See the ${ref(repo+'regions.md','selection and corrections')}, ${ref('./atlas/README.txt','data credits')} and ${ref('./atlas/COPYING.txt','GPL version 3')}.</p>
  <p>Modern ${ref('https://www.naturalearthdata.com/downloads/50m-physical-vectors/','Natural Earth physical geography')} and ${ref('https://www.naturalearthdata.com/downloads/10m-raster-data/10m-shaded-relief/','shaded relief')} provide a reference for location. The map omits lakes classified as reservoirs. Coastlines, river channels, ice and lake levels have changed since 1500.</p>
  <details><summary>Materials and credits</summary>

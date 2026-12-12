@@ -263,8 +263,9 @@ export function build({mat}){
   for(const h of [-1,1]){
    face(gold,min(h*w,h*(w-.34)),max(h*w,h*(w-.34)),10.105,11.804,0,'vine')
   }
-  // Rain outlets, conventionally placed above every second pier.
-  for(const j of [-2.5,-.5,.5,2.5]){
+  // Six outlets between the seven bays, following Bozkurt's description.
+  // Transfer of the later spacing to the medieval fabric is conjectural.
+  for(const j of [-2.5,-1.5,-.5,.5,1.5,2.5]){
    const x=(i===0&&j===-2.5)?-6.766:j*pitch
    block(marble(cream),x,9.43,.113,.46,.319,.255)
    block(iron(slate),x,9.491,.507,.254,.112,1.03)

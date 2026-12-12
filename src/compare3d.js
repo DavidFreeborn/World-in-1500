@@ -92,6 +92,7 @@ export function createComparison(room,signal,unavailable){
  const shadow=sun.shadow
  let items=[],raf=0,w=0,h=0,view,rows
  let yaw=homeYaw,ppm=1,dx=0,dy=0,unit=1
+ let otherPan={dx:0,dy:0,ppm:1}
  let options={mode:'3d'},dirty=true
 
  signal.addEventListener('abort',()=>{
@@ -178,9 +179,21 @@ export function createComparison(room,signal,unavailable){
    view=layout(w,h,items,options.mode)
    ppm=view.ppm
    dx=dy=0
+   otherPan={dx:0,dy:0,ppm}
    camera.position.set(0,Math.sin(view.tilt)*unit*2,Math.cos(view.tilt)*unit*2)
    camera.up.set(0,Math.cos(view.tilt),-Math.sin(view.tilt))
    camera.lookAt(0,0,0)
+   dirty=true
+ }
+ // The row and the overlay have different centres. Reusing the row's pan
+ // can put the whole stack off screen after zooming in on an end building.
+ // Each layout remembers its own offset in metres, with a shared zoom.
+ function switchLayout(){
+   const previous={dx,dy,ppm}
+   const ratio=ppm/otherPan.ppm
+   dx=otherPan.dx*ratio
+   dy=otherPan.dy*ratio
+   otherPan=previous
    dirty=true
  }
  function guides(){
@@ -326,14 +339,15 @@ export function createComparison(room,signal,unavailable){
        items=next
        for(const m of items)scene.add(m.group)
      }
-     if(options.mode!==state.mode||reset)yaw=state.mode==='3d'?homeYaw:0
+     const refit=reset||options.mode!==state.mode
+     if(refit)yaw=state.mode==='3d'?homeYaw:0
      const detail=state.mode==='detail'
      for(const b of room.querySelectorAll('[data-camera=in],[data-camera=out]'))b.disabled=detail
-     if(options.overlap!==state.overlap)dirty=true
+     if(view&&!changed&&!refit&&options.overlap!==state.overlap)switchLayout()
      options={...state}
      if(!view||changed)resize()
      else{
-       if(reset)fit()
+       if(refit)fit()
        cancelAnimationFrame(raf)
        draw()
      }

@@ -1,4 +1,4 @@
-#map{height:var(--available);display:flex;flex-direction:column;justify-content:space-evenly}
+#map{position:relative;height:var(--available);display:flex;flex-direction:column;justify-content:space-evenly}
 #map .chart{width:min(100%,calc((var(--available) - 70px - var(--shelf)) * 2.053));min-width:220px;max-width:100%}
 #map{--shelf:clamp(89px,13.3dvh,154px)}
 .mapHeading{display:flex;align-items:center;gap:19px;padding:7px 0;justify-content:center}
@@ -28,8 +28,9 @@
 #map #index a span:last-child{margin:0}
 #map #index img{width:65%;height:max(28px,calc(var(--shelf) - 69px));object-fit:contain}
 #map .key{position:absolute;border:1px solid #af8774;border-radius:50%;width:21px;height:21px;display:grid;place-items:center;font:500 12px var(--tool-sans);left:6%;top:12%}
-#placeCard{position:absolute;right:0;top:2px;max-height:95%;overflow:auto;width:min(338px,100%);background:var(--paper);border:1px solid var(--rule);padding:14px 23px 17px;font-size:18px;line-height:1.29;box-shadow:1px 5px 20px #30241322}
-#placeCard h3{font-size:24px;line-height:1.06;margin:.3em 10px .33em 0}
+#placeCard{position:absolute;right:0;top:56px;max-height:calc(100% - var(--shelf) - 72px);overflow:auto;width:min(338px,37%);background:var(--paper);border:1px solid var(--rule);padding:14px 23px 17px;font-size:18px;line-height:1.29}
+#placeCard.left{left:0;right:auto}
+#placeCard h3{font-size:24px;line-height:1.06;margin:.3em 25px .33em 0}
 #placeCard small,#placeCard a{font:13px/1.3 var(--tool-sans);color:var(--accent)}
 #placeCard p{margin-bottom:8px}
 #map #closePlace{position:absolute;right:5px;top:5px;font-size:25px!important;padding:0;width:36px;border:0;background:none}
@@ -50,14 +51,13 @@
  #map #index a{font-size:clamp(15px,3.9vw,19px);gap:4px}
  #map .mapTools{margin:4px 0}
  #map #regionSelect{max-width:54%;min-height:35px}
- #map #placeCard{max-height:min(316px,60dvh);z-index:3}
  #lettering span{font-size:15px}
  #map .key{font-size:11px;width:16px;height:16px;border:none}
 }
 @media(max-width:530px){
  #map .mapTools{justify-content:flex-end}
  #map .mapHeading{position:relative}
- #map #regionSelect{position:absolute;left:0;top:calc(100% + var(--map-h) + 5px);z-index:2;min-height:40px}
+ #map #regionSelect{position:absolute;left:0;top:calc(100% + var(--map-h) + 4px);z-index:3;min-height:40px;max-width:min(54%,100% - 138px)}
  #map .mapTools button{min-height:40px}
  #map #index a{grid-template-columns:auto 21% 1fr}
  #map .mapHeading label{min-height:32px}
@@ -84,7 +84,6 @@
 }
 @media(max-width:530px){
  #map #index a{padding-right:5px}
- #map #placeCard{max-height:min(280px,var(--map-h))}
 }
 @media(max-height:530px) and (orientation:landscape){
  #map .mapHeading{flex-wrap:nowrap}
@@ -106,3 +105,23 @@
 #lettering span{z-index:1;pointer-events:auto;cursor:pointer}
 #lettering span:hover{text-decoration:underline;text-underline-offset:2px}
 #map .mapTools,#placeCard{z-index:2}
+/* Put the reading pane in the space normally used by the monument key.
+   The selected region, scale controls and region menu stay in view. */
+@media(max-width:780px),(max-height:530px) and (orientation:landscape){
+ #map #placeCard:not([hidden])+#index{display:none}
+ #map #placeCard{position:relative;inset:auto;width:100%;min-height:0;max-height:none;overscroll-behavior:contain;border:0;border-top:1px solid var(--rule);padding:9px 10px 10px;font-size:17px}
+ #map #placeCard h3{font-size:22px;margin-block:4px}
+ #map #placeCard p{margin-bottom:5px}
+ #map #closePlace{top:0;right:0}
+}
+@media(max-width:780px) and (min-height:531px), (max-width:530px) and (orientation:portrait){
+ #map:has(#placeCard:not([hidden])){height:var(--available);justify-content:flex-start}
+ #map:has(#placeCard:not([hidden])) .chart{margin:0 auto;flex-shrink:0}
+ #map #placeCard{flex:1}
+}
+@media(max-height:530px) and (orientation:landscape){
+ #map #placeCard{height:100%;padding:6px 7px;font-size:16px}
+ #map #placeCard small{display:block;padding-right:28px}
+ #map #index a{grid-template-columns:18px minmax(0,1fr);justify-items:start;grid-template-rows:auto}
+ #map #index a span:last-child{width:auto}
+}

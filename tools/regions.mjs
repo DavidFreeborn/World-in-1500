@@ -2,7 +2,7 @@
 // See public/atlas/README.txt for the edition, licence and source.
 import fs from 'node:fs'
 import {gzipSync,gunzipSync} from 'node:zlib'
-import {geoEqualEarth,geoPath,geoBounds,geoCentroid} from 'd3-geo'
+import {geoEqualEarth,geoPath,geoBounds,geoCentroid,geoContains} from 'd3-geo'
 const path='public/atlas/'
 fs.mkdirSync(path,{recursive:true})
 const input=path+'world-1500.geojson.gz'
@@ -17,6 +17,9 @@ select(12,(_,k)=>k===1) // the source assigns all Ireland to England
 select(205,(_,k)=>k!==3) // Naples was fought over separately
 select(200,([lon,lat])=>lon>0||(lon>-26&&lat>61&&lat<68)) // Scandinavia, the Faroes and Iceland
 select(30,(_,k)=>k!==2) // no attribution of western Borneo to Melaka
+// Keep Euboea, Anatolia and the Balkans. The source assigns Rhodes
+// and the central Cyclades to the Ottomans decades too early.
+select(225,(_,k)=>[14,17,18].includes(k))
 // Order encodes lettering priority. Long names are broken only where necessary.
 // Id, atlas title, shorter lettering, colour, text reference, anchor, map width.
 const states=[
@@ -28,10 +31,10 @@ const states=[
  [225,'Ottoman Empire','Ottoman',2,21,[33,40]],
  [41,'Mamluk Sultanate','Mamluks',4,7,[30,26]],
  [61,'Aq Qoyunlu','Aq Qoyunlu',0,22,[50,34]],
- [34,'Poland and Lithuania under separate rulers','Poland · Lithuania',3,null,[27,52],1380],
+ [34,'Poland and Lithuania under separate rulers','Poland · Lithuania',3,null,[25.2,52.8],1380],
  [204,'Timurid realms','Timurids',4,23,[63,35],1160],
  [83,'Holy Roman Empire','Holy Roman Empire',2,17,[10,50],2200],
- [70,'Vijayanagara Empire','Vijayanagara',3,25,[77,13],1380],
+ [70,'Vijayanagara Empire','Vijayanagara',3,25,[77,14.6],1380],
 
  [44,'Ethiopian Empire','Ethiopia',1,null,[38.5,10],1300],
  [200,'Kalmar Union','Kalmar Union',4,null,[16.3,61],1470],
@@ -85,7 +88,7 @@ const cultures=[
  [137,'Hawaiian chiefdoms','Hawaiʻi',null,null,[-156,20],1000],
  [20,'Mossi kingdoms','Mossi',null,null,[-1,12],2480],
  [55,'Hausa city-states','Hausa',null,null,[8,12],1400],
- [79,'Mixtec polities','Mixtec',null,null,[-97,17],3500],
+ [79,'Mixtec and Zapotec polities of Oaxaca','Oaxaca',null,null,[-97,17],3500],
  [95,'Mi’kma’ki','Mi’kma’ki',null,null,[-63,46],1820],
  [143,'Aboriginal peoples of Tasmania','Tasmania',null,null,[147,-42],2250],
  [145,'Northern Athabaskan peoples','Athabaskan',null,null,[-124,59],2100],
@@ -96,12 +99,33 @@ const cultures=[
 ]
 // Mask overextended shapes. These soft limits are cartographic extents
 // in projected units and do not claim a known frontier or radius of control.
-const focus={53:[15,16],63:[26,21],64:[15,13],70:[12,20],78:[10,10],211:[12,16]}
+const focus={34:[39,17],53:[15,16],63:[26,21],64:[7.5,13],70:[10,14],78:[3,4],211:[12,16]}
 const items=[...states,...cultures].map(([id,name,label,c,entry,point,min=0])=>{
  const f=features[id],d=draw(f)
  if(!d||!f.properties.NAME)throw Error('Bad geometry '+id)
  const [x,y]=projection(point||geoCentroid(f)).map(n=>+n.toFixed(2))
  return {id,name,label,c,entry,x,y,min,d,focus:focus[id]}
 })
+// Check the actual projected masks against a few known counterexamples.
+// A local history or a label alone cannot correct an overextended tint.
+function shaded(id,point){
+ if(!geoContains(features[id],point))return false
+ const {x,y,focus}=items.find(row=>row.id===id)
+ if(!focus)return true
+ const [px,py]=projection(point)
+ return Math.hypot((px-x)/focus[0],(py-y)/focus[1])<1
+}
+for(const [id,inside,outside] of [
+ [34,[[19.94,50.06],[25.27,54.69]],[[26.25,47.66]]], // Kraków, Vilnius / Suceava
+ [63,[[77.18,28.52]],[[74.8,34.08]]], // Delhi / Srinagar
+ [64,[[88.14,24.97]],[[91.49,23.53]]], // Gaur / Udaipur, Tripura
+ [70,[[76.47,15.31]],[[75.78,11.25]]], // Vijayanagara / Kozhikode
+ [78,[[-99.13,19.44],[-98.88,19.51]],[[-98.23,19.31]]], // Tenochtitlan, Texcoco / Tlaxcala
+ [211,[[100.57,14.36]],[[98.99,18.79]]], // Ayutthaya / Chiang Mai
+ [225,[[28.97,41.02],[23.72,37.98]],[[27.9,36.2],[25.48,37.09]]] // Constantinople, Athens / Rhodes, Naxos
+]){
+ for(const point of inside)if(!shaded(id,point))throw Error('Missing tint for '+id+' at '+point)
+ for(const point of outside)if(shaded(id,point))throw Error('Excess tint for '+id+' at '+point)
+}
 fs.writeFileSync(path+'regions.json',JSON.stringify(items))
 console.log(states.length,cultures.length)

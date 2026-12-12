@@ -4,7 +4,9 @@ The [Church of St George](https://whc.unesco.org/en/list/18/) stands apart from 
 
 ## Dating the church
 
-[David Phillipson’s archaeological account](https://www.arch.cam.ac.uk/files/miar-report-2006.pdf#page=41) places the church probably in the thirteenth century. [Francisco Álvares, pp. 129–130](https://www.gutenberg.org/files/72622/72622-h/72622-h.htm#Page_129) saw it in the 1520s. The church was locked when he came. He describes an approach under the rock, tombs in the court, a container of water high in the wall and two crosses on the roof, one inside the other. A third, smaller cross survives today. The model includes it, although we cannot say whether Álvares overlooked it or someone carved it later.
+[David Phillipson’s 2006 report](https://www.arch.cam.ac.uk/sites/default/files/miar-report-2006.pdf#page=41) suggests a thirteenth-century date for St George. There is room for disagreement over the timing of work at Lalibela. As masons cut deeper, they removed traces of earlier work. [François-Xavier Fauvelle-Aymar and colleagues](https://doi.org/10.1017/S0003598X00067132) used surviving cuts, openings and heaps of excavated rock to work out the order of construction. They could not establish precise dates for the successive phases.
+
+[Francisco Álvares, pp. 129–130](https://www.gutenberg.org/files/72622/72622-h/72622-h.htm#Page_129) saw St George in the 1520s. The church was locked when he came. He describes an approach under the rock, tombs in the court, a container of water high in the wall and two crosses on the roof, one inside the other. A third, smaller cross survives today. The model includes it, although we cannot say whether Álvares overlooked it or someone carved it later.
 
 ## Dimensions and carving
 

@@ -32,7 +32,8 @@ export async function drawPlates(plot,list,options,cache,signal){
  const widths=dimensions.map(d=>d.width)
  const maxHeight=Math.max(...dimensions.map(d=>d.height))
  const sum=widths.reduce((a,b)=>a+b,0)
- const fit=overlap?W/Math.max(...widths):(W-gap*(n-1))/sum
+ // As in 3D, overlay changes the alignment without changing the scale.
+ const fit=(W-gap*(n-1))/sum
  const space=plan?70:46
  const warning=plot.querySelector('.compare-warning').offsetHeight+8
  const available=Math.max(20,plot.clientHeight-space-warning)

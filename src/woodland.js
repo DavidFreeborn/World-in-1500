@@ -9,20 +9,33 @@ function tree(kind,distant,own){
  const pine=kind===2,slim=kind===3,r=random(215+kind)
  const centres=[]
  const trunk=[],tcol=[],limbs=[],leaves=[],colors=[],uv=[],faces=[],norm=[]
- function branch(start,end,wide,tip){
-   const k=trunk.length/3,n=distant?4:6
+ // Join successive rings of each stem, even where the direction changes.
+ // Independent open cylinders leave daylight at the elbows of close trees.
+ function branch(start,end,wide,tip,previous){
+   const n=distant?4:6
    const axis=end.clone().sub(start).normalize()
-   const U=axis.clone().cross(V(.71,.01,.4)).normalize()
+   const U=previous?previous.u.clone().projectOnPlane(axis).normalize():
+     axis.clone().cross(V(.71,.01,.4)).normalize()
    const W=axis.clone().cross(U).normalize()
+   const base=previous?.ring||[],ring=[]
    for(let i=0;i<n;i++){
      const angle=2*PI*i/n
      const v=U.clone().multiplyScalar(cos(angle)).addScaledVector(W,sin(angle))
-     trunk.push(...start.clone().addScaledVector(v,wide).toArray(),...end.clone().addScaledVector(v,tip).toArray())
-     const t=.19+.46*r()
-     tcol.push(.14*t,.096*t,.067*t,.19*t,.15*t,.11*t)
-     const j=k+2*i,next=k+2*((i+1)%n)
-     limbs.push(j,next,next+1,j,next+1,j+1)
+     const t=.29+.32*r()
+     if(!previous){
+       base.push(trunk.length/3)
+       trunk.push(...start.clone().addScaledVector(v,wide).toArray())
+       tcol.push(.117*t,.085*t,.062*t)
+     }
+     ring.push(trunk.length/3)
+     trunk.push(...end.clone().addScaledVector(v,tip).toArray())
+     tcol.push(.176*t,.134*t,.097*t)
    }
+   for(let i=0;i<n;i++){
+     const j=(i+1)%n
+     limbs.push(base[i],base[j],ring[j],base[i],ring[j],ring[i])
+   }
+   return {ring,u:U}
  }
  // Arched sprays intersect at the ends of the branches. Bake self-shading
  // into the inner leaves and vary the normal across the curve.
@@ -48,12 +61,12 @@ function tree(kind,distant,own){
        if(i>=0)faces.push(k,k+(i+1)%n+1,k+i+1)
     }
  }
- let start=V(0,-.035,0)
+ let start=V(0,-.035,0),stem
  const levels=distant?7:10
  for(let i=0;i<levels;i++){
     const s=i/levels
     const end=start.clone().add(V((r()-.5)*(pine?.117:.038),.94/levels,(r()-.5)*(pine?.088:.032)))
-    branch(start,end,.023*(1-s),.021*(1-s))
+    stem=branch(start,end,.031,.019*(1-s),stem)
     if(i>=(slim?0:Math.floor(levels*.21))){
       const n=distant?1:2
       for(let j=0;j<n;j++){
@@ -61,8 +74,8 @@ function tree(kind,distant,own){
         const ext=(slim?.076:pine?.31:kind===1?.37:.315)*Math.sqrt(1-s)*(.69+.49*r())
         const tip=end.clone().add(V(sin(angle)*ext,pine?.017+r()*.05:.074+r()*.11,cos(angle)*ext))
         const elbow=end.clone().lerp(tip,.47);elbow.y-=.026
-        branch(end,elbow,.011*(1-s),.008*(1-s))
-        branch(elbow,tip,.008*(1-s),.002)
+        const bough=branch(end,elbow,.011*(1-s),.008*(1-s))
+        branch(elbow,tip,.008*(1-s),.002,bough)
         const span=(slim?.073:pine?.138:.149)*(1.16-s*.43)*(.86+.32*r())
         spray(tip,distant?span*1.45:span,angle,.11+r()*.86,.39)
         for(let t=0;t<(distant?2:7);t++){
@@ -92,6 +105,24 @@ export async function woodland(scene,site,res,height,small,setting){
  const map=await res.texture('sprigs')
  map.anisotropy=3
  const bark=own(new T.MeshLambertMaterial({vertexColors:true}))
+ const fibre=await res.texture('patina')
+ bark.onBeforeCompile=s=>{
+   s.uniforms.fibre={value:fibre}
+   const varying='varying vec3 barkPoint;\n'
+   s.vertexShader=varying+s.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     barkPoint=vec3(instanceMatrix*vec4(position,1.));
+   `)
+   s.fragmentShader=varying+'uniform sampler2D fibre;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+     #include <color_fragment>
+     float moss=texture2D(fibre,barkPoint.xz*.56+barkPoint.y*.22).r;
+     vec2 lines=vec2(barkPoint.x+.67*barkPoint.z,barkPoint.y);
+     float ridge=texture2D(fibre,lines*vec2(2.7,.34)+moss*.095).r;
+     float rough=texture2D(fibre,vec2(barkPoint.z-.7*barkPoint.x,barkPoint.y)*vec2(5.1,1.24)+.027*ridge).r;
+     diffuseColor.rgb*=.39+.68*ridge+.47*rough;
+     diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.21,1.39,1.24),smoothstep(.49,.82,moss));
+   `)
+ }
  const leaf=own(new T.MeshLambertMaterial({map,vertexColors:true,alphaTest:.24,alphaToCoverage:true,side:T.DoubleSide}))
  // Keep the forest fixed as the camera moves. Stable coverage prevents
  // the sprays and shadows swimming when crossing the old sight line.

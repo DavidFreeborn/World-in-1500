@@ -12,7 +12,10 @@ export function layout(w,h,items,mode){
  const c=Math.cos(tilt),s=Math.sin(tilt)
  const left=w>=730?59:39,right=w>=730?27:9
  const width=Math.max(1,w-left-right),mid=left+width/2
- const gap=h<300?24:34
+ // Allow the full 18-pixel marker plus clearance above the topmost roof.
+ // With only 24 pixels the marker sat on its culling threshold and could
+ // disappear from a fitted view through floating-point rounding.
+ const gap=h<300?28:34
  const height=h-gap-(w<600?21:14)
  if(detail){
    // On phones wrap the strips to a second row, so the five-metre crop
@@ -75,6 +78,8 @@ export function comparisonGuide(room){
  return ({left,width,height,tilt},rows,ppm,mode,overlap)=>{
    const detail=mode==='detail',plan=mode==='plan'
    const dy=plan?ppm:ppm*Math.cos(tilt)
+   const compact=height<130
+   const markerWidth=compact?10:19,markerHeight=compact?16:20
    const distance=interval(Math.min(66,width*.14)/ppm)
    rule.textContent=+(distance.toFixed(4))+' m'
    rule.style.width=distance*ppm+'px'
@@ -83,8 +88,8 @@ export function comparisonGuide(room){
      const r=rows[index],n=r.entries.length
      const step=detail?1:interval(Math.max(30,height/12)/dy)
      const end=rows[index+1],previous=rows[index-1]
-     const upper=previous?(previous.y+previous.bottom*ppm+r.y-r.top*ppm)/2:10
-     const lower=end?(r.y+r.bottom*ppm+end.y-end.top*ppm)/2:height
+     const upper=previous?Math.max(10,(previous.y+previous.bottom*ppm+r.y-r.top*ppm)/2):10
+     const lower=end?Math.min(height,(r.y+r.bottom*ppm+end.y-end.top*ppm)/2):height
      const first=detail?0:Math.max(plan?-Infinity:0,Math.ceil((r.y-lower)/(step*dy)))
      const last=detail?5:Math.floor((r.y-upper)/(step*dy))
      for(let i=first;i<=last;i++){
@@ -102,9 +107,9 @@ export function comparisonGuide(room){
        let y=r.y-offset*ppm-5
        if(detail&&i)keys.push(`<i style="left:${left+i*r.pane}px;top:${r.y-ppm*5}px;height:${ppm*5}px"></i>`)
        if(x<8||x>room.clientWidth-8||y<16||y>height)continue
-       for(const p of placed)if(Math.abs(p.x-x)<19&&Math.abs(p.y-y)<20)y=p.y-20
+       for(const p of placed)if(Math.abs(p.x-x)<markerWidth&&Math.abs(p.y-y)<markerHeight)y=p.y-markerHeight
        placed.push({x,y})
-       keys.push(`<span class="compare-number" data-label="${m.site.id}" style="left:${x}px;top:${y}px">${m.site.number}</span>`)
+       keys.push(`<span class="compare-number${compact?' compact':''}" data-label="${m.site.id}" style="left:${x}px;top:${y}px">${m.site.number}</span>`)
      }
    }
    marks.innerHTML=ticks.join('')+keys.join('')

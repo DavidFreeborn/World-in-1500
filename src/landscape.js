@@ -77,22 +77,29 @@ function floorMesh(site,own,stain){
  }
  const geo=own(new T.ShapeGeometry(outline))
  geo.rotateX(-Math.PI/2)
- const m=own(new T.MeshStandardMaterial({roughness:1,color:0xd2c7b4}))
+ const m=own(new T.MeshStandardMaterial({roughness:1,color:0xcfcac0}))
  const val=site.id==='delhi'?7.18:site.id==='pisa'?7.96:site.id==='jerusalem'?24.86:site.id==='giza'?114.86:site.id==='chichen'?27.73:0
  const distance=site.id==='tonga'?'length(vec2(abs(q.x)-1.96,q.y*.37))-.68':
    site.id==='jerusalem'?'max(max(q.x,q.y),.7071*(q.x+q.y))-wall':
    ['giza','chichen'].includes(site.id)?'max(q.x,q.y)-wall':'length(q)-wall'
  m.onBeforeCompile=s=>{
    s.vertexShader='varying vec2 metres;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n metres=position.xz;')
-   s.fragmentShader=(pit?shelf+'uniform sampler2D stain;':'')+'varying vec2 metres; uniform float wall;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+   s.fragmentShader=(pit?shelf:'')+'uniform sampler2D stain; varying vec2 metres; uniform float wall;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       vec2 q=abs(metres);
       float rim=max(0.,${distance});
-      float bounce=.36*exp(-rim*3.)+.12*exp(-rim*.36);
-      float speck=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-      diffuseColor.rgb *= (1.-bounce+.022*(speck-.5))*mix(1.,1.28,smoothstep(8.,160.,rim));
+      // A matte display ground. Keep even the finest grain fixed to the
+      // surface when the camera moves. Mipmaps filter it into the distance.
+      vec2 p=mat2(.819,.574,-.574,.819)*metres;
+      float wash=texture2D(stain,p*.023).r;
+      float cloud=texture2D(stain,metres*.171+.18*wash).r;
+      float grain=texture2D(stain,p*1.29+.19*cloud).r;
+      float dust=texture2D(stain,metres*5.71+.11*grain).r;
+      float shade=.39*exp(-rim*3.)+.16*exp(-rim*.36)+.078*exp(-rim*.07);
+      float detail=.109*(wash-.5)+.14*(cloud-.5)+.168*(grain-.5)+.16*(dust-.5);
+      diffuseColor.rgb *= (1.-shade+detail*exp(-rim*.032))*mix(1.,1.28,smoothstep(8.,160.,rim));
       ${pit?'diffuseColor.rgb=mix(shelfTone(stain,metres),diffuseColor.rgb,smoothstep(20.06,25.+4.*texture2D(stain,metres*.07).r,max(q.x,q.y)));':''}
    `)
-   if(pit)s.uniforms.stain={value:stain}
+   s.uniforms.stain={value:stain}
    s.uniforms.wall={value:val}
  }
  const plane=new T.Mesh(geo,m)
@@ -102,7 +109,7 @@ function floorMesh(site,own,stain){
 
 export async function landscape(scene,site,res,small){
  const jp=site.id==='kyoto',pit=site.id==='lalibela'
- const floor=jp?null:floorMesh(site,res.own,pit?await res.texture('patina'):null)
+ const floor=jp?null:floorMesh(site,res.own,await res.texture('patina'))
  if(floor)scene.add(floor)
  const surround=new T.Group()
  scene.add(surround)

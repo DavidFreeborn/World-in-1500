@@ -88,9 +88,10 @@ export function setupScale(host){
  function controls(list){
    const {mode,humans,overlap}=state
    for(const b of modes)pressed(b,b.dataset.mode===mode)
-   pressed(overlay,overlap);pressed(human,humans);pressed(detail,mode==='detail')
+   pressed(overlay,overlap);pressed(detail,mode==='detail')
    overlay.disabled=list.length===1||mode==='detail'
    human.disabled=fallback&&mode==='plan'
+   pressed(human,humans&&!human.disabled)
    for(const b of boxes){b.checked=active.has(b.value);b.disabled=active.size===1&&b.checked}
    const ids=list.map(s=>s.id).join(',')
    if(ids!==key.dataset.ids){
@@ -99,7 +100,7 @@ export function setupScale(host){
    }
    plot.dataset.view=mode
    plot.dataset.overlay=overlap
-   plot.dataset.people=humans
+   plot.dataset.people=humans&&!human.disabled
  }
  async function update(reset=false){
    if(!session||host.hidden)return
