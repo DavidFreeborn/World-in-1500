@@ -1,3 +1,6 @@
+import {site as tonga} from './entries/tonga.js'
+import {site as lalibela} from './entries/lalibela.js'
+import {site as jerusalem} from './entries/jerusalem.js'
 // Camera poses are [eye, target]. Metres, right handed, with +Y up.
 export const sites=[
  {id:'chichen',name:'El Castillo',place:'Chichén Itzá',region:'Yucatán',coords:[-88.56861,20.68289],
@@ -39,7 +42,8 @@ export const sites=[
   detail:'Upper pavilion',close:[[-8.8,9.3,12],[-.35,9.31,0]],near:[[3.5,2.28,11],[.33,2.32,3.1]],
   tag:'Muromachi Japan',period:'Late 14th century',
   intro:'The small roof on the left shelters a platform over the pond. In 1485 the former shogun Yoshimasa stopped here to wash his hands before going upstairs.',
-  caveat:'Two interpretations of the upper storeys are available here.'}
+  caveat:'Two interpretations of the upper storeys are available here.'},
+ lalibela,jerusalem,tonga
 ]
 export const siteById=Object.fromEntries(sites.map(s=>[s.id,s]))
 export const fmt=n=>'≈ '+n+' m'

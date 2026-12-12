@@ -2,41 +2,67 @@ import * as T from 'three'
 import {terrainMaterials} from './data/land.js'
 import {random} from './models/masonry.js'
 
-// A triangular grid blends three offset patches. Explicit gradients keep
+// Rotate each scan around the lattice vertex, undo the rotation on normals.
+// This avoids a repeated stone, crack or leaf at exact UV offsets. Gradients keep
 // the mip choice continuous at cell boundaries, even at grazing angles.
+export const shelf=`
+ vec3 shelfTone(sampler2D tex,vec2 q){
+   float dust=texture2D(tex,q*.09).r;
+   float pit=texture2D(tex,q*vec2(.47,.36)+.086*dust).r;
+   return vec3(.228,.124,.086)*(.48+.43*dust+.55*pit);
+ }
+`
 export const stones=`
  vec2 slip(vec2 p) {
    vec3 h=fract(p.xyx*vec3(.1031,.11369,.13787));
    h+=dot(h,h.yzx+19.19);
    return fract((h.xx+h.yz)*h.zy);
  }
- vec3 patchwork(sampler2D tex,vec2 coord) {
+ vec3 sampleStone(sampler2D tex,vec2 coord,vec2 g,vec2 dx,vec2 dy,bool bump){
+   vec2 jitter=slip(g+vec2(.53,.23));
+   vec2 axis=normalize(jitter-.5+vec2(.00013,0));
+   mat2 rotate=mat2(axis.x,axis.y,-axis.y,axis.x);
+   float scale=.87+.26*jitter.y;
+   vec3 v=textureGrad(tex,rotate*(coord*scale)+jitter,rotate*(dx*scale),rotate*(dy*scale)).rgb;
+   if(bump)v.xy=(v.xy-.5)*rotate+.5;
+   return v;
+ }
+ vec3 stoneMix(sampler2D tex,vec2 coord,bool bump) {
    vec2 cell=mat2(1.,0.,-.5773503,1.154701)*coord*1.3;
    vec2 g=floor(cell),f=fract(cell);
    float z=1.-f.x-f.y;
    vec3 w=z>=0.?vec3(z,f.x,f.y):vec3(-z,1.-f.y,1.-f.x);
    w=w*w*w;w/=dot(w,vec3(1.));
    vec2 a=dFdx(coord),b=dFdy(coord);
-   vec3 x=textureGrad(tex,coord+slip(g+(z>=0.?0.:1.)),a,b).rgb;
-   vec3 y=textureGrad(tex,coord+slip(g+vec2(1.,0.)),a,b).rgb;
-   vec3 v=textureGrad(tex,coord+slip(g+vec2(0.,1.)),a,b).rgb;
+   vec3 x=sampleStone(tex,coord,g+(z>=0.?0.:1.),a,b,bump);
+   vec3 y=sampleStone(tex,coord,g+vec2(1.,0.),a,b,bump);
+   vec3 v=sampleStone(tex,coord,g+vec2(0.,1.),a,b,bump);
    return w.x*x+w.y*y+w.z*v;
- }`
+ }
+ vec3 patchwork(sampler2D tex,vec2 coord){return stoneMix(tex,coord,false);}
+ vec3 normals(sampler2D tex,vec2 coord){return stoneMix(tex,coord,true);}`
 // Each surface has one unique, ground-registered mask. Its channels carry
 // the amounts of worn ground, secondary cover, and large scale variations.
 // Blend independent scans, with stable mip levels for the finest detail.
 export function groundShader(ground,site,patina,extra,setting,third,mask){
  const {id}=site
  const {span,width}=terrainMaterials[id]
+ const park=ground.userData.park={value:1}
  const egypt=id==='giza',maya=id==='chichen',kyoto=id==='kyoto',india=id==='delhi'
- const centre=kyoto?0:egypt?114.62:maya?27.8:id==='pisa'?8.15:7.12
+ const centre=kyoto||id==='tonga'||id==='lalibela'?0:egypt?114.62:maya?27.8:id==='pisa'?8.15:7.12
  ground.onBeforeCompile=s=>{
    if(setting){Object.assign(s.uniforms,setting.uniforms);setting.light.shade(s,true)}
    const u=s.uniforms
+   u.park=park
+   if(kyoto)s.vertexShader='uniform float park; attribute float bank; varying float distanceFromPond;\n'+s.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+     distanceFromPond=bank;
+     float flatness=(1.-park)*bank;
+     objectNormal=normalize(mix(objectNormal,vec3(0.,1.,0.),flatness));`).replace('#include <begin_vertex>',`#include <begin_vertex>
+      transformed.y=mix(mix(position.y,.58,bank),position.y,park);`)
    u.stepWidth={value:new T.Vector3(...width)}
    u.wall={value:centre};u.stain={value:patina};u.other={value:extra}
    u.cover={value:third};u.track={value:mask};u.zone={value:span}
-   s.fragmentShader=stones+(setting?'\nuniform sampler2D siteShadow; uniform float extent,nearby;':'')+'\nuniform vec3 stepWidth; uniform float wall,zone; uniform sampler2D stain,other,cover,track;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+   s.fragmentShader=stones+(kyoto?'varying float distanceFromPond;':'')+(id==='lalibela'?shelf:'')+(setting?'\nuniform sampler2D siteShadow; uniform float extent,nearby;':'')+'\nuniform float park;uniform vec3 stepWidth; uniform float wall,zone; uniform sampler2D stain,other,cover,track;\n'+s.fragmentShader.replace('#include <map_fragment>',`
      vec2 p=vMapUv*stepWidth.x;
      float edge=${egypt||maya?'max(abs(p.x),abs(p.y))':'length(p)'};
      float occlusion=${kyoto?'1.':'1.-.59*exp(-max(edge-wall,0.)*1.8)'};
@@ -60,14 +86,14 @@ export function groundShader(ground,site,patina,extra,setting,third,mask){
      float relief=1.;
      ${maya?`
        // Surviving lime, scattered ochre, breaks and weeds at the margin.
-       vec3 lime=primary*vec3(1.96,2.03,2.58);
+       vec3 lime=primary*vec3(1.65,1.82,2.05);
        float trace=(1.-smoothstep(6.,31.,length(p-vec2(-30.,-1.))));
        float red=trace*(1.-smoothstep(.18,.53,field.b+.62*(grain-.48)+.16*(grit-.52)));
        lime*=mix(vec3(1.),vec3(.68,.274,.177),red*.65);
        float exposed=smoothstep(.47,.79,wear);
-       base=mix(lime,secondary*vec3(1.23,1.62,2.31),exposed);
+       base=mix(lime,secondary*vec3(1.78,1.81,2.13),exposed);
        base=mix(base,remote*vec3(1.18,1.6,1.19),smoothstep(.13,.78,veil));
-       relief=.46+exposed;
+       relief=.56+.44*exposed;
      `:india?`
        // The stone joints and each slab's tone are defined in metres.
        // Change phase and length by row rather than repeating a tiled photo.
@@ -81,10 +107,11 @@ export function groundShader(ground,site,patina,extra,setting,third,mask){
        float joint=max(line.x,line.y);
        float cut=slip(floor(slab)).x;
        cut=mix(cut,.53,smoothstep(.12,.66,px.x+px.y));
-       vec3 slabColor=primary*mix(vec3(.545,.355,.265),vec3(1.08,.848,.648),cut);
-       float soil=smoothstep(.33,.76,wear);
-       base=mix(slabColor*(1.-.52*joint),secondary*vec3(1.29,1.86,1.7),soil);
-       base=mix(base,remote*vec3(.54,.82,.42),smoothstep(.05,.89,veil)*soil);
+       vec3 slabColor=primary*mix(vec3(.66,.495,.357),vec3(.821,.663,.53),cut);
+       slabColor*=.84+.25*vein+.12*grit;
+       float soil=smoothstep(.3,.87,wear);
+       base=mix(slabColor*(1.-.33*joint),secondary*vec3(1.29,1.86,1.7),soil);
+       base=mix(base,remote*vec3(.62,.86,.58),smoothstep(.03,.92,veil)*soil);
        relief=.67;
      `:egypt?`
        float chips=smoothstep(.28,.72,wear);
@@ -106,21 +133,31 @@ export function groundShader(ground,site,patina,extra,setting,third,mask){
        base=mix(base,wash,smoothstep(113.,349.,edge)*.81);
        base*=1.+(bed-.5)*.51-(dark-.5)*.17+.17*(outcrop-.5);
        relief=1.21;
+     `:id==='lalibela'?`
+       base=mix(primary*vec3(2.1,1.46,1.26),secondary*vec3(.77,.59,.57),smoothstep(.19,.86,wear));
+       base=mix(base,remote*vec3(.82,1.15,1.08),smoothstep(.14,.85,veil));
      `:kyoto?`
        base=mix(primary*vec3(.72,1.05,.8),secondary*vec3(1.8,2.31,1.44),smoothstep(.32,.68,wear));
        base=mix(base,remote*vec3(.72,1.21,.95),smoothstep(.19,.68,veil));
      `:`
-       float trackWear=smoothstep(.34,.7,wear);
-       base=mix(primary*vec3(.96,1.48,1.14),secondary*vec3(.9,1.06,1.19),trackWear);
-       base=mix(base,remote*vec3(1.,1.27,1.03),smoothstep(.13,.71,veil));
+       float trackWear=smoothstep(.2,.74,wear+.16*(primary.g-.14));
+       base=mix(primary*vec3(.98,1.56,1.14),secondary*vec3(.73,.955,1.13),trackWear);
+       base=mix(base,remote*vec3(.94,1.4,1.75),smoothstep(.1,.91,veil)*.74);
        relief=1.24-.81*trackWear;
      `}
      ${setting?'vec2 maskUv=p/extent+.5; float border=max(abs(maskUv.x-.5),abs(maskUv.y-.5)); occlusion*=mix(textureLod(siteShadow,maskUv,.47).r,1.,smoothstep(.465,.498,border));':''}
      float tint=clamp(.61+.45*field.b+.24*vein+.28*(grit-.5)+.17*(grain-.5),.57,1.32);
      diffuseColor.rgb*=base*tint*occlusion;
+     ${id==='lalibela'?`
+       float transition=smoothstep(20.06,25.+3.*grit,max(abs(p.x),abs(p.y)));
+       diffuseColor.rgb=mix(shelfTone(stain,p),diffuseColor.rgb,transition);
+       relief*=transition;`:''}
+     ${kyoto?`float quiet=(1.-park)*distanceFromPond;
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.65,.574,.456),quiet);
+       relief*=1.-quiet;`:''}
    `).replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps
      .replace('mapN.xy *= normalScale;','mapN.xy *= normalScale*relief*(.2+.8*nearDetail);'+(india?'mapN.xy-=line*sign(f-.5)*.41*(1.-soil);':''))
-     .replaceAll('texture2D( normalMap, vNormalMapUv ).xyz','patchwork(normalMap,vNormalMapUv)'))
+     .replaceAll('texture2D( normalMap, vNormalMapUv ).xyz','normals(normalMap,vNormalMapUv)'))
  }
 }
 

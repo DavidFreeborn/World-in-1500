@@ -1,26 +1,18 @@
-# Political centres around 1500
+# Local histories around 1500
 
-In April 1500 representatives of the Holy Roman Empire gathered at Augsburg to negotiate with their king. The map marks the city where they met that year. On the Pacific island of Tongatapu, it marks a place where rulers held court for generations, beside a lagoon at Lapaha.
+These 35 short histories cover imperial capitals, trading ports and places where smaller communities gathered. Some appear when you select a [state or cultural region](regions.md) on the map. The complete list is preserved here for reference.
 
-The map marks **35 selected centres**, from imperial capitals and trading ports to places where smaller communities gathered. At Pecos, for instance, people from dozens of settlements had recently come together in one large pueblo.
-
-## Reading the marks
-
-Each diamond locates a settlement or site. Select it to read about the place and follow the evidence. Zooming reveals more names and, where space permits, the seat beneath the political name. The list above the map includes every centre, even when neighbouring marks are too close to show together.
-
-An unmarked region may have had many governments. The marks give no indication of territory, population or rank. Courts travelled, tributary cities could keep their own rulers, and the reach of a capital varied from one province to the next. The map therefore leaves political boundaries undrawn.
-
-Several marks need particular care.
+Courts travelled, tributary cities could keep their rulers, and the reach of a capital varied from one province to the next. The coordinates below document specific places and have no bearing on the shape of the territory.
 
 - **Blois and Granada** were royal residences. Their rulers also held court elsewhere.
 - **Santo Domingo** locates a small Spanish colony on a Taíno island. The old town a visitor sees today lies across the Ozama from the settlement of 1500.
 - **Nojpetén** was the island capital of one Maya polity. Other Maya communities had their own political histories. The modern town of Flores occupies the island. Older publications use Tayasal for the capital. [Recent scholarship](https://www.cambridge.org/core/journals/ancient-mesoamerica/article/on-the-absence-of-a-millennial-population-rebound-in-the-central-maya-lowlands/5C26FB3EA73C1FF38D734B628CFF3751) discusses the uncertainty over when the Itza reached the lake.
 - **Tabriz** shows the Aq Qoyunlu on the eve of the Safavid takeover in 1501. **Herat** represents the Timurid court of Khorasan. Other branches of the family ruled elsewhere.
-- **Ternate** locates the island. Accounts of the succession draw on later traditions, so the map gives an approximate date and leaves the position of the palace unresolved.
+- **Ternate** locates the island. Accounts of the succession draw on later traditions, so the account gives an approximate date and leaves the position of the palace unresolved.
 
 ## Location evidence
 
-The [coordinates in the atlas](../src/polities.js) locate urban areas at world-map scale. Most were checked against [Natural Earth’s populated places](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/). The points use the same Equal Earth projection as the monuments. A city mark may lie some distance from a particular building or an earlier river channel.
+The [coordinates in the atlas](../src/polities.js) locate urban areas at world-map scale. Most were checked against [Natural Earth’s populated places](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/). An urban coordinate may lie some distance from a particular building or an earlier river channel.
 
 For archaeological sites the UNESCO entries below give locations for Khami, Vijayanagara and Nan Madol. The [Kilwa inventory](https://whc.unesco.org/document/216197#page=1) distinguishes the town from neighbouring Songo Mnara. [ICOMOS](https://whc.unesco.org/document/10062#page=97) locates the royal tombs at Lapaha. Other checks include the [Pecos ancestral sites trail](https://www.nps.gov/planyourvisit/event-details.htm?id=F3C7EC13-9E36-0E34-620118D9FF34CA4E), the [Tzintzuntzan archaeological zone](https://villapatzcuaro.com/visitpatzcuaro/en/item/zona-arqueologica-de-tzintzuntzan/) and the [Shuri Castle nomination](https://whc.unesco.org/uploads/nominations/972.pdf#page=9).
 

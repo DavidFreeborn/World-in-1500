@@ -12,16 +12,28 @@ export default [
     "https://polyhaven.com/a/dirt_floor"
   ],
   [
-    "withered_grass",
-    "Withered Grass",
-    "Charlotte Baglioni",
-    "https://polyhaven.com/a/withered_grass"
+    "aerial_grass_rock",
+    "Aerial Grass Rock",
+    "Rob Tuytel",
+    "https://polyhaven.com/a/aerial_grass_rock"
   ],
   [
     "leafy_grass",
     "Leafy Grass",
     "Charlotte Baglioni",
     "https://polyhaven.com/a/leafy_grass"
+  ],
+  [
+    "rock_face_04",
+    "Rock Face 04",
+    "Dimitrios Savva",
+    "https://polyhaven.com/a/rock_face_04"
+  ],
+  [
+    "dry_ground_rocks",
+    "Dry Ground Rocks",
+    "Rob Tuytel",
+    "https://polyhaven.com/a/dry_ground_rocks"
   ],
   [
     "forest_ground_05",
@@ -36,22 +48,28 @@ export default [
     "https://polyhaven.com/a/red_laterite_soil_stones"
   ],
   [
+    "withered_grass",
+    "Withered Grass",
+    "Charlotte Baglioni",
+    "https://polyhaven.com/a/withered_grass"
+  ],
+  [
     "gravelly_sand",
     "Gravelly Sand",
     "Dario Barresi",
     "https://polyhaven.com/a/gravelly_sand"
   ],
   [
-    "dry_ground_rocks",
-    "Dry Ground Rocks",
-    "Rob Tuytel",
-    "https://polyhaven.com/a/dry_ground_rocks"
-  ],
-  [
     "aerial_ground_rock",
     "Aerial Ground Rock",
     "Rob Tuytel",
     "https://polyhaven.com/a/aerial_ground_rock"
+  ],
+  [
+    "rough_plaster_03",
+    "Rough Plaster 03",
+    "Rob Tuytel",
+    "https://polyhaven.com/a/rough_plaster_03"
   ],
   [
     "worn_cracked_plaster",

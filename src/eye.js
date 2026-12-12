@@ -1,8 +1,8 @@
-import {stairEdge} from './navigation.js'
+import {stairEdge,wallClearance} from './navigation.js'
 import {Euler,MathUtils,Vector3} from 'three'
 
 // Walking follows the ground. Flight keeps the current view direction.
-const limits={pisa:[8.9,250],delhi:[8.53,221],chichen:[34.4,178],giza:[117.87,183]}
+const limits={jerusalem:[29.22,111],tonga:[0,26],lalibela:[0,17],pisa:[8.9,250],delhi:[8.53,221],chichen:[34.4,178],giza:[117.87,183]}
 export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet,constrainFlight){
  const stage=canvas.closest('.stage')
  const pad=stage.querySelector('.walk')
@@ -82,6 +82,9 @@ export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet,constra
    if(human){
      const dx=x-site.figure[0],dz=z-site.figure[2],d=Math.hypot(dx,dz)
      if(d<.63&&d>.0001){x=site.figure[0]+dx*.63/d;z=site.figure[2]+dz*.63/d}
+   }
+   if(['lalibela','tonga'].includes(site.id)){
+     next.set(x,pos.y,z);wallClearance(next,pos,site.id,true);x=next.x;z=next.z
    }
    if(!jp&&nav){
      next.set(x,pos.y,z)

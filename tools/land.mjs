@@ -46,10 +46,10 @@ function field(id,x,z){
     const w=.5*x+.8660254*z,n=-.8660254*x+.5*z
     const u=w+.56*patch+1.37*vein,v=n+.63*patch+1.47*wave
     const path=min(segment(u,v,6,3,44,5),segment(u,v,42,5,59,-1),segment(u,v,59,-1,141,0),segment(u,v,141,0,152,25),segment(u,v,119,28,179,28),segment(u,v,154,25,170,85),segment(u,v,154,39,118,81),segment(u,v,77,-2,63,-58),segment(u,v,84,-2,96,-54),segment(u,v,-11,-14,7,3),segment(u,v,174,28,208,16),segment(u,v,209,16,296,65))
-    const worn=1-S(path-.83*patch,.44,3.96)
+    const worn=1-S(path+patch*.59+wave*.43,.12,2.78)
     const around=1-S(d+patch,8.12,10.32)
     const traffic=max(worn,around*.72)
-    dust=clamp(.14+.26*vein+.16*wave+.26*patch+.83*traffic)
+    dust=clamp(.09+.18*vein+.16*wave+.23*patch+(.39+.17*patch+.21*field)*traffic)
     edge=clamp(.23+.32*wave+.42*field+.31*vein+.12*patch+.27*S(d,122,217))*(1-traffic)
  }else if(id==='chichen'){
     const out=min(box(x,z,-102,125,-90,129),box(x,z,94,249,7,173),
@@ -64,6 +64,12 @@ function field(id,x,z){
     const outside=S(reach+1.3*patch+.57*wave,-1.6,3.8)
     dust=clamp(.07+.09*patch+.14*vein+.11*wave+outside)
     edge=clamp(.37+.25*wave+.2*vein+.21*patch+.29*field)*outside
+ }else if(id==='tonga'){
+    dust=clamp(.19+.21*vein+.37*patch+.25*wave+.37*(1-S(d,1,4)))
+    edge=clamp(.2+.28*wave+.37*field+.4*patch+.25*vein)
+ }else if(id==='lalibela'){
+    dust=clamp(.43+.21*vein+.3*patch+.3*wave)
+    edge=clamp(.51+.21*wave+.42*field+.41*patch+.21*vein)*S(d,21,33)
  }else if(id==='kyoto'){
     dust=clamp(.43+.38*vein+.42*patch+.23*field+.28*wave)
     edge=clamp(.15+.25*wave+.33*field+.39*patch+.27*vein)

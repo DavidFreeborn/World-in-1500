@@ -2,22 +2,23 @@
 
 [Open the atlas](https://davidfreeborn.github.io/World-in-1500/) · [Compare sizes](https://davidfreeborn.github.io/World-in-1500/#compare)
 
-Explore five monuments as they may have looked around 1500. Turn a building in the light, look up from the entrance or compare it with another building at the same scale.
+Explore eight monuments as they may have looked around 1500. Turn a building in the light, look up from the entrance or compare it with another building at the same scale.
 
 [![The Golden Pavilion seen from the pond in the first reconstruction](public/views/kyoto.webp)](https://davidfreeborn.github.io/World-in-1500/#kyoto)
 
 ## Exploring the buildings
 
-Choose a building on the map. To explore the historical setting, switch to **Political centres**. Select a diamond, zoom in to reveal more names or use the list of [35 centres](research/polities.md). Each entry links to its sources.
+Open a numbered marker or its illustration to explore a building. The [map](research/regions.md) shows 44 political areas and 25 cultural regions. Turn either layer off to see more of the underlying terrain. Select an area or use **Find a region** for a closer look. The shading is approximate.
 
 - **Orbit** turns around the building. Drag to rotate, scroll or pinch to zoom, and double-click a detail to centre it. **Full view** returns to the starting point. **Aerial** shows the site from above.
 - **Walk** starts at the entrance. Drag right to look right. W and S move forward and back, A and D move sideways. You can also hold down the arrows on the screen. In Kyoto, **Pond view** takes you across the water.
 - **Fly** starts from the current view. Movement stays horizontal even when you look up. E takes you up, Q takes you down and Shift increases your speed. Scroll or pinch to zoom.
-- **Setting** shows selected [neighbouring buildings](research/settings.md) at four sites. In Kyoto the garden and pond stay in view.
+- **Surroundings** adds a possible landscape at seven sites and selected [neighbouring buildings](research/settings.md) at four of them. It starts off. The pond in Kyoto and the rock court in Lalibela stay visible. The Jerusalem model shows the shrine alone.
+- **About this monument** opens the evidence for that building. **Research and sources** opens the complete guide.
 
 With the viewer in focus, use the arrow keys to look around, + and − to zoom and Home to reset. Pressing W, A, S or D while orbiting switches to flight. **Measure** gives the straight-line distance between two points on the model. Click the points, or use Shift with the arrow keys to position the crosshair and Enter to select.
 
-**Compare sizes** opens with the five buildings on a single ground plane in 3D. Tick the buildings you want. Drag horizontally to rotate them together and vertically to tilt the view. Scroll or pinch to zoom. Shift-drag to pan. Parallel projection gives all models the same scale. Looking down foreshortens their heights. For exact vertical comparisons, choose **Front**. You can also compare overhead views, overlap the drawings, or isolate the first five metres. Every scale figure measures 1.70 m including headwear. Their clothes draw on regional sources. The figures illustrate a common height and say nothing about average stature.
+**Compare sizes** starts with five buildings. Choose **Monuments** to compare any selection from the eight. Drag sideways to rotate them, scroll or pinch to zoom and Shift-drag to pan. The parallel projection keeps the ruler fixed as you turn. **Front** gives true heights, **From above** shows the roofs and **First 5 metres** isolates a strip near each entrance. **Overlay** puts the models on a common centre. On narrow screens both rows use the same scale. Every scale figure measures 1.70 m including headwear. Their clothes draw on regional sources. The figures illustrate a common height and say nothing about average stature.
 
 ## The evidence
 
@@ -30,12 +31,15 @@ Each building raises a different question about the year 1500. The notes link to
 | [Great Pyramid, Giza](research/giza.md) | 138 m | How much stone disappeared between 1500 and the nineteenth-century survey? |
 | [Qutb Minar, Delhi](research/delhi.md) | 76 m | What was the shape of the lost cupola? |
 | [Golden Pavilion, Kyoto](research/kyoto.md) | 14 m | Where did the top chamber stand, and how much of the building was gilded? |
+| [Biete Giyorgis, Lalibela](research/lalibela.md) | 13 m | How many nested crosses were visible on the roof? |
+| [Dome of the Rock, Jerusalem](research/jerusalem.md) | 39.4 m including finial | How much of the exterior mosaic survived? |
+| [Haʻamonga ʻa Maui, Tongatapu](research/tonga.md) | 4.5 m | How much have the uprights moved since construction? |
 
 At El Castillo, change **Possible finish** to compare different amounts of surviving plaster. The roofline stands about 30 m above the ground. The model allows just under another metre for the carved crest.
 
-Kyoto offers two interpretations. Switch between them below the viewer. The scale drawings use the version based on the pre-fire surveys.
+Kyoto offers two interpretations. Switch between them below the viewer. The comparison use the version based on the pre-fire surveys.
 
-The models reconstruct exteriors. The simpler buildings around them give a sense of distance and position. The stonework, finishes, figures, lighting and landscapes include artistic interpretation. The map uses modern physical geography in the equal-area [Equal Earth projection](https://equal-earth.com/equal-earth-projection.html). It omits state borders and lakes classified as reservoirs. Coasts and waterways have changed over five centuries.
+The models reconstruct exteriors. The simpler buildings around them give a sense of distance and position. The stonework, finishes, figures, lighting and landscapes include artistic interpretation. The map uses modern physical geography in the equal-area [Equal Earth projection](https://equal-earth.com/equal-earth-projection.html). It omits modern state borders and lakes classified as reservoirs. Coasts and waterways have changed over five centuries.
 
 ## Running locally
 
@@ -57,7 +61,7 @@ node tools/travel.mjs
 
 The build writes `dist/` with relative URLs. Serve that directory over HTTP. GitHub Pages serves the root of the `gh-pages` branch. The `main` branch contains the source.
 
-The unit tests decode all eleven meshes and check their bounds against the scale drawings. The browser checks use a local installation of Chrome. Set the environment variable `BROWSER` to `msedge` to use Edge. Playwright reads the built files under the same URL path as the published site. The checks cover keyboard and touch controls, changes of viewpoint, measurements, scale views, reduced motion and the still view when WebGL is unavailable. Screenshots, timings and automated accessibility results go to `qa/local/`. Pass `--published` to test the live site and write to `qa/online/`. The travel check approaches the walls, backs away to the limit and looks down on each building from above. Inspect the captures in `qa/travel/` for clipping. Run `node tools/orbit.mjs` to check repeated renders at fixed positions, full turns in Pisa and Delhi, and zoom response at a wall. Run `node tools/verify-pages.mjs` to check the SHA-256 digest of each served file against the local build.
+The unit tests decode each comparison mesh and check their bounds against the scale drawings. The browser checks use a local installation of Chrome. Set the environment variable `BROWSER` to `msedge` to use Edge. Playwright reads the built files under the same URL path as the published site. The checks cover keyboard and touch controls, changes of viewpoint, measurements, scale views, reduced motion and the still view when WebGL is unavailable. Screenshots, timings and automated accessibility results go to `qa/local/`. Pass `--published` to test the live site and write to `qa/online/`. The travel check approaches the walls, backs away to the limit and looks down on each building from above. Inspect the captures in `qa/travel/` for clipping. Run `node tools/orbit.mjs` to check repeated renders at fixed positions, full turns in Pisa and Delhi, and zoom response at a wall. Run `node tools/verify-pages.mjs` to check the SHA-256 digest of each served file against the local build.
 
 ## Model and asset pipeline
 
@@ -70,9 +74,11 @@ The unit tests decode all eleven meshes and check their bounds against the scale
 
 The [figure preparation script](tools/people-assets.mjs) describes how to rebuild the anatomy and skin maps from the original MakeHuman assets. These prepared parts are checked in with the other model data.
 
-To add a monument, begin with a research note and a measured profile. Add the model and scale figure, register the site and its sources, then set its [map label](src/map.js), camera limits, aerial view and [ground materials](src/data/land.js). The [comparison](src/scale.js) draws its choices from the full site catalogue, sorts them by height and opens with the first five catalogue entries selected. With more than eight entries it folds the chooser away. New entries need both meshes and dimensioned drawings. Extend the [compiler](tools/bake.mjs) and [tests](tests/atlas.test.mjs), regenerate the assets and check all views at desktop and phone widths.
+To add a monument, begin with a research note and a measured profile. Add the model and scale figure, register the site and its sources, then check its [map marker](src/map.js), camera limits, aerial view and [ground materials](src/data/land.js). The [comparison](src/scale.js) draws its choices from the full site catalogue, sorts them by height and opens with the first five catalogue entries selected. New entries need both meshes and dimensioned drawings. Extend the [compiler](tools/bake.mjs) and [tests](tests/atlas.test.mjs), regenerate the assets and check all views at desktop and phone widths.
 
 ## Credits
+
+The historical layers adapt [Historical Basemaps by André Ourednik and contributors](https://github.com/aourednik/historical-basemaps). [Source data, changes and GPL v3 licence](public/atlas/). Rebuild the projected file with `node tools/regions.mjs`.
 
 The map uses [Natural Earth physical vectors](https://www.naturalearthdata.com/downloads/50m-physical-vectors/) and [shaded relief](https://www.naturalearthdata.com/downloads/10m-raster-data/10m-shaded-relief/). [Poly Haven](https://polyhaven.com/license) supplies the CC0 surface and sky photography. [Material credits](src/data/credits.js) and [ground photography credits](src/data/groundCredits.js) accompany the atlas. The branches use [Island Tree 03](https://polyhaven.com/a/island_tree_03) and [Pine Tree 01](https://polyhaven.com/a/pine_tree_01) by Rob Tuytel and Rico Cilliers.
 

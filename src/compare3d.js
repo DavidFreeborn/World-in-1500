@@ -2,14 +2,12 @@ import * as T from 'three'
 import {resources} from './mesh.js'
 import {contact} from './ground.js'
 import {bindComparison} from './compareControls.js'
-import {comparisonGuide} from './compareGuide.js'
+import {comparisonGuide,layout} from './compareGuide.js'
 
 const clamp=T.MathUtils.clamp
-const homeYaw=-Math.PI/8,homeTilt=Math.PI/14
-const template=`<div aria-hidden="true" class="comparison-grid"></div>
- <div aria-hidden="true" class="comparison-ticks"></div>
- <canvas tabindex="0" aria-describedby="reading" aria-label="3D comparison. Arrows turn and tilt. Shift and arrows pan. Plus and minus zoom. Home restores the view."></canvas>
- <div aria-hidden="true" class="comparison-labels"></div>
+const homeYaw=-Math.PI/8
+const template=`<div aria-hidden="true" class="comparison-marks"></div>
+ <canvas tabindex="0" aria-label="3D comparison. Drag or use left and right arrows to rotate. Shift and drag or Shift and arrows to pan. Plus and minus zoom. Home restores the view."></canvas>
  <span class="comparison-ruler" aria-hidden="true"></span>
  <div class="compare-tools cluster" role="group" aria-label="3D view controls">
    <button data-camera="left" title="Turn left" aria-label="Turn left">↶</button>
@@ -37,7 +35,6 @@ function staticGeometry(mesh){
 function measure(model,person,site){
  const height=new T.Box3().setFromObject(model).max.y
  const rings=new Float32Array(32)
- let front=0
  for(const mesh of model.children){
    const a=mesh.geometry.getAttribute('position').array
    for(let j=0;j<a.length;j+=3){
@@ -45,7 +42,6 @@ function measure(model,person,site){
      if(y<-.01)continue
      const band=clamp(Math.floor(y/height*rings.length),0,rings.length-1)
      rings[band]=Math.max(rings[band],x*x+z*z)
-     front=Math.max(front,z)
    }
  }
  for(let i=0;i<rings.length;i++)rings[i]=Math.sqrt(rings[i])
@@ -53,9 +49,12 @@ function measure(model,person,site){
  const group=new T.Group()
  group.add(model,person)
  group.traverse(staticGeometry)
- person.position.set(site.figure?.[0]??0,0,front+1)
+ // Keep people on the near side throughout a turn. Visibility changes
+ // never enter the shadow pass or the bounds calculation.
+ person.position.set(0,0,radius+.85)
  person.rotation.y=site.figure?.[3]??0
- return {site,group,person,height,rings,radius,x:0,top:0}
+ person.traverse(m=>{m.castShadow=false})
+ return {site,group,model,person,height,rings,radius,x:0,top:0}
 }
 
 // A neutral skylight, dark horizon and warm reflection of the paper.
@@ -88,20 +87,19 @@ export function createComparison(room,signal,unavailable){
  const observer=new ResizeObserver(()=>{
    if(canvas.clientWidth!==w||canvas.clientHeight!==h)resize()
  })
- const models=new Map()
+ const models=new Map(),ready=new Map()
  const sun=new T.DirectionalLight(0xffead2,3.12)
  const shadow=sun.shadow
- let version=0,items=[],shown=false,raf=0,w=0,h=0
- let yaw=homeYaw,tilt=homeTilt,ppm=1,x0=0,y0=0
- let fitScale=1,span=1,depth=1,height=1,unit=1,framed=true
+ let items=[],raf=0,w=0,h=0,view,rows
+ let yaw=homeYaw,ppm=1,dx=0,dy=0,unit=1
+ let options={mode:'3d'},dirty=true
 
  signal.addEventListener('abort',()=>{
-   version++
    cancelAnimationFrame(raf)
    observer.disconnect()
    shadow.dispose()
    res.dispose()
-   models.clear()
+   models.clear();ready.clear()
    renderer.dispose()
    if(!context.isContextLost())renderer.forceContextLoss()
  },{once:true})
@@ -111,7 +109,13 @@ export function createComparison(room,signal,unavailable){
  // them. The world clipping plane hides the foundations below ground.
  renderer.clippingPlanes=[new T.Plane(new T.Vector3(0,1,0),.0002)]
  renderer.toneMapping=T.NeutralToneMapping
+ renderer.info.autoReset=false
+ renderer.autoClear=false
  renderer.shadowMap.enabled=true
+ // Each window can use its own camera layer while all buildings cast
+ // shadows in the same world positions. This also keeps lighting constant
+ // when changing the number of passes or toggling the figures.
+ shadow.camera.layers.enableAll()
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
  if(renderer.extensions.has('EXT_color_buffer_float')){
@@ -132,26 +136,26 @@ export function createComparison(room,signal,unavailable){
  floor.receiveShadow=true
  scene.add(floor,ambient,fill,sun,sun.target)
 
+ const stack=overprint(renderer,res.own)
  function load(site){
    if(!models.has(site.id))models.set(site.id,(async()=>{
      const [building,person]=await Promise.all([res.model(site.id),res.model('person-'+site.id)])
      if(signal.aborted)return
      contact(person,res.own)
-     return measure(building,person,site)
+     const item=measure(building,person,site)
+     ready.set(site.id,item)
+     return item
    })())
    return models.get(site.id)
  }
-
  function place(){
-   height=Math.max(...items.map(m=>m.height))
-   depth=Math.max(...items.map(m=>m.radius))+1.6
+   const height=Math.max(...items.map(m=>m.height))
+   const depth=Math.max(...items.map(m=>m.radius))+1.6
    const widths=items.reduce((sum,m)=>sum+2*m.radius,0)
-   // Use extra width for spacing on shallow screens. Once placed the
-   // buildings stay fixed while the user turns them or changes the tilt.
-   const budget=(w-130)*(height+depth*Math.sin(homeTilt))/Math.max(1,h-113)
+   const budget=(w-95)*(height+depth*.22)/Math.max(1,h-86)
    const roomForGap=(budget-widths)/Math.max(1,items.length-1)
    const gap=clamp(roomForGap,clamp(height*.17,4,28),height*(items.length>2?.54:.34))
-   span=widths+(items.length-1)*gap
+   const span=widths+(items.length-1)*gap
    unit=Math.max(height,span,depth*2)
    let left=-span/2
    for(const m of items){
@@ -171,89 +175,133 @@ export function createComparison(room,signal,unavailable){
    renderer.shadowMap.needsUpdate=true
  }
  function frame(){
-   const c=Math.cos(tilt),s=Math.sin(tilt)
-   let top=0
-   for(const m of items){
-     m.top=0
-     for(let j=0;j<m.rings.length;j++)if(m.rings[j]){
-       m.top=Math.max(m.top,(j+1)/m.rings.length*m.height*c+m.rings[j]*s)
-     }
-     top=Math.max(top,m.top)
-   }
-   const wide=w>=740||items.length<3&&w>=370
-   const left=wide?67:39,right=wide?56:13,above=wide?62:38,below=wide?51:62
-   const bottom=depth*s
-   fitScale=Math.max(.01,Math.min((w-left-right)/span,(h-above-below)/(top+bottom)))
-   if(framed){
-     ppm=fitScale
-     x0=(w+left-right)/2
-     y0=(h+above-below+(top-bottom)*ppm)/2
-   }
+   view=layout(w,h,items,options.mode)
+   ppm=view.ppm
+   dx=dy=0
+   camera.position.set(0,Math.sin(view.tilt)*unit*2,Math.cos(view.tilt)*unit*2)
+   camera.up.set(0,Math.cos(view.tilt),-Math.sin(view.tilt))
+   camera.lookAt(0,0,0)
+   dirty=true
  }
- function constrain(){
-   const margin=Math.min(80,w*.2)
-   x0=clamp(x0,margin-span*ppm/2,w-margin+span*ppm/2)
-   const top=Math.max(...items.map(m=>m.top))
-   y0=clamp(y0,32-depth*Math.sin(tilt)*ppm,h-46+top*ppm)
+ function guides(){
+   const {mode,overlap}=options
+   const base=options.overlap?[view.stacked]:view.rows
+   const centre=view.height/2
+   rows=base.map(r=>({...r,x:view.mid+dx-(overlap?0:r.centre||0)*ppm,
+     y:centre+dy+(r.base-centre)*ppm/view.ppm}))
+   guide(view,rows,ppm,mode,overlap)
+   canvas.dataset.ppm=ppm.toFixed(6)
+   canvas.dataset.models=items.length
+   dirty=false
+ }
+ // Move the projection window, never stretch a mesh. In a strip or in
+ // overprint the models keep their original lighting and metre coordinates.
+ function render(entries,x,y){
+   for(const m of items){
+     const layer=entries.includes(m)?1:2
+     if(!m.group.layers.isEnabled(layer))m.group.traverse(o=>o.layers.set(layer))
+   }
+   camera.layers.enable(1)
+   camera.left=-x/ppm;camera.right=(w-x)/ppm
+   camera.top=y/ppm;camera.bottom=(y-h)/ppm
+   camera.updateProjectionMatrix()
+   renderer.render(scene,camera)
  }
  function draw(){
    raf=0
-   if(!shown||!w||!h||signal.aborted||room.hidden)return
+   if(!view||!w||!h||signal.aborted||room.hidden)return
    try{
-     for(const m of items)m.group.rotation.y=yaw
-     camera.position.set(0,Math.sin(tilt)*unit*2,Math.cos(tilt)*unit*2)
-     camera.lookAt(0,0,0)
-     camera.left=-x0/ppm;camera.right=(w-x0)/ppm
-     camera.top=y0/ppm;camera.bottom=(y0-h)/ppm
-     camera.updateProjectionMatrix()
-     renderer.render(scene,camera)
-     guide({w,h,x0,y0,ppm,tilt,items})
-     canvas.dataset.models=items.length
+     if(dirty)guides()
+     const {mode,humans,overlap}=options
+     const detail=mode==='detail'
+     floor.visible=!!view.tilt&&!overlap
+     floor.material.opacity=mode==='plan'?.15:.23
+     for(const m of items){
+       m.model.rotation.y=yaw
+       m.person.visible=humans
+     }
+     renderer.info.reset()
+     // autoClear is off for the split views. Establish transparent paper
+     // before the very first clear, before Three has drawn any scene.
+     renderer.setClearColor(0x000000,0)
+     renderer.clear()
+     if(overlap){
+       const [{x,y}]=rows
+       const area=m=>m.radius*(mode==='plan'?m.radius:m.height)
+       const layers=[...items].sort((a,b)=>area(b)-area(a))
+       for(const [i,m] of layers.entries()){
+         m.person.visible=humans&&i===layers.length-1
+         stack(()=>render([m],x-m.x*ppm,y),i)
+       }
+     }else if(detail){
+       // Align strip edges to physical pixels. Three rounds setScissor,
+       // but floors the same values after a shadow render. Integer edges
+       // prevent a one-pixel jump when the people are hidden or restored.
+       const ratio=renderer.getPixelRatio()
+       const edge=x=>(Math.round(x*ratio)+.001)/ratio
+       renderer.setScissorTest(true)
+       for(const {entries,pane,y} of rows){
+         for(const [i,m] of entries.entries()){
+           const left=view.left+i*pane
+           renderer.setScissor(edge(left),edge(h-y),edge(pane),edge(5*ppm))
+           render([m],left+pane/2-m.x*ppm,y)
+         }
+       }
+       renderer.setScissorTest(false)
+     }else{
+       for(const {entries,x,y,centre,span} of rows){
+         floor.scale.x=rows.length===1?unit*4:span
+         floor.position.x=centre
+         render(entries,x,y)
+       }
+     }
+     canvas.dataset.people=humans?(overlap?1:items.length):0
+     canvas.dataset.yaw=yaw.toFixed(6)
      canvas.dataset.triangles=renderer.info.render.triangles
      canvas.dataset.drawCalls=renderer.info.render.calls
    }catch{unavailable()}
  }
  function invalidate(){
-   if(shown&&!raf&&!signal.aborted)raf=requestAnimationFrame(draw)
+   if(view&&!raf&&!signal.aborted)raf=requestAnimationFrame(draw)
  }
  function resize(){
-   if(!shown||room.hidden||!canvas.clientWidth||!canvas.clientHeight)return
-   const prevW=w,prevH=h
+   // Browsers can briefly report a near-zero surface while capturing or
+   // reattaching a tab. Keep the previous frame and zoom through that phase.
+   if(!items.length||room.hidden||canvas.clientWidth<96||canvas.clientHeight<80)return
    w=canvas.clientWidth;h=canvas.clientHeight
-   if(w!==prevW||h!==prevH){
-     const density=Math.min(Math.max(devicePixelRatio,small?1:1.5),2,Math.sqrt((small?1.1e6:2.2e6)/(w*h)))
+   const density=Math.min(Math.max(devicePixelRatio,small?1:1.5),2,Math.sqrt((small?1.1e6:2.2e6)/(w*h)))
+   if(!view||canvas.width!==Math.floor(w*density)||canvas.height!==Math.floor(h*density)){
      renderer.setDrawingBufferSize(w,h,density)
-     place()
-     framed=true
+     renderer.setViewport(0,0,(canvas.width+.001)/density,(canvas.height+.001)/density)
    }
-   frame()
+   place();frame()
    cancelAnimationFrame(raf)
    draw()
  }
  function fit(){
-   framed=true
-   tilt=homeTilt
-   yaw=homeYaw
+   yaw=options.mode==='3d'?homeYaw:0
    renderer.shadowMap.needsUpdate=true
-   if(shown){frame();invalidate()}
+   if(view){frame();invalidate()}
  }
- function turn(horizontal,vertical){
+ function turn(horizontal){
+   if(!horizontal)return
    yaw=(yaw+horizontal)%(Math.PI*2)
-   tilt=clamp(tilt+vertical,.014,Math.PI/2-.003)
-   if(horizontal)renderer.shadowMap.needsUpdate=true
-   if(vertical){frame();constrain()}
+   renderer.shadowMap.needsUpdate=true
    invalidate()
  }
- function pan(dx,dy){
-   framed=false
-   x0+=dx;y0+=dy
-   constrain()
+ function pan(x,y){
+   if(!view||options.mode==='detail')return
+   const ratio=ppm/view.ppm
+   dx=clamp(dx+x,-w*ratio*.45,w*ratio*.45)
+   dy=clamp(dy+y,-h*ratio*.47,h*ratio*.47)
+   dirty=true
    invalidate()
  }
  function zoom(factor,x=w/2,y=h/2){
+   if(!view||options.mode==='detail')return
    const before=ppm
-   ppm=clamp(ppm*factor,fitScale*.64,Math.max(fitScale*4,h/3))
-   pan((x0-x)*(ppm/before-1),(y0-y)*(ppm/before-1))
+   ppm=clamp(ppm*factor,view.ppm*.64,Math.max(view.ppm*4,h/3))
+   pan((view.mid+dx-x)*(ppm/before-1),(view.height/2+dy-y)*(ppm/before-1))
  }
  function focus(x,y){
    zoom(2.5,x,y)
@@ -262,34 +310,76 @@ export function createComparison(room,signal,unavailable){
  bindComparison(room,{fit,turn,pan,zoom,focus},signal)
  observer.observe(canvas)
  return {
-   async show(list,humans,progress){
-     const revision=++version
+   async show(list,progress){
      let done=0
-     const next=await Promise.all(list.map(async site=>{
-       const item=await load(site)
-       if(revision===version)progress(++done)
-       return item
+     await Promise.all(list.map(async site=>{
+       await load(site)
+       progress(++done)
      }))
-     if(revision!==version)return
+   },
+   apply(list,state,reset){
+     if(room.hidden||list.some(s=>!ready.has(s.id)))return false
+     const next=list.map(s=>ready.get(s.id))
      const changed=next.length!==items.length||next.some((m,i)=>items[i]!==m)
      if(changed){
        for(const m of items)scene.remove(m.group)
        items=next
        for(const m of items)scene.add(m.group)
-       place()
-       framed=true
      }
-     for(const m of items)m.person.visible=humans
-     renderer.shadowMap.needsUpdate=true
-     if(changed)await renderer.compileAsync(scene,camera)
-     if(revision===version)shown=true
-   },
-   pause(){
-     version++
-     shown=false
-     cancelAnimationFrame(raf)
-     raf=0
-   },
-   fit,resize
+     if(options.mode!==state.mode||reset)yaw=state.mode==='3d'?homeYaw:0
+     const detail=state.mode==='detail'
+     for(const b of room.querySelectorAll('[data-camera=in],[data-camera=out]'))b.disabled=detail
+     if(options.overlap!==state.overlap)dirty=true
+     options={...state}
+     if(!view||changed)resize()
+     else{
+       if(reset)fit()
+       cancelAnimationFrame(raf)
+       draw()
+     }
+     return true
+   }
+ }
+}
+
+// Resolve depth within each building before blending its silhouette. A
+// single target is reused, so adding a monument costs no extra framebuffers.
+function overprint(renderer,own){
+ let target,quad,camera
+ return (paint,index)=>{
+   if(!target){
+     const floating=renderer.extensions.has('EXT_color_buffer_float')
+     target=own(new T.WebGLRenderTarget(1,1,{
+       type:floating?T.HalfFloatType:T.UnsignedByteType,
+       samples:Math.min(2,renderer.capabilities.maxSamples)
+     }))
+     const material=own(new T.MeshBasicMaterial({map:target.texture,
+       transparent:true,depthTest:false,depthWrite:false}))
+     // A fine ink edge keeps pale stone against pale stone readable.
+     // Sampling the resolved depth-tested silhouette avoids outlining
+     // all the internal seams of the masonry.
+     material.onBeforeCompile=shader=>{
+       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+         #include <map_fragment>
+         vec2 pixel=1./vec2(textureSize(map,0));
+         float coverage=min(
+           min(texture2D(map,vMapUv+vec2(pixel.x,0.)).a,texture2D(map,vMapUv-vec2(pixel.x,0.)).a),
+           min(texture2D(map,vMapUv+vec2(0.,pixel.y)).a,texture2D(map,vMapUv-vec2(0.,pixel.y)).a));
+         diffuseColor.rgb=mix(vec3(.06,.046,.027),diffuseColor.rgb,.28+.72*coverage);
+       `)
+     }
+     quad=new T.Mesh(own(new T.PlaneGeometry(2,2)),material)
+     // Keep the whole image above the common foundation clip plane.
+     quad.position.y=1
+     camera=new T.OrthographicCamera(-1,1,1,-1,.1,2)
+     camera.position.set(0,1,1)
+   }
+   target.setSize(renderer.domElement.width,renderer.domElement.height)
+   renderer.setRenderTarget(target)
+   renderer.clear()
+   paint()
+   renderer.setRenderTarget(null)
+   quad.material.opacity=index===0?.93:.68
+   renderer.render(quad,camera)
  }
 }

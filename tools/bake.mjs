@@ -116,16 +116,17 @@ function pack(list,box,name){
  writeFileSync(out+'/'+name+'.bin',result)
  console.log(header.parts.length,'batches',header.parts.reduce((s,x)=>s+x.triangles,0),'triangles',result.length,'bytes',JSON.stringify(header.size.map(n=>+n.toFixed(3))))
 }
-const names=process.argv.length>2?process.argv.slice(2):['giza','chichen','kyoto','miyakami','delhi','pisa',...['pisa','chichen','giza','delhi','kyoto'].map(id=>'person-'+id)]
+const sites=['pisa','chichen','giza','delhi','kyoto','lalibela','jerusalem','tonga']
+const names=process.argv.length>2?process.argv.slice(2):[...sites,'lalibela-court','miyakami',...sites.map(id=>'person-'+id)]
 for(const name of names){
  console.time(name)
- const file=name==='miyakami'?'kyoto':name.startsWith('person-')?'people':name
+ const file=name==='lalibela-court'?'lalibela':name==='miyakami'?'kyoto':name.startsWith('person-')?'people':name
  const {build}=await import('../src/models/'+file+'.js')
  const group=build({mat,variant:name})
  const {box,list}=compile(group)
  const extent=box.getSize(new T.Vector3()).length()
  bakeLight(list,extent,box.getCenter(new T.Vector3()),name==='giza'?28:52)
  pack(list,box,name)
- await plates(name,list,box)
+ if(name!=='lalibela-court')await plates(name,list,box)
  console.timeEnd(name)
 }

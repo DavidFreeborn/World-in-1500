@@ -3,13 +3,13 @@
 @font-face{font-family:'EB Garamond';font-style:italic;font-weight:400 800;font-display:swap;src:url('/fonts/eb-garamond-v33-italic-latin.woff2') format('woff2')}
 :root{--paper:#f8f6ef;--ink:#21302c;--accent:#803826;--rule:#b3af9e;--muted:#515a53;--padding:clamp(16px,4.2vw,76px)}
 *{box-sizing:border-box}
-html{scrollbar-gutter:stable;background:var(--paper);color:var(--ink);font-family:var(--tool-serif)}
+html{background:var(--paper);color:var(--ink);font-family:var(--tool-serif)}
 body{margin:0}
 [hidden]{display:none!important}
 a{color:inherit;text-underline-offset:.18em}
 a:hover,.text-link:hover{color:var(--accent)}
 h1,h2,h3,p,figure{margin:0;font-weight:400}
-h2:focus{outline:none!important;box-shadow:none!important}
+.tool-page #visit h2:focus{outline:none!important;box-shadow:none!important}
 .tool-page button, .tool-page select{font:14px/1.3 var(--tool-sans);cursor:pointer;border:1px solid var(--rule);background:var(--paper);color:var(--ink);padding:7px 13px;border-radius:1px}
 button:disabled{opacity:.52;cursor:default}
 button:not(:disabled):hover,select:hover,.steps a:hover{background:#eceadd;border-color:#727467}
@@ -30,9 +30,8 @@ main{width:min(1570px,100% - 2 * var(--padding));margin:auto}
 #mast svg,.expand svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.45}
 /* Keep the atlas navigation visible on direct links to the map and comparison. */
 #map,#compare{scroll-margin-top:260px}
-.invitation{font-size:20px;color:var(--muted);text-align:center;margin:13px 0 18px}
 .chart{position:relative;margin:auto;width:min(100%,max(940px,calc((100svh - 230px)*2.05)));max-width:100%}
-#viewport{overflow:hidden;position:relative;aspect-ratio:1440/701;touch-action:pan-y;user-select:none}
+#viewport{width:100%;overflow:hidden;position:relative;aspect-ratio:1440/701;touch-action:pan-y;user-select:none}
 #viewport.enlarged{touch-action:none;cursor:grab}
 #viewport.enlarged:active{cursor:grabbing}
 #paper,.earth,#ink{position:absolute;display:block;inset:0;width:100%;height:100%;-webkit-user-drag:none}
@@ -43,17 +42,6 @@ main{width:min(1570px,100% - 2 * var(--padding));margin:auto}
 .land{fill:#604f34;font-weight:500;paint-order:stroke;stroke:rgba(246,234,206,.47);stroke-width:3px}
 .ocean{font-style:italic;fill:#376269}
 .pin{cursor:pointer;outline:none}
-.pin .art,.pin .locator,.pin .centre,.pin .num{transform:scale(var(--shrink,1))}
-.hit{fill:transparent}
-.locator{stroke:#fffcf0;stroke-width:2;fill:#922d1d}
-.centre{fill:#fff7d9}
-.art text{font-size:25.5px;font-weight:600;letter-spacing:-.5px;fill:#37281c;stroke:#f5f2e5;stroke-width:4.35px;stroke-linejoin:round;paint-order:stroke}
-.art .city{font-weight:500;font-style:italic;font-size:23.5px}
-.num{display:none}
-.pin:hover .monument,.pin:focus-visible .monument{fill:#8e2718;text-decoration:underline}
-.pin:is(:hover,:focus-visible) .locator{stroke:#5e2518;stroke-width:3;fill:#fff}
-.pin:is(:hover,:focus-visible) .centre{fill:#8e2718}
-.pin:focus-visible .hit{stroke:#671e14;stroke-width:2.2}
 #rose{position:absolute;bottom:-.6%;left:.6%;width:8.5%;color:#415b54;pointer-events:none}
 #rose svg{display:block}
 .mapTools{position:absolute;bottom:.4%;right:0}
@@ -121,8 +109,8 @@ h2{font-size:35px;line-height:1.12;letter-spacing:-.018em}
 .options,#selection{font:14px var(--tool-sans);gap:20px;flex-wrap:wrap}
 .options label,#selection label{min-height:34px}
 .support{font:14px/1.45 var(--tool-sans);gap:10px;padding-bottom:8px}
-.tool-page .text-link,.tool-page #reset{background:none;border:0;text-decoration:underline;text-underline-offset:3px;padding:0;color:var(--accent);min-height:0}
-.tool-page #reset{flex-shrink:0}
+.tool-page .text-link{background:none;border:0;text-decoration:underline;text-underline-offset:3px;padding:0;color:var(--accent);min-height:0}
+
 .tool-page .text-link{font:inherit!important}
 .site-notes{border-top:1px solid var(--rule);padding:14px 0 2px;display:grid;grid-template-columns:1.32fr 1fr;gap:6%;font-size:19px;line-height:1.42}
 .site-notes h3{font-size:22px;font-weight:500}
@@ -130,8 +118,8 @@ h2{font-size:35px;line-height:1.12;letter-spacing:-.018em}
 .interpret select{max-width:100%}
 .compare-title{margin-top:19px;gap:14px;flex-wrap:wrap}
 #selection{display:flex;margin:12px 0 15px;column-gap:28px;row-gap:0}
-#plot{position:relative;--plot-height:clamp(338px,calc(100svh - 438px),640px);height:var(--plot-height);border-block:1px solid #cac7b7;isolation:isolate;background:#faf9f3;overflow:hidden}
-#plot p{padding:24px}
+#plot{position:relative;isolation:isolate;background:#faf9f3;overflow:hidden}
+/* Static drawings for devices without WebGL. */
 .elevations,.tick,#plot img,.slice,.plot-label,.distance{position:absolute}
 .elevations{width:100%;height:0}
 .elevations img{bottom:0}
@@ -142,11 +130,7 @@ h2{font-size:35px;line-height:1.12;letter-spacing:-.018em}
 .slice{overflow:hidden;bottom:0;background:#f1f0ea;border-left:1px solid #b7b3a6}
 #plot .little{z-index:5001}
 .distance{bottom:7px;height:18px;border:1px solid #364943;border-top:0;color:#364943;text-align:center;font-size:15px;white-space:nowrap;z-index:5000;background:var(--paper)}
-#reading{font-size:18px;line-height:1.4;min-height:25px}
-#scaleKey{margin-top:15px;display:flex;gap:8px 28px;flex-wrap:wrap}
-#scaleKey a,#index a{display:flex;align-items:center;gap:10px;font-size:20px;text-decoration:none}
-#scaleKey a:hover,#index a:hover{text-decoration:underline}
-#scaleKey small,#index em{display:block;font-size:17px;line-height:1.25;color:var(--muted)}
+#index em{display:block;line-height:1.25;color:var(--muted)}
 .key{font:14px var(--tool-sans);font-variant-numeric:tabular-nums;color:var(--accent)}
 @media(max-width:1020px){
  :root{--padding:22px}
@@ -170,15 +154,13 @@ h2{font-size:35px;line-height:1.12;letter-spacing:-.018em}
  #mast nav{margin:0;gap:28px}
  #mast a{font-size:19px;gap:6px}
  #mast h1{width:100%;text-align:center}
- .invitation{font-size:clamp(16px,4.85vw,18.5px);margin:12px 0}
- #viewport{overflow:hidden}
+  #viewport{overflow:hidden}
  #rose{display:none}
  #ink .art,#ink .labels,#ink .centre{display:none}
  #ink .num{display:block;fill:#fff;font:500 38px var(--tool-sans);transform-origin:0 0;transform:scale(var(--shrink))}
  #ink .pin .locator{r:33px;stroke-width:4px}
  #ink .pin:is(:hover,:focus-visible) .num{fill:#812b19}
  .mapTools{position:relative;bottom:auto;display:flex;justify-content:flex-end;margin:8px 0 10px;align-items:center}
- .mapTools::before{content:'Explore the map';font-size:17px;margin-right:auto;color:var(--muted)}
  #index{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));column-gap:24px}
  #index a{padding:8px 5px;gap:13px;border-top:1px solid #cdc9b9;line-height:1.13}
  #index img{width:62px;height:47px;object-fit:contain}
@@ -230,8 +212,7 @@ h2{font-size:35px;line-height:1.12;letter-spacing:-.018em}
 @media(max-height:700px) and (min-width:781px){
  #mast{padding:9px 0 8px}
  .tool-page #mast h1{font-size:35px}
- .invitation{margin:8px 0}
- .chart{width:min(100%,max(800px,calc((100svh - 168px)*2.05)))}
+  .chart{width:min(100%,max(800px,calc((100svh - 168px)*2.05)))}
  .location{margin:7px 0}
  .location h2{font-size:29px}
  .stage{height:clamp(302px,calc(100svh - 230px),470px)}
@@ -265,7 +246,7 @@ h2{font-size:35px;line-height:1.12;letter-spacing:-.018em}
  .view-frame .controls .directions .cluster button{padding-inline:6px}
  .view-frame .jumps button{padding-inline:4px;line-height:1.17}
  .view-frame .support{font-size:13px}
- .view-frame #reset{display:none}
+
 }
 @media(max-width:480px){
  .directions{flex-wrap:wrap;gap:1px}
@@ -274,3 +255,67 @@ h2{font-size:35px;line-height:1.12;letter-spacing:-.018em}
  .jumps button{flex:1}
 }
 @media(orientation:landscape) and (max-height:520px){.view-frame .support{display:none}.view-frame .controls{padding-block:3px;gap:4px}.directions{width:auto}}
+/* The canvas takes the room left by its own toolbar and the atlas masthead. */
+#mast{padding-block:clamp(7px,1.1dvh,14px)}
+.tool-navigation{min-height:35px;padding-block:2px}
+#visit,.view-frame{display:flex;flex-direction:column;min-height:0}
+#visit{height:var(--available)}
+.view-frame{flex:1}
+.view-frame .stage{flex:1;min-height:115px;height:auto}
+.view-frame .options{gap:14px}
+#visit .controls{gap:4px;padding:8px 0}
+#visit .support{justify-content:flex-end;gap:24px;position:relative;align-items:center;padding-bottom:6px}
+.support .interpret{margin:0 auto 0 0}
+#visit .support .how summary{line-height:34px;cursor:pointer}
+.how span{position:absolute;right:0;bottom:100%;background:var(--paper);border:1px solid var(--rule);max-width:min(100%,320px);padding:10px;z-index:4}
+#visit #evidence{font:14px var(--tool-sans)!important}
+#settingNote{position:absolute;top:10px;left:10px;max-width:calc(100% - 69px);font:13px/1.25 var(--tool-sans);background:#fbf8ebed;padding:7px 10px;pointer-events:none;color:#402e1d}
+.stage:has(#measureText:not([hidden])) #settingNote{top:auto;bottom:8px;left:50%;transform:translateX(-50%)}
+.tool-page #methodology{position:fixed;inset:0;margin:auto;width:min(840px,94vw);height:min(86dvh,875px);max-height:94dvh;padding:0 clamp(16px,3vw,42px);border:1px solid var(--rule);background:var(--paper);color:var(--ink);overscroll-behavior:contain}
+#methodology::backdrop{background:#15261f82}
+#methodology header{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--paper);border-bottom:1px solid var(--rule);padding:12px 0;z-index:1}
+#methodology h2{font-size:29px}
+#methodology #closeNotes{font-size:24px!important;padding:0;width:38px}
+#notes details{scroll-margin-top:74px}
+#methodology #notes h3{font-size:25px}
+@media(max-width:1110px){
+ #visit .controls{justify-content:center;gap:5px 14px}
+ .location>div:first-child{display:flex;flex-wrap:wrap;gap:0 10px}
+ .location p{order:3;width:100%}
+ #visit .how{margin-left:auto}
+}
+@media(max-width:780px){
+ .tool-page #mast h1{font-size:clamp(29px,7.5vw,35px)}
+ #mast{gap:0;padding:7px 0 2px}
+ #mast a{padding:3px 0;font-size:18px}
+ .location{margin:6px 0}
+ #evidence span{display:none}
+ #visit .options{gap:3px 10px;justify-content:center}
+ #visit .support{gap:6px}
+ .support .interpret{font-size:0!important;max-width:77%}
+ .support select{font-size:13px!important;min-height:35px;padding:4px 3px}
+ #visit .view-frame .support{display:flex}
+
+ #visit .controls .jumps button{min-height:33px}
+ .location h2{font-size:clamp(21px,5.1vw,27px)}
+ .location p{font-size:16px}
+}
+@media(max-width:480px){
+ .steps span{display:none}
+ #visit .options label{font-size:13px!important;gap:4px}
+ .tool-navigation{min-height:32px}
+ .tool-navigation a{font-size:12px}
+ #visit .options #tape{min-height:34px;font-size:13px!important;padding-inline:5px}
+ #visit .options{gap:2px 8px}
+ .how summary{min-height:32px}
+}
+@media(max-height:530px) and (orientation:landscape){
+ .tool-navigation,.location p,#visit .view-frame .support{display:none}
+ #mast{justify-content:space-between;padding-block:3px}
+ #mast h1{width:auto}
+ .tool-page #mast h1{font-size:27px}
+ .location{margin:3px 0}
+ .location h2{font-size:22px}
+ #visit .controls{padding-block:3px;gap:1px}
+ .location .steps a{height:30px}
+}

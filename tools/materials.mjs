@@ -5,7 +5,7 @@ import {FloatType} from 'three'
 import sharp from 'sharp'
 
 const sources={
-  stone:'sandstone_cracks',marble:'marble_rock_01',wood:'fine_grained_wood',plaster:'grey_plaster',
+  coral:'coral_fort_wall_02',stone:'sandstone_cracks',marble:'marble_rock_01',wood:'fine_grained_wood',plaster:'grey_plaster',
   ashlar:'white_sandstone_blocks_02',
   clear:'qwantani_afternoon_puresky',clouds:'kloofendal_38d_partly_cloudy_puresky',sunset:'qwantani_sunset_puresky'
 }

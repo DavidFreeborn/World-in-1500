@@ -1,206 +1,141 @@
-import {regions,centres} from './polities.js'
+import {centres} from './polities.js'
 import './polities.css'
 
-const dirs={e:[1,0],w:[-1,0],n:[0,-1],s:[0,1],ne:[1,-1],sw:[-1,1],nw:[-1,-1],se:[1,1]}
-const shorter={
- 'Aztec Empire':'Aztecs','Inca Empire':'Inca','Ming China':'Ming',
- 'Delhi Sultanate':'Delhi','Tuʻi Tonga':'Tonga','Ashikaga Japan':'Ashikaga'
+const commentary={
+  34:['Brothers ruled the two territories separately in 1500. John Albert was king of Poland while Alexander was grand duke of Lithuania. The source gives only their combined outer limit.','Polish constitutional history','https://bip.brpo.gov.pl/pliki/12289971420.pdf#page=73'],
+  44:['The churches of Lalibela had already been standing for centuries when the Portuguese embassy reached the Ethiopian highlands in the 1520s.','Francisco Álvares','https://www.gutenberg.org/files/72622/72622-h/72622-h.htm#Page_129'],
+  47:['Khami was the centre of Torwa power. The Mutapa state lay closer to the Zambezi. The hatching marks a broad region containing several political traditions.','Metropolitan Museum of Art','https://www.metmuseum.org/ko/toah/ht/08/afa.html'],
+  64:['Husain Shah ruled an independent Bengal from 1494 to 1519. The shading covers part of the lower Ganges region.','India c. 1500','https://themaparchive.com/product/india-c-1500/'],
+  65:['The Tibetan plateau and the Himalayan valleys were home to many polities. In central Tibet the Gelug school of Buddhism was gaining influence.','Metropolitan Museum of Art','https://www.metmuseum.org/fr/toah/ht/08/ssh.html'],
+  78:['The Triple Alliance demanded tribute from cities across central Mexico. Its lands were discontinuous. Even Tlaxcala, close to the Valley of Mexico, remained independent. The colour marks the heartland.','Metropolitan Museum of Art','https://www.metmuseum.org/de/toah/ht/08/canm.html'],
+  211:['Ayutthaya lay on the river plain of the Chao Phraya. Farther north, the kings of Lanna ruled from Chiang Mai. The two kingdoms repeatedly went to war.','UNESCO','https://whc.unesco.org/en/tentativelists/6003/']
 }
-const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top
-const rect=(x,y,w,h,pad=0)=>({left:x-pad,right:x+w+pad,top:y-pad,bottom:y+h+pad})
-const clamp=(x,l,h)=>Math.max(l,Math.min(x,h))
-
-// Try nearby positions for the name, keeping every visible marker clear. Most
-// names stay on their preferred side. When space runs out, omit the smaller line
-// first. At no point does the underlying location move to make room for a label.
-function placeName(point,occupied,view){
- const {x,y,entry,width,extended,shortWidth}=point
- const directions=[entry.side,...Object.keys(dirs).filter(s=>s!==entry.side)]
- const options=[]
- if(view.mapWidth>1590&&extended)options.push({w:extended,detail:true})
- if(view.mapWidth>=540||!shortWidth)options.push({w:width})
- if(shortWidth)options.push({w:shortWidth,brief:true})
- for(const option of options){
-   const {detail=false,brief=false}=option
-   const w=option.w,h=detail?39:22
-   for(const side of directions){
-     const [a,b]=dirs[side]
-     const left=a>0?13:a<0?-13-w:-w/2
-     const top=b>0?9:b<0?-9-h:-h/2
-     const box=rect(x+left,y+top,w,h,3)
-     if(box.left<1||box.top<1||box.right>view.w-1||box.bottom>view.h-1)continue
-     if(occupied.some(r=>r!==point.hit&&intersects(r,box)))continue
-     occupied.push(box)
-     return {left,top,detail,brief,w,align:a>0?'left':a<0?'right':'center'}
-   }
- }
-}
-
+const palette=['#cb623e','#519483','#8b79a6','#ce9531','#588ab1']
+const $=s=>document.querySelector(s)
+const source='https://github.com/aourednik/historical-basemaps/tree/2bc211ee968eef5706857a171e68c199ae47c80f'
 export function politicalLayer({project,sites,locate}){
- const pick=id=>document.getElementById(id)
- const map=pick('map'),layer=pick('centres'),ink=pick('ink'),hint=pick('mapHint')
- const monument=pick('monumentMode'),political=pick('politicalMode')
- const select=pick('centreSelect'),originalHint=hint.textContent
- const card=pick('placeCard'),detail=pick('placeDetails'),close=pick('closePlace')
- let active=false,selected=null,metricsReady=false,lastView
- const items=centres.map((entry,index)=>{
-   const [u,v]=project(entry.coords),label=entry.label||entry.name
-   const button=document.createElement('button')
-   button.type='button'
-   button.className='place'
-   button.setAttribute('aria-expanded','false')
-   button.setAttribute('aria-controls','placeCard')
-   button.innerHTML=`<span class="seal"></span><span class="placeLabel">${label} <i>${entry.seat}</i></span>`
-   const item={entry,index,u,v,label,button,title:button.lastChild,seat:button.lastChild.lastChild}
-   button.addEventListener('click',e=>{
-     if(selected===item){clear();return}
-     open(item,false)
-     if(e.detail===0)close.focus({preventScroll:true})
-   })
-   layer.append(button)
-   return item
- })
- select.add(new Option(`Browse all ${items.length} centres`,''))
- for(const [name,list] of regions){
-   const group=document.createElement('optgroup')
-   group.label=name
-   for(const entry of list){
-     const title=entry.name.includes(entry.seat)?entry.name:entry.name+' · '+entry.seat
-     group.append(new Option(title,String(centres.indexOf(entry))))
-   }
-   select.append(group)
- }
- const priority=items.slice().sort((a,b)=>a.entry.at-b.entry.at)
- function measure(){
-   const c=document.createElement('canvas').getContext('2d')
-   for(const item of items){
-     c.font='600 17px "EB Garamond", Georgia, serif'
-     item.width=Math.ceil(c.measureText(item.label).width)+2
-     if(shorter[item.label])item.shortWidth=Math.ceil(c.measureText(shorter[item.label]).width)+2
-     c.font='italic 16px "EB Garamond", Georgia, serif'
-     const city=item.entry.seat.split(',')[0]
-     item.seat.textContent=city
-     item.extended=city===item.label?0:Math.max(item.width,Math.ceil(c.measureText(city).width)+2)
-   }
-   metricsReady=true
- }
- function refresh(){
-   if(active&&lastView)draw(...lastView)
- }
- document.fonts?.ready.then(()=>{metricsReady=false;refresh()})
+ const card=$('#placeCard'),select=$('#regionSelect'),ink=$('#boundaries')
+ const pins=sites.map((s,i)=>({p:project(s.coords),id:s.id,g:document.querySelectorAll('.pin>g')[i]}))
+ // Nearby positions are considered only when the anchor is occupied
+ // by a pin or higher-priority type. Distances are screen pixels.
+ const offsets={225:[[0,-8],[-10,-13]],41:[[-19,18],[-22,25]],44:[[-19,23],[-39,8]],78:[[-32,-9],[-25,-23]],1:[[28,12],[31,-5]],63:[[24,-21],[2,-25]],70:[[10,9]],23:[[-18,-8],[-22,-13]],200:[[-8,-7]],65:[[10,-5]],204:[[0,9]],80:[[18,19]],37:[[-26,8]],61:[[6,7]]}
+ const at={78:910,23:1000,63:970,70:940,1:900,44:930,200:1120,204:1070,80:1050,37:1170}
+ const places=[],measure=document.createElement('canvas').getContext('2d')
+ let selected,last
+ const states=$('#states'),cultures=$('#cultures')
  function clear(){
-   if(!selected)return
-   selected.button.setAttribute('aria-expanded','false')
-   selected=null
-   card.hidden=true
-   select.value=''
-   refresh()
+   selected?.shape.classList.remove('active')
+   card.hidden=true;selected=null;select.value=''
  }
- function dismiss(){
-   const previous=selected?.button
-   clear()
-   const target=previous&&!previous.hidden?previous:select
-   target.focus({preventScroll:true})
+ function show(id,focus=false){
+    clear()
+    const r=places.find(p=>p.id===id)
+    if(!r)return
+    selected=r
+    const [text,sourceName,url]=commentary[r.id]||[]
+    const info=text?{text,source:sourceName,url}:centres[r.entry]
+    const label=r.c==null?'Cultural region':r.focus?'Political heartland':'Political geography'
+    r.toggle.checked=true
+    r.shape.classList.add('active')
+    select.value=id
+    $('#placeDetails').innerHTML=`<small>${label} · c. 1500</small><h3 id="placeName">${r.name}</h3>`+
+       (info?`<p>${info.text}</p><a href="${info.url}" target="_blank" rel="noopener">${info.source} ↗</a>`:
+       `<p>${r.c==null?'The hatching groups communities across a broad area. They could speak different languages and govern themselves independently.':'The tint shows an approximate extent of political power. Authority could be shared, disputed or exercised through local rulers.'}</p><a href="${source}" target="_blank" rel="noopener">Historical basemaps ↗</a>`)
+    card.hidden=false
+    if(focus)locate(r.x,r.y,Math.max(r.min,2140))
+    if(last)draw(...last)
  }
- close.onclick=dismiss
- window.addEventListener('hashchange',()=>{
-   // If a visitor follows a 3D link and comes back, the original monument
-   // pins are still hidden. Return keyboard focus to the visible map instead.
-   if(active)requestAnimationFrame(()=>{
-     if(!map.hidden)(selected?.button||select).focus({preventScroll:true})
-   })
+ $('#closePlace').onclick=()=>{clear();select.focus({preventScroll:true})}
+ window.addEventListener('keydown',e=>{
+   if(!card.hidden&&e.key==='Escape'&&!$('#map').hidden&&!$('#methodology').open){clear();e.preventDefault()}
  })
- map.addEventListener('keydown',e=>{
-   if(e.key==='Escape'&&selected){e.preventDefault();dismiss()}
+ select.onchange=()=>show(Number(select.value),true)
+ for(const t of [states,cultures])t.onchange=()=>{if(selected?.toggle===t)clear();if(last)draw(...last)}
+ $('#index').querySelectorAll('a').forEach((a,i)=>{
+   for(const name of ['mouseenter','mouseleave','focus','blur'])a.addEventListener(name,()=>pins[i].g.parentNode.classList.toggle('lit',name==='mouseenter'||name==='focus'))
  })
- function open(item,centre){
-   selected?.button.setAttribute('aria-expanded','false')
-   selected=item
-   const {entry,index,u,v,button}=item
-   button.setAttribute('aria-expanded','true')
-   select.value=String(index)
-   const site=sites.find(s=>s.id===entry.site)
-   detail.innerHTML=`<h2 id="placeName">${entry.name}</h2>
-     <p class="seat">${entry.seat}</p>
-     <p>${entry.text}</p>
-     ${site?`<p class="related"><a href="#${site.id}">Explore the ${site.name} in 3D →</a></p>`:''}
-     <p class="reference">${[[entry.source,entry.url],...(entry.also?[entry.also]:[])]
-       .map(([name,url])=>`<a target="_blank" rel="noopener" href="${url}">${name} ↗</a>`).join(' · ')}</p>`
-   card.hidden=false
-   if(centre)locate(u,v,Math.max(2050,entry.at+1120))
-   else refresh()
- }
- select.onchange=()=>select.value===''?clear():open(items[Number(select.value)],true)
-
- function setView(enabled){
-   if(enabled===active)return
-   clear()
-   active=enabled
-   map.classList.toggle('political',active)
-   political.setAttribute('aria-pressed',String(active))
-   monument.setAttribute('aria-pressed',String(!active))
-   layer.hidden=select.hidden=!active
-   pick('index').hidden=active
-   ink.style.display=active?'none':''
-   hint.textContent=active?'Choose a centre. Zoom in for more names.':originalHint
-   locate()
- }
- monument.onclick=()=>setView(false)
- political.onclick=()=>setView(true)
-
- function draw(w,h,zoom,dx,dy){
-   lastView=[w,h,zoom,dx,dy]
-   if(!metricsReady)measure()
-   const unit=w*zoom/1440,left=w/2+dx,top=h/2+dy
-   const visible=[],occupied=[]
-   const small=matchMedia('(max-width:780px)').matches
-   if(!small)occupied.push(rect(w-152,h-37,152,37))
-   if(selected){
-     if(small)card.style.cssText=''
-     else {
-       // Keep the selected marker in view. Reserve the whole area so no
-       // other button can receive keyboard focus behind the caption.
-       const x=left+(selected.u-720)*unit,y=top+(selected.v-350.5)*unit
-       const width=card.offsetWidth,height=card.offsetHeight
-       const px=x>w/2?x-24-width:x+24
-       const py=clamp(y-height*.32,3,h-height-45)
-       card.style.cssText=`left:${px}px;top:${py}px`
-       occupied.push(rect(px,py,width,height,4))
-     }
+ function draw(w,h,scale,dx,dy){
+   last=[w,h,scale,dx,dy]
+   const span=w*scale,k=span/1440,sx=w*.5-720*k+dx,sy=h*.5-350.5*k+dy
+   const used=[]
+   const allOff=!states.checked&&!cultures.checked
+   $('#ink').classList.toggle('physical',allOff)
+   $('#cultural').setAttribute('patternTransform','rotate(33) scale('+(.86/k)+')')
+   const giza=pins.find(m=>m.id==='giza').p,holy=pins.find(m=>m.id==='jerusalem').p
+   const gap=Math.max(0,35-Math.hypot(giza[0]-holy[0],giza[1]-holy[1])*k)*.55
+   for(const {p:[x,y],id,g} of pins){
+     let a=id==='giza'?-gap:id==='jerusalem'?gap:0,b=-a*.8
+     if(id==='tonga')a=Math.max(0,15-x*k)
+     g.setAttribute('transform','scale('+1/k+')')
+     g.querySelector('path').setAttribute('d','M0 0L'+a+' '+b)
+     g.querySelector('.badge').setAttribute('transform','translate('+a+' '+b+')')
+     used.push([sx+k*x+a,sy+k*y+b,15,15])
    }
-   for(const item of selected?[selected,...priority.filter(i=>i!==selected)]:priority){
-     const {u,v,button,entry}=item
-     const x=left+(u-720)*unit,y=top+(v-350.5)*unit
-     const hit=rect(x-13,y-13,26,26)
-     const offscreen=x<7||y<7||x>w-7||y>h-7
-     if(offscreen||item!==selected&&(w*zoom<entry.at||occupied.some(r=>intersects(r,hit)))){
-       button.hidden=true
-       continue
-     }
-     occupied.push(hit)
-     button.hidden=false
-     item.x=x;item.y=y;item.hit=hit
-     button.style.transform=`translate(${x}px,${y}px)`
-     visible.push(item)
-   }
-   for(const item of visible){
-     const {entry,button,title,seat}=item
-     const pos=placeName(item,occupied,{w,h,mapWidth:w*zoom})
-     const label=pos?.brief?shorter[item.label]:item.label
-     if(pos?.detail)button.removeAttribute('aria-label')
-     else button.setAttribute('aria-label',label===entry.seat?entry.name:label+' · '+entry.seat)
-     title.hidden=!pos
-     if(pos){
-       if(item.brief!==pos.brief){
-         title.firstChild.nodeValue=label+' '
-         item.brief=pos.brief
+   for(const r of places){
+     const on=r.toggle.checked
+     r.shape.style.display=on?'':'none'
+     const x=sx+r.x*k,y=sy+r.y*k
+     const hw=r.width/2+3
+     let printed=false
+     if(on&&span>=Math.max(600,at[r.id]??r.min)&&x>=0&&x<w&&y>=0&&y<h){
+       for(const [ox,oy] of [[0,0],...offsets[r.id]||[]]){
+         const tx=x+ox,ty=y+oy
+         if(tx<hw||tx>w-hw||ty<10||ty>h-10)continue
+         if(used.some(([u,v,a,b])=>Math.abs(u-tx)<a+hw&&Math.abs(v-ty)<b+9))continue
+         used.push([tx,ty,hw,9])
+         r.text.style.left=tx+'px';r.text.style.top=ty+'px'
+         if(ox||oy){
+           const ex=tx-Math.sign(ox)*Math.min(Math.abs(ox),hw-6)
+           const ey=ty-Math.sign(oy)*Math.min(Math.abs(oy),8)
+           r.leader.hidden=false
+           r.leader.style.cssText='left:'+x+'px;top:'+y+'px;width:'+Math.hypot(ex-x,ey-y)+'px;transform:rotate('+Math.atan2(ey-y,ex-x)+'rad)'
+         }else r.leader.hidden=true
+         printed=true;break
        }
-       seat.hidden=!pos.detail
-       title.style.cssText=`left:${13+pos.left}px;top:${13+pos.top}px;width:${pos.w}px;text-align:${pos.align}`
-       button.removeAttribute('title')
-     }else button.title=entry.name+' · '+entry.seat
+     }
+     r.text.hidden=!printed
+     if(!printed)r.leader.hidden=true
    }
-   if(selected?.button.hidden)clear()
  }
- return {get active(){return active},draw,clear}
+ fetch(import.meta.env.BASE_URL+'atlas/regions.json').then(r=>r.json()).then(rows=>{
+   for(const r of rows){
+     const {name,label,c,id,d}=r
+     const shape=document.createElementNS(ink.namespaceURI,'path')
+     shape.dataset.region=id
+     shape.setAttribute('fill',c==null?'url(#cultural)':palette[c])
+     shape.setAttribute('d',d)
+     if(r.focus){
+       const [a,b]=r.focus
+       const fill='centre-'+id
+       $('#ink defs').insertAdjacentHTML('beforeend',`<radialGradient id="${fill}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(${r.x} ${r.y}) scale(${a} ${b})"><stop offset=".42" stop-color="${palette[c]}"/><stop offset="1" stop-color="${palette[c]}" stop-opacity="0"/></radialGradient><clipPath id="cut-${id}"><ellipse cx="${r.x}" cy="${r.y}" rx="${a}" ry="${b}"/></clipPath>`)
+       shape.setAttribute('clip-path','url(#cut-'+id+')')
+       shape.setAttribute('fill','url(#'+fill+')')
+       shape.style.stroke='none'
+     }
+     const title=document.createElementNS(ink.namespaceURI,'title')
+     title.textContent=name;shape.append(title)
+     shape.classList.add(c==null?'culture':'state')
+     shape.onclick=()=>show(id)
+     ink.append(shape)
+     const text=document.createElement('span')
+     text.dataset.region=id
+     text.onclick=()=>show(id)
+     text.textContent=label;text.className=c==null?'people':'realm'
+     const leader=document.createElement('i')
+     leader.hidden=true
+     $('#lettering').append(text,leader)
+     places.push({...r,text,leader,shape,toggle:c==null?cultures:states,width:label.length*7.6})
+   }
+   places.sort((a,b)=>(at[a.id]??a.min)-(at[b.id]??b.min))
+   for(const r of [...rows].sort((a,b)=>a.name.localeCompare(b.name)))select.add(new Option(r.name,r.id))
+   if(last)draw(...last)
+   document.fonts.ready.then(()=>{
+     for(const r of places){
+       measure.font=getComputedStyle(r.text).font
+       r.width=Math.ceil(measure.measureText(r.label).width)+3
+     }
+     if(last)draw(...last)
+   })
+ }).catch(()=>{select.options[0].textContent='Regions unavailable';select.disabled=true})
+ return {draw,clear}
 }

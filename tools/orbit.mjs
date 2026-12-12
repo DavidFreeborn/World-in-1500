@@ -28,6 +28,8 @@ try{
  for(const id of ['pisa','delhi']){
    await p.evaluate(id=>location.hash=id,id)
    await p.waitForSelector('.stage[data-draw-calls]')
+   await p.check('#setting')
+   await p.waitForSelector('#settingNote')
    const images=[]
    for(let j=0;j<32;j++){
      await c.focus()

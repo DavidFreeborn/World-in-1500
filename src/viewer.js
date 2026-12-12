@@ -5,7 +5,7 @@ import {landscape} from './landscape.js'
 import {ruler} from './ruler.js'
 import {finish} from './finish.js'
 import {contact} from './ground.js'
-import {stairEdge} from './navigation.js'
+import {stairEdge,wallClearance} from './navigation.js'
 import {eyeLevel} from './eye.js'
 
 // A half-sphere photographic sky extends to the fog colour at the horizon.
@@ -61,7 +61,7 @@ export async function createViewer(canvas,site,config,signal,report){
  const res=resources(signal,renderer.capabilities.getMaxAnisotropy())
  const render=finish(renderer,res.own,mobile)
  const sky=makeSky(scene,res)
- const reach={pisa:301,delhi:260,kyoto:68,giza:713,chichen:230}[site.id]
+ const reach={lalibela:56,jerusalem:144,tonga:32,pisa:301,delhi:260,kyoto:68,giza:713,chichen:230}[site.id]
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
@@ -90,7 +90,7 @@ export async function createViewer(canvas,site,config,signal,report){
  source.target.position.set(0,site.height*.43,0)
  const hemi=new T.HemisphereLight(0xc9e6ff,0xe5bd9c,1.18)
  scene.add(source,source.target,hemi)
- let main,person,water,setting,raf=0,alive=true,ready=false,clock=0,motion=false,last=0,preset='home'
+ let main,person,water,setting,context,raf=0,alive=true,ready=false,clock=0,motion=false,last=0,preset='home'
  let frameTimeout,skyKey=0,rev=0
  const tape=ruler(canvas,camera,signal,()=>[main,...(person.visible?[person]:[])])
  let floor,w=1,h=1
@@ -170,7 +170,9 @@ export async function createViewer(canvas,site,config,signal,report){
  }
  function reposition(fit=true){
    if(!preset||eyeMode.active)return
-   const [eye,target]=site[preset]
+   const studies={chichen:[[-29,96,69],[0,12,0]],pisa:[[62,90,36],[1,27,0]],
+     delhi:[[-69,126,54],[0,38,0]],giza:[[-161,385,239],[0,42,0]]}
+   const [eye,target]=preset==='aerial'&&!setting&&studies[site.id]||site[preset]
    orbit.target.fromArray(target)
    const rel=new T.Vector3().fromArray(eye).sub(orbit.target)
    let factor=1
@@ -218,12 +220,13 @@ export async function createViewer(canvas,site,config,signal,report){
      chichen:Math.max(8.45,28.65-y*.782),
      kyoto:y<10?7.35:6.15,
      delhi:Math.max(4.75,9.12-y*.058),
-     pisa:9.2
+     jerusalem:y<12.2?29.21:y<23?27.74:11.5,
+     tonga:0,lalibela:0,pisa:9.2
    }
    const id=site.id
    let dx=eye.x,dz=eye.z
    if(id==='pisa'){dx-=.059*y;dz+=.034*y}
-   const round=['delhi','pisa'].includes(id)
+   const round=['delhi','pisa','jerusalem'].includes(id)
    const d=round?Math.hypot(dx,dz):Math.max(Math.abs(dx),Math.abs(dz))
    let limit=radiusBySite[id]
    if(id==='kyoto'&&y<8)limit=Math.max(limit,8.35)
@@ -245,6 +248,7 @@ export async function createViewer(canvas,site,config,signal,report){
      const tx=eye.x-person.position.x,tz=eye.z-person.position.z,l=Math.hypot(tx,tz)
      if(l<.53){eye.x=person.position.x+.53*(l?tx/l:1);eye.z=person.position.z+.53*(l?tz/l:0)}
    }
+   wallClearance(eye,prior,id)
    if(flight===true)return
    // Stop orbit and zoom at contact. Only the roof clearance is temporary.
    rig.position.copy(eye)
@@ -348,9 +352,11 @@ export async function createViewer(canvas,site,config,signal,report){
  try{
    observer.observe(canvas)
    resize()
-   const outputs=await Promise.all([variant(config.alt),res.model('person-'+site.id),landscape(scene,site,res,mobile),light(config.dusk)])
+   const outputs=await Promise.all([variant(config.alt),res.model('person-'+site.id),landscape(scene,site,res,mobile),light(config.dusk),site.id==='lalibela'?res.model('lalibela-court'):null])
    if(!alive)return
-   setting=outputs[2].setting
+   if(outputs[4])scene.add(outputs[4])
+   context=outputs[2]
+   setting=context.setting
    person=outputs[1];water=outputs[2].water;floor=outputs[2].terrainHeight
    person.position.fromArray(site.figure);person.rotation.y=site.figure[3]
    contact(person,res.own)
@@ -379,8 +385,11 @@ export async function createViewer(canvas,site,config,signal,report){
         }
         preset=name;eyeMode.set(name);reposition()
      },
-     setting(show){
-        setting?.set(show)
+     async setting(show){
+        await context.show(show)
+        if(!alive)return
+        setting=context.setting
+        tape.clear()
         if(!eyeMode.active)constrain()
         else if(show&&setting){
           const p=camera.position
@@ -390,7 +399,11 @@ export async function createViewer(canvas,site,config,signal,report){
              else p.y=setting.nav.above(p.x,p.z,p.y)
           }
         }
-        invalidate()
+        if(eyeMode.active&&preset==='near'&&site.id!=='kyoto'){
+          const p=camera.position
+          p.y=floor(p.x,p.z)+site.near[0][1]
+        }
+        changedShadow()
      },
      stucco(level){res.retention.value=level;invalidate()},
      human(show){person.visible=show;tape.clear();changedShadow()},

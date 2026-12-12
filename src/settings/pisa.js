@@ -1,6 +1,7 @@
 // Piazza del Duomo. Metres measured west and north of the bell tower,
 // with west parallel to the nave. Sources and uncertainties in research/pisa.md.
 import * as T from 'three'
+import {tilePlane,tileRidge,tileDome} from './pisaTiles.js'
 
 export function pisa({batch,part,block,post,drum,dome,PI,tau,sin,cos,rand,pale}){
   const signs=[-1,1],Q=PI/2,S=Math.sqrt(3)/2
@@ -177,7 +178,18 @@ export function pisa({batch,part,block,post,drum,dome,PI,tau,sin,cos,rand,pale})
       const slope=2*rise/w
       line(0,y+rise,s*(w/2+over),y-slope*over,0,.245,d+over*1.68+s*.038,cover)
     }
-    b(0,y+rise+.112,0,.33,.24,d+over*1.82,cover===lead?seam:clay)
+    if(cover===lead)b(0,y+rise+.112,0,.33,.24,d+over*1.82,seam)
+    else{
+      const l=hypot(rise,w/2),run=w/2+over+.1225*rise/l
+      const eave=y-2*rise*over/w+.1225*w/(2*l)
+      const depth=d+over*1.68+.031
+      for(const s of signs){
+        const pitch=tilePlane(depth,run,run*2*rise/w)
+        part(pitch,x+s*run*cos(yaw),eave,z-s*run*sin(yaw),1,1,1,brick,yaw+s*Q)
+      }
+      const center=y+rise+.218
+      g(tileRidge([0,center,-depth*.5],[0,center,depth*.5]),0,0,0,1,1,1,brick)
+    }
   }
 
   // Cathedral. The crossing, not the centre of the Latin cross, is at 56,28.
@@ -670,7 +682,8 @@ export function pisa({batch,part,block,post,drum,dome,PI,tau,sin,cos,rand,pale})
       const a=i*tau/12,theta=a-PI/12
       const metal=sin(a)-cos(a)>0
       const F=face(0,0,a),P=face(0,0,theta)
-      part(revolve(profile,8,theta,tau/12),0,0,0,1,1,1,metal?lead:clay)
+      const skin=revolve(profile,8,theta,tau/12)
+      part(metal?skin:tileDome(skin,profile,8),0,0,0,1,1,1,metal?lead:clay)
       for(let j=1;j<5;j++){
         const t=theta+j*tau/60
         const rows=profile.map(([y,r])=>[y+.041,r+.073])
@@ -702,7 +715,17 @@ export function pisa({batch,part,block,post,drum,dome,PI,tau,sin,cos,rand,pale})
     const l=[-h,rise,0],r=[h,rise,0]
     part(mesh([...a,...l,...r,...b,...e,...f,...r,...l,...a,...e,...l,...b,...r,...f],
       [0,1,2,2,3,0,4,5,6,6,7,4,8,9,10,11,12,13]),x,y,z,1,1,1,c)
-    block(x,y+rise+.039,z,2*h+.024,.15,.188,c===lead?seam:brick)
+    if(c===lead)block(x,y+rise+.039,z,2*h+.024,.15,.188,seam)
+    else{
+      const long=tilePlane(w,hd,rise,true),short=tilePlane(d,hd,rise,true)
+      const ridge=(a,b)=>part(tileRidge(a,b),x,y,z,1,1,1,brick)
+      for(const s of signs){
+        part(long,x,y,z+s*hd,1,1,1,brick,s>0?0:PI)
+        part(short,x+s*hw,y,z,1,1,1,brick,s*Q)
+        for(const t of signs)ridge([s*hw,.093,t*hd],[s*h,rise+.097,0])
+      }
+      ridge([-h,rise+.112,0],[h,rise+.112,0])
+    }
     block(x,y-.068,z,w,.16,d,c===lead?shadow:0x663a24)
   }
   // The long range of the Campo Santo, with the two entrances on its
@@ -835,6 +858,9 @@ export function pisa({batch,part,block,post,drum,dome,PI,tau,sin,cos,rand,pale})
       F.b(0,6.081,3.821,length-.102,1.328,.449,0xd4bc9e)
       F.b(0,6.754,3.822,length+.029,.124,.537,0xb49674)
       F.b(0,9.535,2.113,length+.24,.255,4.747,clay,0,.255)
+      const run=4.747*cos(.255),rise=4.747*sin(.255)
+      F.g(tilePlane(length+.24,run,rise),0,9.535-rise*.5+.1275*cos(.255),
+        2.113+run*.5+.1275*sin(.255),1,1,1,brick)
       F.b(0,8.802,3.918,length+.09,.215,.391,0x653e29)
       for(let i=0;i<=n;i++){
         const u=(i-n*.5)*pitch

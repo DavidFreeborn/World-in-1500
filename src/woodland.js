@@ -123,6 +123,9 @@ export async function woodland(scene,site,res,height,small,setting){
       treeAt(.5*w-.8660254*n,.8660254*w+.5*n,h,1)
    }
  }
+ if(id==='lalibela'){
+   for(const [x,z,h,k] of [[-22,-9,5.3,0],[-24,-17,7,3],[-21,-23,6.5,3],[-8,-26,9,3],[3,-24,6.2,0],[18,-29,5,0],[23,2,7.7,3],[27,4,5.1,0],[-28,11,5,0]])treeAt(x,z,h,k)
+ }
  if(jp){
    for(const t of [[-17,-.2,6],[-34,8,6.5],[-37,7,4],[-55,18,8],[8,32,5],[6,34,3.7],[-5,36,5],[-12,-19,10],[15,-5,7]])treeAt(...t,2)
  }
@@ -140,6 +143,8 @@ export async function woodland(scene,site,res,height,small,setting){
      const x=cx+d*sin(a),z=cz+d*cos(a),distance=Math.hypot(x,z)
      if(jp){
        if(z<0&&Math.abs(x)<9&&distance<22||lakebank(x,z)>-1.45||distance<15||z>0&&z<38&&Math.abs(x)<17)continue
+     }else if(id==='tonga'){
+       if(distance<15||z< -66)continue
      }else if(mex){
        if(x>-92&&x<116&&z>-99&&z<148||Math.abs(x)<12&&z>0)continue
      }else if(it){

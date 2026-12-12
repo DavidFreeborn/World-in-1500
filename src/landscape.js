@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {chips,grass,groundShader} from './ground.js'
-import {pond,pondTerrain} from './pond.js'
+import {chips,grass,groundShader,shelf} from './ground.js'
+import {pond,pondTerrain,lakebank} from './pond.js'
 import {surroundings} from './precinct.js'
 import {woodland} from './woodland.js'
 import {terrainMaterials} from './data/land.js'
@@ -22,9 +22,9 @@ function field(x,z){
 // Keep the modern surface model away from the historical foundations.
 export function terrain(site,grid){
  const id=site.id,s=T.MathUtils.smoothstep
- const az={pisa:-60,giza:0,delhi:0,kyoto:180,chichen:22.5}[id]*Math.PI/180
+ const az={jerusalem:180,tonga:180,lalibela:-90,pisa:-60,giza:0,delhi:0,kyoto:180,chichen:22.5}[id]*Math.PI/180
  const a=Math.cos(az),b=Math.sin(az)
- const reference={pisa:5,giza:62,delhi:254,kyoto:99,chichen:35}[id]
+ const reference={jerusalem:740,tonga:13,lalibela:grid[128*258]/4-12,pisa:5,giza:62,delhi:254,kyoto:99,chichen:35}[id]
  function relief(x,z){
     const u=128+clamp((z*b-x*a)/32,-127.999,127.999)
     const v=128+clamp((-z*a-x*b)/32,-127.999,127.999)
@@ -34,6 +34,8 @@ export function terrain(site,grid){
  return (x,z)=>{
    const d=Math.hypot(x,z),height=relief(x,z)
    const rough=field(x*.085,z*.068)*.18+field(x*.032,z*.052)*.21
+   if(id==='lalibela')return 12+s(d,38,99)*(height-12+rough)
+   if(id==='tonga')return -.008+s(d,15,57)*(Math.max(-4,height)+rough)
    if(id==='kyoto'){
       const garden=pondTerrain(x,z)
       return T.MathUtils.lerp(garden,Math.max(.32,height)+rough,s(d,90,178))
@@ -60,7 +62,80 @@ export function terrain(site,grid){
    return -.012+s(d,plain,plain+167)*(height+rough)
  }
 }
+// A neutral receiver for studying the fabric of each building. The court
+// in Lalibela is cut through this surface, which ends beneath its lip.
+function floorMesh(site,own,stain){
+ const radius=site.horizon*12
+ const pit=site.id==='lalibela'
+ const outline=new T.Shape()
+ outline.moveTo(-radius,-radius);outline.lineTo(radius,-radius)
+ outline.lineTo(radius,radius);outline.lineTo(-radius,radius);outline.closePath()
+ if(pit){
+   const hole=new T.Path()
+   hole.moveTo(-16,-16);hole.lineTo(-16,16);hole.lineTo(16,16);hole.lineTo(16,-16)
+   hole.closePath();outline.holes.push(hole)
+ }
+ const geo=own(new T.ShapeGeometry(outline))
+ geo.rotateX(-Math.PI/2)
+ const m=own(new T.MeshStandardMaterial({roughness:1,color:0xd2c7b4}))
+ const val=site.id==='delhi'?7.18:site.id==='pisa'?7.96:site.id==='jerusalem'?24.86:site.id==='giza'?114.86:site.id==='chichen'?27.73:0
+ const distance=site.id==='tonga'?'length(vec2(abs(q.x)-1.96,q.y*.37))-.68':
+   site.id==='jerusalem'?'max(max(q.x,q.y),.7071*(q.x+q.y))-wall':
+   ['giza','chichen'].includes(site.id)?'max(q.x,q.y)-wall':'length(q)-wall'
+ m.onBeforeCompile=s=>{
+   s.vertexShader='varying vec2 metres;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n metres=position.xz;')
+   s.fragmentShader=(pit?shelf+'uniform sampler2D stain;':'')+'varying vec2 metres; uniform float wall;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+      vec2 q=abs(metres);
+      float rim=max(0.,${distance});
+      float bounce=.36*exp(-rim*3.)+.12*exp(-rim*.36);
+      float speck=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+      diffuseColor.rgb *= (1.-bounce+.022*(speck-.5))*mix(1.,1.28,smoothstep(8.,160.,rim));
+      ${pit?'diffuseColor.rgb=mix(shelfTone(stain,metres),diffuseColor.rgb,smoothstep(20.06,25.+4.*texture2D(stain,metres*.07).r,max(q.x,q.y)));':''}
+   `)
+   if(pit)s.uniforms.stain={value:stain}
+   s.uniforms.wall={value:val}
+ }
+ const plane=new T.Mesh(geo,m)
+ plane.position.y=pit?12:-.005;plane.receiveShadow=true
+ return plane
+}
+
 export async function landscape(scene,site,res,small){
+ const jp=site.id==='kyoto',pit=site.id==='lalibela'
+ const floor=jp?null:floorMesh(site,res.own,pit?await res.texture('patina'):null)
+ if(floor)scene.add(floor)
+ const surround=new T.Group()
+ scene.add(surround)
+ let env,loading,enabled=false
+ const state={water:null,setting:null,
+   terrainHeight(x,z){
+     if(pit&&Math.max(Math.abs(x),Math.abs(z))<11.9)return 0
+     return (enabled||jp)&&env?env.terrainHeight(x,z):pit?12:0
+   },
+   async show(on){
+     if(on&&!env){
+       try{
+         loading??=environment(scene,surround,site,res,small)
+         env=await loading
+       }catch(e){loading=null;throw e}
+     }
+     enabled=on
+     if(jp&&env)env.park.value=+on
+     if(floor)floor.visible=!on
+     surround.visible=on
+     env?.setting?.set(on)
+     state.setting=on?env?.setting:null
+   }
+ }
+ if(jp){
+   env=await environment(scene,surround,site,res,small)
+   state.water=env.water
+ }
+ await state.show(false)
+ return state
+}
+
+async function environment(scene,surround,site,res,small){
  const {own,surface,texture}=res,{id,horizon}=site
  const jp=id==='kyoto',eg=id==='giza'
  const rand=random(1497)
@@ -73,34 +148,37 @@ export async function landscape(scene,site,res,small){
    res.bytes('models/'+id+'-relief.bin').then(r=>r.arrayBuffer())
  ])
  const height=terrain(site,new Int16Array(grid))
- const pts=[],idx=[],uv=[],colors=[]
- const divisions=jp?(small?214:274):(small?158:226),side=divisions+1
+ const pts=[],idx=[],uv=[],colors=[],bank=[]
+ const pit=id==='lalibela'
+ const divisions=jp||pit?(small?214:274):(small?158:226),side=divisions+1
  for(let i=0;i<=divisions;i++){
    for(let j=0;j<=divisions;j++){
      // Concentrate resolution near the building.
      const axis=k=>{
         const t=2*k/divisions-1
-        return jp?67*t+260*t**5+1280*t**13:eg?382*t+1400*t**3+2220*t**7+3800*t**15:159*t+505*t**3+2660*t**9
+        return jp||pit?67*t+260*t**5+1280*t**13:eg?382*t+1400*t**3+2220*t**7+3800*t**15:159*t+505*t**3+2660*t**9
      }
      const x=axis(j),z=axis(i),y=height(x,z)
      pts.push(x,y,z)
+     if(jp)bank.push(T.MathUtils.smoothstep(-lakebank(x,z),5,22))
      uv.push(x/width[0],z/width[0])
      const tone=.99+.055*field(x*.019,z*.022)+.036*field(x*.125,z*.089)
      const v=jp&&y<-.19?tone*.5:tone
      colors.push(v,v,v)
      const k=i*side+j
-     if(i&&j)idx.push(k-side-1,k-1,k,k-side-1,k,k-side)
+     if(i&&j&&!(pit&&Math.max(Math.abs(x),Math.abs(z))<16))idx.push(k-side-1,k-1,k,k-side-1,k,k-side)
    }
  }
  const geo=own(new T.BufferGeometry())
  geo.setAttribute('position',new T.Float32BufferAttribute(pts,3))
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ if(jp)geo.setAttribute('bank',new T.Float32BufferAttribute(bank,1))
  geo.setIndex(idx);geo.computeVertexNormals()
- const setting=await surroundings(scene,site,res,terrainHeight,small)
+ const setting=['delhi','giza','pisa','chichen'].includes(id)?await surroundings(scene,site,res,terrainHeight,small):null
  groundShader(ground,site,patina,extra,setting,third,mask)
- if(eg||id==='chichen')chips(scene,own,site,rockMat)
- if(!jp&&!eg)grass(scene,own,site,small,mask,terrainHeight)
+ if(eg||id==='chichen')chips(surround,own,site,rockMat)
+ if(!jp&&!eg&&!pit)grass(surround,own,site,small,mask,terrainHeight)
  // Interpolate the rendered triangles. Sampling the original analytic
  // height outside the level precinct can leave rocks hovering over slopes.
  function terrainHeight(x,z){
@@ -117,9 +195,9 @@ export async function landscape(scene,site,res,small){
    return u>v?pts[k]*(1-u)+pts[k+3]*(u-v)+pts[k+3*side+3]*v:
      pts[k]*(1-v)+pts[k+3*side]*(v-u)+pts[k+3*side+3]*u
  }
- const earth=new T.Mesh(geo,ground);earth.receiveShadow=true;scene.add(earth)
+ const earth=new T.Mesh(geo,ground);earth.receiveShadow=true;(jp?scene:surround).add(earth)
  if(!eg){
-   const clusters=await woodland(scene,site,res,terrainHeight,small,setting)
+   const clusters=await woodland(surround,site,res,terrainHeight,small,setting)
    const color=geo.getAttribute('color')
    // Diffuse occlusion, integrated into the ground at each stand.
    const cells=Array.from({length:side},(_,i)=>pts[i*3])
@@ -132,7 +210,7 @@ export async function landscape(scene,site,res,small){
        shade[k]=Math.max(.22,shade[k]*(.51+.49*T.MathUtils.smoothstep(t,.04,.85)))
      }
    }
-   shade.forEach((v,k)=>color.setXYZ(k,color.getX(k)*v,color.getY(k)*v,color.getZ(k)*v))
+   if(!jp)shade.forEach((v,k)=>color.setXYZ(k,color.getX(k)*v,color.getY(k)*v,color.getZ(k)*v))
  }
  if(eg){
    const shape=own(new T.DodecahedronGeometry(1,0))
@@ -157,7 +235,7 @@ export async function landscape(scene,site,res,small){
       o.updateMatrix();rock.setMatrixAt(i,o.matrix)
       rock.setColorAt(i,new T.Color().setScalar(.6+rand()*.55))
    }
-   rock.receiveShadow=true;rock.castShadow=true;scene.add(rock);own(rock)
+   rock.receiveShadow=true;rock.castShadow=true;surround.add(rock);own(rock)
  }
- return {setting,water:jp?pond(scene,own,small,terrainHeight,rockMat):null,terrainHeight}
+ return {setting,park:ground.userData.park,water:jp?pond(scene,own,small,terrainHeight,rockMat):null,terrainHeight}
 }

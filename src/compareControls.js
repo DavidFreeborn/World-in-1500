@@ -28,7 +28,7 @@ export function bindComparison(room,actions,signal){
    const b=gesture()
    if(points.size===2)actions.zoom(b.distance/a.distance,a.x,a.y)
    if(points.size===2||pan||e.shiftKey)actions.pan(b.x-a.x,b.y-a.y)
-   else actions.turn((b.x-a.x)*Math.PI/Math.min(640,canvas.clientWidth),(b.y-a.y)*Math.PI/(2*canvas.clientHeight))
+   else actions.turn((b.x-a.x)*Math.PI/Math.min(640,canvas.clientWidth))
  })
  for(const event of ['pointerup','pointercancel','lostpointercapture'])on(event,e=>points.delete(e.pointerId))
  on('contextmenu',e=>e.preventDefault())
@@ -48,7 +48,8 @@ export function bindComparison(room,actions,signal){
    if(name==='fit')actions.fit()
    else if(name==='in'||name==='out')actions.zoom(name==='in'?1.38:1/1.38)
    else if(shift)actions.pan(dx*52,-dy*52)
-   else actions.turn(dx*Math.PI/10,dy*Math.PI/24)
+   else if(dx)actions.turn(dx*Math.PI/10)
+   else actions.pan(0,-dy*52)
  }
  on('keydown',e=>{
    if(e.ctrlKey||e.altKey||e.metaKey)return

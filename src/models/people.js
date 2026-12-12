@@ -27,14 +27,18 @@ const tone=c=>new T.Color(c)
 const palettes={
  // Hair, outer fabric, trim, lining, skin multiplier, gaze, nod, shoulder slope
  chichen:[0x241a18,0xf2e3c1,0x99412c,0xc89656,0xb69b89,.33,-.087,.014],
+ tonga:  [0x241d1a,0xebcf98,0xbd9450,0xbf965b,0xa58a75,-.16,-.07,.007],
+ lalibela:[0x211b18,0xd39e30,0xd99d23,0xf5cf71,0x81624f,.22,-.037,-.01],
+ jerusalem:[0x36281d,0x728063,0xc48e49,0x3f4232,0xe4b89c,-.09,.02,.015],
  kyoto:  [0x60534b,0x574941,0xd3a359,0x303232,0xf3ebdf,-.27,.115,-.011],
  giza:   [0x3e2e29,0x4d7883,0xa88045,0x31434c,0xd5b7a5,.19,-.049,.012],
  delhi:  [0x211918,0xa64227,0xe0ad62,0x672c24,0xb79788,-.27,-.065,-.014],
  pisa:   [0x39231e,0x902a24,0x572420,0x622820,0xf7e4d5,.31,.038,.014]
 }
 export function build({mat,variant}){
- const id=variant.replace('person-',''),maya=id==='chichen',japan=id==='kyoto',egypt=id==='giza',italy=id==='pisa',india=id==='delhi'
- const [hair,cloth,trim,lining,complexion,yaw,nod,slope]=palettes[id]
+ const name=variant.replace('person-',''),tonga=name==='tonga',friar=name==='lalibela'
+ const id=({tonga:'chichen',lalibela:'delhi',jerusalem:'giza'})[name]||name,maya=id==='chichen',japan=id==='kyoto',egypt=id==='giza',italy=id==='pisa',india=id==='delhi'
+ const [hair,cloth,trim,lining,complexion,yaw,nod,slope]=palettes[name]
  const group=new T.Group(),head=new T.Group()
  const offwhite=0xfff0d7,dark=0x352820
  const faceKind=japan||egypt?'visitor-older':'visitor-young'
@@ -263,18 +267,19 @@ export function build({mat,variant}){
      [.072,.041,.005],[.114,.055,.002],[.149,.053,-.003],[.18,.034,-.016],
      [.198,.016,-.024],[.203,.00009,-.024]
    ]
-   grid(dark,20,20,(u,v)=>{
+   if(!tonga)grid(dark,20,20,(u,v)=>{
      const [z,w,x]=interp(outline,v)
      return [V(x+w*sin(TAU*u),.008+.007*cos(TAU*u)+.004*dist(z-.2,.027),z)]
    },{kind:'plain',flip:true,wrap:true})
    if(bare) {
      anatomy(patches.leg,patches.leg.positions,p=>{
        const t=smooth((p.y-.07)/.76)
-       p.x-=t*.016;p.z-=s*t*.042;p.y+=.009
+       p.x-=t*.016;p.z-=s*t*.042;p.y+=tonga?0:.009
        return p
      })
      const cord=japan?0x9c733e:0x87502a
      function strap(points,w){
+       if(tonga)return
        line(cord,points,t=>w*(.97+.05*sin(34*t)),'twill',7)
        line(0xc09964,points.map(p=>p.clone().add(V(0,w*.66,.0022))),w*.28,'plain')
      }
@@ -423,7 +428,7 @@ export function build({mat,variant}){
          grid(offwhite,32,6,cuff,{width:.211,height:.041,wrap:true})
          line(0xcdb69f,sample(32,t=>cuff(t,.06)[0]),.0019,'twill',5)
        }
-       if(india)line(0x653029,sample(36,t=>sleeve(TAU*t,.037,.004)[0]),.002)
+       if(india&&!friar)line(0x653029,sample(36,t=>sleeve(TAU*t,.037,.004)[0]),.002)
      }
    }
    parent=group
@@ -431,7 +436,7 @@ export function build({mat,variant}){
  // Cut of the coat or mantle. Entries give section height, width radius,
  // depth radius and the amplitude of the folds. The body turns slightly
  // across the hips. Folds fan out under tension at the shoulder and waist.
- const hem=maya?.693:japan?.132:italy?.102:india?.229:.084
+ const hem=tonga?.319:friar?.105:maya?.693:japan?.132:italy?.102:india?.229:.084
  const sections=maya?[
    [hem,.224,.171,.019],[.743,.217,.167,.022],[.891,.198,.141,.018],
    [1.09,.188,.124,.015],[1.214,.197,.135,.012],[1.319,.225,.111,.009],
@@ -494,6 +499,25 @@ export function build({mat,variant}){
    grid(c1,clothColumns,2,(u,t)=>drape(TAU*u,v+t*w,offset),{width:1.37,height:w,wrap:true})
  }
  function robe(){
+   if(tonga){
+     // Plain folded barkcloth. The arrangement is conjectural.
+     border(lining,.373,.047,.006)
+     border(cloth,.388,.037,.012)
+     binding(cloth,v=>[.53+.28*v,.76+.31*v],.004,.38,.009)
+     return
+   }
+   if(friar){
+     // Loose cape, with two edges turning back at the neck.
+     grid(lining,86,35,(u,v)=>{
+       const a=.17+u*(TAU-.34),reach=.5-.45*cos(a)
+       const f=sin(17*a+v*.61)*.01+sin(8*a+.36)*.014
+       const [h,w,d]=interp([[.87,.288,.218],[1.254,.321,.181],[1.37,.282,.141],[1.435,.067,.071]],v)
+       const y=h+(1-v)*(.24-.23*reach+.017*sin(a*4))
+       return [V((w+f)*sin(a),y,(d+f)*cos(a)-.014),.86+5*f]
+     },{width:1.68,height:.68})
+     border(lining,.95,.034,.004)
+     return
+   }
    if(maya) {
      border(trim,.011,.016);border(trim,.033,.006)
      border(lining,.052,.015)
@@ -715,7 +739,13 @@ export function build({mat,variant}){
    }
    grid(0x52211e,58,17,(u,v)=>hat(TAU*u,v),{width:.61,height:.15,wrap:true})
    line(0x361d1d,sample(58,t=>hat(t*TAU,.164,.001)[0]),.0024,'twill')
- }else if(maya){
+ }else if(friar){
+   grid(cloth,58,17,(u,v)=>{
+     const [y,w,d]=interp([[-.011,.104,.128],[.031,.103,.123],[.124,.082,.106],[.141,.005,.007]],v)
+     const a=TAU*u,f=.003*sin(8*a+v)
+     return [V((w+f)*sin(a),y+.016*cos(a),-.013+(d+f)*cos(a)),.9+14*f]
+   },{width:.68,height:.17,wrap:true})
+ }else if(maya&&!tonga){
    // Landa describes hair braided around the crown, with a tail at the back.
    const braid=t=>V(.078*sin(t),.034+.026*cos(t),-.009+.101*cos(t))
    line(hair,sample(66,u=>braid(u*TAU)),.013,'plain',8)

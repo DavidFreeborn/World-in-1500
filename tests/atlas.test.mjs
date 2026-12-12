@@ -5,11 +5,12 @@ import {gunzipSync} from 'node:zlib'
 import {MeshoptDecoder} from 'meshoptimizer/decoder'
 import {geoEqualEarth} from 'd3-geo'
 import {BoxGeometry,Matrix4,Vector3} from 'three'
-import {navigation,stairEdge} from '../src/navigation.js'
+import {navigation,stairEdge,wallClearance} from '../src/navigation.js'
 import {terrain} from '../src/landscape.js'
 import {terrainMaterials} from '../src/data/land.js'
 import {sites} from '../src/sites.js'
 import {centres} from '../src/polities.js'
+import {build as heketa} from '../src/models/tonga.js'
 import {levels} from '../src/data/courses.js'
 
 await MeshoptDecoder.ready
@@ -17,7 +18,7 @@ const readJSON=path=>JSON.parse(readFileSync(path,'utf8'))
 test('Earth registration, distinct sites and NE course heights',()=>{
   const projection=geoEqualEarth().fitWidth(1440,{type:'Sphere'})
   assert.equal(new Set(sites.map(x=>x.id)).size,sites.length)
-  assert.ok(sites.length>=5)
+  assert.ok(sites.length>=8)
   for(const s of sites){
     const [x,y]=projection(s.coords)
     assert.ok(x>=0&&x<=1440&&y>=0&&y<=701)
@@ -90,6 +91,10 @@ test('Material scans, relief and aerial camera exist for each site',()=>{
       assert.equal(z(574.45,-739.19),8.5)
       assert.ok(z(-875,5)<z(631,-595))
     }
+    if(s.id==='jerusalem'){
+       assert.ok(existsSync('public/textures/jerusalem-n.webp'))
+       continue // The shrine stands alone, with no landscape layer.
+    }
     const {layers}=terrainMaterials[s.id]
     for(const k of [s.id+'-land',...layers,layers[0]+'-n']){
       assert.ok(existsSync('public/textures/'+k.replace('grey_plaster','plaster')+'.webp'),s.id+' '+k)
@@ -129,4 +134,49 @@ test('A single long motion can climb successive low treads',()=>{
   const p=new Vector3(0,1.6,-1)
   nav.move(p,new Vector3(0,1.6,2.1),true,()=>0,1.6)
   assert.ok(Math.abs(p.y-3.28)<.01)
+})
+
+test('The rock-cut church has a separate court and navigable approach',()=>{
+ const raw=gunzipSync(readFileSync('public/models/lalibela-court.bin'))
+ const {name,size}=JSON.parse(raw.subarray(0,raw.indexOf(10)))
+ assert.equal(name,'lalibela-court')
+ assert.ok(size[0]>32&&size[1]>11&&size[2]>32)
+ const p=new Vector3(2.5,1.64,5.8)
+ wallClearance(p,new Vector3(4,1.64,5.8),'lalibela',true)
+ assert.ok(p.x>3.5&&p.x<4)
+ p.set(13,1.64,6);wallClearance(p,null,'lalibela',true)
+ assert.ok(p.x<11)
+})
+test('Heketa has a clear walk below the lintel but a solid beam overhead',()=>{
+ const p=new Vector3(0,1.61,0)
+ wallClearance(p,null,'tonga',true)
+ assert.deepEqual(p.toArray(),[0,1.61,0])
+ p.y=3.1
+ wallClearance(p,new Vector3(0,2.65,0),'tonga')
+ assert.ok(p.y<3)
+})
+test('Map layers retain finite projected polygons and documented source joins',()=>{
+ const rows=readJSON('public/atlas/regions.json')
+ assert.equal(new Set(rows.map(r=>r.id)).size,rows.length)
+ for(const test of [r=>r.c===null,r=>r.c!==null])assert.ok(rows.filter(test).length>=20)
+ for(const {name,x,y,d,entry} of rows){
+   assert.ok(name&&x>=0&&x<=1440&&y>=0&&y<=701)
+   assert.ok(d.startsWith('M')&&d.endsWith('Z')&&!/NaN|Infinity/.test(d),name)
+   if(entry!==null)assert.ok(centres[entry]?.url,name)
+ }
+})
+
+test('The three Heketa solids fit the recorded above-ground volumes',()=>{
+ const group=heketa({mat:()=>undefined})
+ const expected=[13.7,11.4,3.7]
+ assert.equal(group.children.length,expected.length)
+ group.children.forEach(({geometry:g},j)=>{
+   const arr=g.index.array,p=g.attributes.position,a=new Vector3(),b=a.clone(),c=a.clone()
+   let volume=0
+   for(let i=0;i<arr.length;i+=3){
+     a.fromBufferAttribute(p,arr[i]);b.fromBufferAttribute(p,arr[i+1]);c.fromBufferAttribute(p,arr[i+2])
+     volume+=a.dot(b.cross(c))/6
+   }
+   assert.ok(Math.abs(volume-expected[j])<.08)
+ })
 })

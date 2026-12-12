@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The world in 1500 · An architectural atlas</title>
-  <meta name="description" content="Explore five monuments as they may have looked around 1500, from Chichén Itzá to Kyoto. Turn the models, look from ground level and compare their dimensions.">
+  <meta name="description" content="Explore eight monuments as they may have looked around 1500, from Chichén Itzá to Tongatapu. Turn the models, look from ground level and compare their dimensions.">
   <meta name="theme-color" content="#f8f6ef">
   <link rel="icon" href="./mark.svg">
   <link rel="preload" href="./fonts/eb-garamond-v33-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -31,20 +31,17 @@
     </header>
     <section id="map" aria-label="World map">
       <div class="mapHeading">
-        <div class="cluster mapMode" role="group" aria-label="Map view">
-          <button type="button" id="monumentMode" aria-pressed="true">Monuments</button>
-          <button type="button" id="politicalMode" aria-pressed="false">Political centres</button>
-        </div>
-        <p class="invitation" id="mapHint">Choose a monument to explore it in 3D.</p>
-        <select id="centreSelect" aria-label="Find a political centre" hidden></select>
+        <label><input type="checkbox" id="states" checked><span class="paint"></span>States</label>
+        <label><input type="checkbox" id="cultures" checked><span class="hatch"></span>Cultural regions</label>
+        <select id="regionSelect" aria-label="Find a state or cultural region"><option value="">Find a region…</option></select>
       </div>
       <div class="chart">
         <div id="viewport" aria-label="Interactive map. Use the arrow keys to pan, plus and minus to zoom and Home to reset." tabindex="0">
           <div id="paper">
             <img src="./earth.webp" class="earth" fetchpriority="high" alt="Physical map of the world in the Equal Earth projection" draggable="false">
-            <svg id="ink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 701" aria-label="Monument locations"></svg>
+            <svg id="ink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 701" ></svg>
           </div>
-          <div id="centres" hidden></div>
+          <div id="lettering" aria-hidden="true"></div>
         </div>
         <div class="mapTools cluster" role="group" aria-label="Map controls">
           <button type="button" data-scale="out" aria-label="Zoom out" title="Zoom out">−</button>
@@ -61,11 +58,11 @@
     </section>
     <section id="visit" aria-label="Explore a monument" hidden></section>
     <section id="compare" aria-label="Compare monument sizes" hidden></section>
-    <details class="tool-methodology" id="methodology">
-      <summary>Model and methodology</summary>
+    <dialog id="methodology" class="tool-methodology" aria-labelledby="methodsTitle">
+      <header><h2 id="methodsTitle">Research and sources</h2><button type="button" id="closeNotes" aria-label="Close research">×</button></header>
       <div id="notes"></div>
-    </details>
-    <footer><a href="https://www.davidpeterwallisfreeborn.com/">David Freeborn</a><a href="https://github.com/DavidFreeborn/World-in-1500">Source code and research</a></footer>
+      <footer><a href="https://www.davidpeterwallisfreeborn.com/">David Freeborn</a><a href="https://github.com/DavidFreeborn/World-in-1500">Source code and research</a></footer>
+    </dialog>
   </main>
   <noscript>JavaScript is needed to turn the models and compare their dimensions. The research is also available in the linked repository.</noscript>
   <script type="module" src="./src/main.js"></script>

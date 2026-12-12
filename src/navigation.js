@@ -112,3 +112,34 @@ export function navigation(){
  function blocked({x,y,z}){return at(x,z)?.some(b=>y>b.low-.17&&y<b.high+.17&&distance(x,z,b)<.18)}
  return {above,move,add,begin,blocked,show(v){shown=v}}
 }
+
+// Exterior clearance for the rock court and the opening at Heketa.
+// Preserve the tangent component of a movement on contact with a wall.
+export function wallClearance(p,old,id,walk=false){
+ function stop(x,z,w,d){
+   const a=p.x-x,b=p.z-z
+   if(Math.abs(a)>=w||Math.abs(b)>=d)return
+   if(old&&Math.abs(old.x-x)>=w||(!old||Math.abs(old.z-z)<d)&&w-Math.abs(a)<d-Math.abs(b))
+     p.x=x+w*Math.sign((old?old.x-x:a)||1)
+   else p.z=z+d*Math.sign((old?old.z-z:b)||1)
+ }
+ if(id==='tonga'){
+   if(p.y<4.8){
+     for(const s of [-1,1])stop(s*2,-s*(p.y-2.49)*.109,.99,2.18-.17*p.y)
+     if(p.y>2.66&&Math.abs(p.z)<.59&&Math.abs(p.x)<2.6){
+       if(old&&Math.abs(old.z)>.58)p.z=Math.sign(old.z)*.59
+       else p.y=p.y<3.65?2.66:4.81
+     }
+   }
+ }else if(id==='lalibela'){
+   if(walk){
+      p.x=MathUtils.clamp(p.x,-10.95,10.95)
+      p.z=MathUtils.clamp(p.z,-10.95,10.95)
+   }else p.y=Math.max(p.y,14.1*MathUtils.smoothstep(Math.max(Math.abs(p.x),Math.abs(p.z)),10.22,11.86))
+   if(p.y<13.3){
+     const side=p.y<2.5?3.52:2.6,end=p.y<2.5?7.25:6.4
+     stop(0,0,side,end);stop(0,0,end,side)
+     if(p.y<2.5)stop(0,8.55,1.55,2.54)
+   }
+ }
+}

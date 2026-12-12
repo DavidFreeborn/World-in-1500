@@ -7,6 +7,7 @@ import {navigation} from './navigation.js'
 import {giza} from './settings/giza.js'
 import {chichen} from './settings/chichen.js'
 import {pisa} from './settings/pisa.js'
+import {tileSurface} from './settings/pisaTiles.js'
 import {delhi} from './settings/delhi.js'
 import * as T from 'three'
 import {random} from './models/masonry.js'
@@ -20,13 +21,14 @@ export async function surroundings(scene,site,res,terrain,small){
  const patina=await res.texture('patina')
  const light=precinctLight(site.id,own,small)
  const records=[],nav=navigation()
- let p,n,c,uv,idx
+ const tiles=site.id==='pisa'
+ let p,n,c,uv,idx,cover
  const cube=new T.BoxGeometry(1,1,1)
  const tmp=new T.Vector3(),normal=new T.Vector3(),m=new T.Matrix4(),nm=new T.Matrix3()
  const tone=new T.Color()
  const o=new T.Object3D()
  function batch(x,z,yaw,build,level=0){
-   p=[];n=[];c=[];uv=[];idx=[]
+   p=[];n=[];c=[];uv=[];idx=[];cover=[]
    nav.begin(x,z,yaw,level)
    build()
    const g=own(new T.BufferGeometry())
@@ -34,15 +36,21 @@ export async function surroundings(scene,site,res,terrain,small){
    g.setAttribute('normal',new T.Float32BufferAttribute(n,3))
    g.setAttribute('color',new T.Float32BufferAttribute(c,3))
    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+   if(tiles)g.setAttribute('cover',new T.Uint8BufferAttribute(cover,1))
    g.setIndex(idx)
    const surface=own(wall.clone())
    surface.onBeforeCompile=shader=>{
      light.shade(shader)
      shader.uniforms.deposit={value:patina}
+     if(tiles){
+       shader.vertexShader='attribute float cover; centroid varying float tileKind;\n'+shader.vertexShader
+       shader.fragmentShader='centroid varying float tileKind;\n'+shader.fragmentShader
+     }
      shader.vertexShader='centroid varying vec3 metres; centroid varying vec3 orientation;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
        #include <begin_vertex>
        metres=position;
        orientation=normal;
+       ${tiles?'tileKind=cover;':''}
      `)
      for(const stage of ['vertex','fragment']){
        const key=stage+'Shader',chunk='color_pars_'+stage
@@ -72,7 +80,8 @@ export async function surroundings(scene,site,res,terrain,small){
        ${site.id==='pisa'?`
          // The lead covering has seams, not masonry joints.
          float metal=step(vColor.r,vColor.b)*step(vColor.r,.28);
-         relief*=.51*(1.-metal);
+         relief*=.51*(1.-metal)*(1.-step(.5,tileKind));
+         ${tileSurface}
        `:''}
        relief*=smoothstep(.072,.102,max(vColor.r,max(vColor.g,vColor.b)));
        diffuseColor.rgb*=1.+relief*(.32*(tint-.5)-.32*max(line.x,line.y));
@@ -80,7 +89,7 @@ export async function surroundings(scene,site,res,terrain,small){
        diffuseColor.rgb*=mix(vec3(.5,.48,.35),vec3(1.),smoothstep(.12,1.65,metres.y+chip-.37));
        diffuseColor.rgb*=mix(vec3(.58,.61,.54),vec3(1.),smoothstep(.23,.44,chip));
      `).replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps
-       .replaceAll('texture2D( normalMap, vNormalMapUv ).xyz','patchwork(normalMap,vNormalMapUv)'))
+       .replaceAll('texture2D( normalMap, vNormalMapUv ).xyz','normals(normalMap,vNormalMapUv)'))
    }
    const a=new T.Mesh(g,surface)
    a.receiveShadow=true
@@ -103,7 +112,9 @@ export async function surroundings(scene,site,res,terrain,small){
       p.push(tmp.x,tmp.y,tmp.z);n.push(normal.x,normal.y,normal.z)
       const shade=(tmp.y<.1?.52:1)*(normal.y<-.1?.62:1)
       c.push(tone.r*shade,tone.g*shade,tone.b*shade)
-      uv.push((Math.abs(normal.x)>.7?tmp.z:tmp.x)*.37+u,(Math.abs(normal.y)>.7?tmp.z:tmp.y)*.37+v)
+      if(tiles)cover.push(att.cover?.getX(j)??0)
+      if(att.tile)uv.push(att.tile.getX(j)*.12728,att.tile.getY(j)*.1443)
+      else uv.push((Math.abs(normal.x)>.7?tmp.z:tmp.x)*.37+u,(Math.abs(normal.y)>.7?tmp.z:tmp.y)*.37+v)
     }
     for(const j of g.index.array)idx.push(k+j)
  }

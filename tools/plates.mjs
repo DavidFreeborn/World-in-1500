@@ -13,6 +13,9 @@ async function plate(batches,name,mode,angle,elevation,res){
  const light=new T.Vector3(-.72,.7,.47).normalize()
  const lo=[Infinity,Infinity],hi=[-Infinity,-Infinity]
  for(const b of batches){
+   // For UV atlases the tint is painted into the scan, not the mesh.
+   // Approximate its mean tone for these small untextured etchings.
+   const tint=b.kind==='jerusalem'?({'.59':[.23,.25,.26],'.46':[.59,.36,.13],'.65':[.73,.70,.63]})[String(b.opts.roughness).replace(/^0/,'')]:null
    const v=new T.Vector3()
    b.plate=new Float32Array(b.pos.length)
    b.pixels=new Float32Array(b.pos.length)
@@ -24,7 +27,7 @@ async function plate(batches,name,mode,angle,elevation,res){
      hi[0]=Math.max(hi[0],x);hi[1]=Math.max(hi[1],y)
      const n=v.fromArray(b.normal,i)
      const intensity=(.52+.21*n.y+.99*Math.max(n.dot(light),0))*(b.kind==='gold'?1.4:1)
-     for(let j=i;j<i+3;j++)b.pixels[j]=Math.pow(Math.max(0,b.rgb[j])*intensity,.48)*249
+     for(let j=i;j<i+3;j++)b.pixels[j]=Math.pow(Math.max(0,b.rgb[j]*(tint?.[j%3]??1))*intensity,.48)*249
    }
  }
  if(mode==='front')hi[1]=0
@@ -85,7 +88,7 @@ export async function plates(name,list){
  meta.front=await plate(list,name,'front',0,0,name.startsWith('person-')?420:1152)
  if(!name.startsWith('person-'))meta.plan=await plate(list,name,'plan',0,Math.PI/2,800)
  if(!name.startsWith('person-'))meta.base=await plate(list,name,'base',0,0,2240)
- const a={kyoto:-.44,miyakami:-.44,chichen:-.57,giza:.55,delhi:.39,pisa:.36}[name]??0
- if(!name.startsWith('person-'))meta.small=await plate(list,name,'small',a,.19,400)
+ const a={lalibela:.64,tonga:-.31,jerusalem:.21,kyoto:-.44,miyakami:-.44,chichen:-.57,giza:.55,delhi:.39,pisa:.36}[name]??0
+ if(!name.startsWith('person-'))meta.small=await plate(list,name,'small',a,name==='lalibela'?.48:.19,400)
  fs.writeFileSync(out+'/'+name+'.json',JSON.stringify(meta))
 }

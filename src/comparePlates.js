@@ -1,5 +1,3 @@
-import {fmt} from './sites.js'
-
 async function read(id,cache,signal){
  if(!cache.has(id)){
    const request=fetch('./plates/'+id+'.json',{signal}).then(response=>{
@@ -15,9 +13,9 @@ async function read(id,cache,signal){
 // Front and plan are orthographic plates made from the same mesh as the
 // interactive model. Dimensions refer to each whole image, including its
 // overhangs. The cropped plate always spans exactly five vertical metres.
-export async function drawPlates(plot,list,options,cache,signal,preview){
+export async function drawPlates(plot,list,options,cache,signal){
  const {mode,overlap,close}=options
- const plan=mode==='plan',humans=options.humans&&!plan&&!preview
+ const plan=mode==='plan',humans=options.humans&&!plan
  const view=plan?'plan':'front'
  const n=list.length
  const fullWidth=plot.clientWidth
@@ -36,12 +34,12 @@ export async function drawPlates(plot,list,options,cache,signal,preview){
  const sum=widths.reduce((a,b)=>a+b,0)
  const fit=overlap?W/Math.max(...widths):(W-gap*(n-1))/sum
  const space=plan?70:46
- const available=Math.max(30,plot.clientHeight-space)
- const ppm=close?available/5:Math.min(available/maxHeight,fit)*.952
+ const warning=plot.querySelector('.compare-warning').offsetHeight+8
+ const available=Math.max(20,plot.clientHeight-space-warning)
+ const ppm=close?Math.min(available/5,(W/n-2)/.78):Math.min(available/maxHeight,fit)*.952
  const used=sum*ppm+gap*(n-1)
- const showHeights=!close&&!plan&&W>900&&widths.every((v,i)=>!i||(v+widths[i-1])*.5*ppm+gap>65)
- const H=Math.ceil(Math.min(available,Math.max(close?available:maxHeight*ppm,106)))
- const bottom=preview?Math.max(33,(plot.clientHeight-H)/2):space-12
+ const H=close?ppm*5:Math.min(available,Math.max(maxHeight*ppm,106))
+ const bottom=Math.max(space-12,(plot.clientHeight-warning-H)/2)
  const extent=overlap&&plan?maxHeight*ppm:0
  const intervals=[.1,.2,.5,1,2,5,10,20,25,50,100,200,250,500,1000]
  const step=intervals.find(t=>t*ppm>30&&t>=H/ppm/9)??1000
@@ -66,7 +64,7 @@ export async function drawPlates(plot,list,options,cache,signal,preview){
      parts.push(`<img src="./plates/${site.id}-${view}.webp" alt="${site.name}" style="left:${left}px;bottom:${extent?(extent-height)/2:0}px;height:${height}px;width:${width}px;z-index:${layer};opacity:${overlap?.73:1}">`)
      if(humans&&(!overlap||i===n-1))parts.push(figure(left+width*.61))
    }
-   if(!overlap)parts.push(`<span class="plot-label" style="left:${mid}px">${showHeights?fmt(site.height):site.number}</span>`)
+   if(!overlap)parts.push(`<span class="plot-label" style="left:${mid}px">${site.number}</span>`)
    x+=gap+width
  }
  const length=intervals.find(t=>t*ppm>=W*.1)??1000
@@ -74,6 +72,5 @@ export async function drawPlates(plot,list,options,cache,signal,preview){
  output.innerHTML=`<div class="elevations" style="bottom:${bottom}px">${rows.join('')}${parts.join('')}</div>
     ${plan?`<div class="distance" style="left:${pad+5}px;width:${length*ppm}px">${length} m</div>`:''}`
  await Promise.all([...output.querySelectorAll('img')].map(image=>image.decode()))
- output.height=H+space
  return output
 }

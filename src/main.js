@@ -1,4 +1,4 @@
-import {sites,siteById,fmt} from './sites.js'
+import {sites,siteById} from './sites.js'
 import {setupMap} from './map.js'
 import {setupScale} from './scale.js'
 import {notes} from './notes.js'
@@ -12,18 +12,33 @@ let current,controller,lastPin
 const baseTitle=document.title
 function marked(b,value){b.setAttribute('aria-pressed',String(value))}
 function jump(id){
- $('#methodology').open=true
+ const dialog=$('#methodology')
+ if(!dialog.open)dialog.showModal()
+ if(id==='methodology'){dialog.scrollTop=0;return}
  const target=document.getElementById(id)
  if(target.tagName==='DETAILS')target.open=true
  target.scrollIntoView({block:'start'})
  target.querySelector('summary')?.focus({preventScroll:true})
 }
 $('#methodsJump').onclick=e=>{e.preventDefault();jump('methodology')}
+$('#closeNotes').onclick=()=>$('#methodology').close()
+$('#methodology').onclick=e=>{
+ if(e.target===$('#methodology')){
+    const b=e.target.getBoundingClientRect()
+    if(e.clientX<b.left||e.clientY<b.top||e.clientX>b.right||e.clientY>b.bottom)e.target.close()
+ }
+}
+function fitHeader(){
+ document.documentElement.style.setProperty('--available','calc(100dvh - '+Math.ceil($('#mast').getBoundingClientRect().bottom+scrollY)+'px)')
+}
+new ResizeObserver(fitHeader).observe($('#mast'))
+new ResizeObserver(fitHeader).observe($('.tool-navigation'))
+fitHeader()
 function launch(site,signal){
  const id=site.id,i=sites.indexOf(site),jp=id==='kyoto'
  const neighbours=[sites[(i+sites.length-1)%sites.length],sites[(i+1)%sites.length]]
  host.innerHTML=`<div class="location">
-      <div><h2>${site.name}</h2><p>${site.place} <span>·</span> ${site.tag}</p></div>
+      <div><h2>${site.name}</h2><p>${site.place} <span>·</span> ${site.tag}</p><button id="evidence" class="text-link" title="History and evidence for ${site.name}">About<span> this monument</span></button></div>
       <div class="steps">
         <a href="#${neighbours[0].id}" title="${neighbours[0].name}" aria-label="Previous monument, ${neighbours[0].name}">←</a>
         <span>${i+1} / ${sites.length}</span>
@@ -44,6 +59,7 @@ function launch(site,signal){
           <button data-walk="back" aria-label="Move back" title="Move back">↓</button>
           <button data-walk="right" aria-label="Move right" title="Move right">→</button>
         </div>
+        <div id="settingNote" hidden>${['kyoto','lalibela','tonga'].includes(id)?'The landscape and planting are less certain.':'The surrounding buildings and landscape are less certain.'}</div>
         <div class="scene-tools">
           <button data-step="in" aria-label="Zoom in" title="Zoom in">+</button>
           <button data-step="out" aria-label="Zoom out" title="Zoom out">−</button>
@@ -60,26 +76,25 @@ function launch(site,signal){
             <button data-pose="fly" title="Move freely from here">Fly</button>
           </div>
           <div class="jumps" role="group" aria-label="Jump to a view">
-            <button data-pose="home" title="Reset the view (Home)">Full view</button>
-            <button data-pose="aerial" title="See the wider site from above">Aerial</button>
+            <button id="reset" data-pose="home" title="Reset the view (Home)">Full view</button>
+            <button data-pose="aerial" title="See the monument from above">Aerial</button>
             <button data-pose="close">${site.detail}</button>
           </div>
         </div>
         <div class="options">
           <button id="tape" aria-pressed="false" title="Measure a straight line on the model">Measure</button>
           <label><input type="checkbox" id="show" checked> Person</label>
-          ${jp?'':'<label title="Approximate neighbouring structures"><input type="checkbox" id="setting" checked> Setting</label>'}
+          ${id==='jerusalem'?'':'<label title="A less certain reconstruction of the surroundings"><input type="checkbox" id="setting"> Surroundings</label>'}
           <label><input type="checkbox" id="dusk"> Sunset</label>
           ${jp?'<label class="ripple"><input type="checkbox" id="ripple"> Ripples</label>':''}
         </div>
       </div>
-      <div class="support"><span>Drag to orbit · Scroll to zoom · Double-click a detail to centre it · W A S D to fly</span><button id="reset">Reset view</button></div>
-    </div>
-    <div class="site-notes">
-       <div><h3>${site.period}</h3><p>${site.intro}</p></div>
-       <div><h3>${fmt(site.height)} high</h3><p>${site.caveat} <button class="text-link" id="evidence">Evidence and sources</button></p>
+      <div class="support">
        ${jp?`<label class="interpret">Reconstruction <select id="alt"><option value="standard">Based on pre-fire surveys</option><option value="miyakami">Miyakami’s interpretation</option></select></label>`:''}
-       ${id==='chichen'?`<label class="interpret">Possible finish <select id="stucco"><option value="0">Worn stucco</option><option value="1">More stucco surviving</option><option value="-1">Exposed stone</option></select></label>`:''}</div>
+       ${id==='chichen'?`<label class="interpret">Possible finish <select id="stucco"><option value="0">Worn stucco</option><option value="1">More stucco surviving</option><option value="-1">Exposed stone</option></select></label>`:''}
+       <details class="how"><summary>Controls</summary><span>Drag to turn, scroll to zoom and double-click a detail to centre it. Use W A S D to fly.</span></details>
+
+      </div>
     </div>`
  const stage=$('.stage'),frame=$('.view-frame'),canvas=stage.querySelector('canvas'),notice=$('.loading')
  const poster=stage.querySelector('.poster')
@@ -121,7 +136,6 @@ function launch(site,signal){
  }
  for(const b of poses)b.onclick=()=>setPose(b.dataset.pose)
  for(const b of host.querySelectorAll('[data-step]'))b.onclick=()=>{api?.nudge(b.dataset.step);custom()}
- $('#reset').onclick=()=>setPose('home')
  // Movement works from every viewpoint and after using the toolbar.
  window.addEventListener('keydown',e=>{
    if(!api||e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented||!['w','a','s','d','q','e'].includes(e.key.toLowerCase()))return
@@ -183,7 +197,21 @@ function launch(site,signal){
       if(on)canvas.focus({preventScroll:true})
    }
    if(id==='chichen')$('#stucco').onchange=e=>api.stucco(+e.target.value)
-   if(!jp)$('#setting').onchange=e=>api.setting(e.target.checked)
+   if($('#setting'))$('#setting').onchange=async e=>{
+     const box=e.target
+     box.disabled=true
+     const wait=setTimeout(()=>{notice.textContent='Loading surroundings…';notice.hidden=false},180)
+     try{
+       await api.setting(box.checked)
+       if(signal.aborted)return
+       $('#settingNote').hidden=!box.checked
+       notice.hidden=true
+     }catch{
+       box.checked=false
+       notice.textContent='Surroundings could not load. The monument is still available.'
+       notice.hidden=false
+     }finally{clearTimeout(wait);box.disabled=false}
+   }
    $('#show').onchange=e=>api.human(e.target.checked)
    $('#dusk').onchange=e=>guarded(()=>api.light(e.target.checked),()=>{e.target.checked=!e.target.checked})
    if(jp){
@@ -208,7 +236,7 @@ function route(){
  }
  host.hidden=!site
  host.replaceChildren()
- $('#methodology').open=false
+ $('#methodology').close()
  document.title=site?site.name+' · The world in 1500':mode==='compare'?'Compare sizes · The world in 1500':baseTitle
  document.body.dataset.view=site?'visit':mode
  if(site)launch(site,controller.signal)
@@ -226,6 +254,7 @@ function route(){
 }
 window.addEventListener('hashchange',route)
 window.addEventListener('keydown',e=>{
+  if($('#methodology').open)return
   if(e.key==='Escape'&&current!=='map'&&!document.fullscreenElement&&!$('.view-frame.fit')&&!e.defaultPrevented)location.hash='map'
 })
 for(const a of [$('#mapLink'),$('#compareLink')])a.addEventListener('click',e=>{

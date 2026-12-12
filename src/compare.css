@@ -1,62 +1,114 @@
-#compare .catalogue{margin-top:10px}
-#compare .catalogue summary{display:list-item;cursor:pointer;padding:7px 0}
-#compare #plot[data-view="3d"]{height:clamp(356px,calc(100svh - 422px),714px)}
-#compare #plot[data-view="front"],#compare #plot[data-view="plan"]{height:var(--plot-height)}
-#compare .drawings,.compare-room,.compare-room canvas,.comparison-labels,.comparison-ticks,.comparison-grid{position:absolute;inset:0}
+#compare{display:grid;grid-template-rows:auto minmax(122px,1fr) auto;height:var(--available);min-width:0}
+.compare-sr{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+.compare-bar,.compare-options{display:flex;align-items:center;gap:8px}
+.compare-bar{justify-content:space-between;padding:clamp(8px,1.75vh,20px) 0;min-width:0}
+.compare-bar button{white-space:nowrap}
+#compare button[aria-pressed=true],#compare button[aria-pressed=true]:hover,#compare button[aria-expanded=true]{position:relative;z-index:1;background:#244c43;color:#fff;border-color:#244c43}
+#compare button[data-mode=plan]::first-letter{text-transform:uppercase}
+#compare .compare-options button[data-option=human],#compare .compare-options button[data-option=overlay]{display:flex;align-items:center;justify-content:center;gap:7px}
+#compare .compare-options button[aria-pressed]::before{content:"";width:11px;height:11px;border:1px solid #747f77;border-radius:2px}
+#compare .compare-options button[aria-pressed=true]::before{border-color:white;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath fill='none' stroke='white' stroke-width='1.9' d='M1 6l3 3 7-7'/%3E%3C/svg%3E") center/100% no-repeat}
+#compare .compare-options button[data-option=all]{background:transparent;border-color:transparent;padding-inline:7px;color:#663124;text-underline-offset:3px}
+#compare .compare-options button[data-option=all]:hover{text-decoration:underline}
+.compare-picker{position:relative;z-index:5;margin-left:7px}
+#compare button[data-option=choose]::after{content:"";display:inline-block;width:6px;height:6px;vertical-align:3px;margin-left:11px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+#compare button[aria-expanded=true]::after{transform:rotate(225deg);vertical-align:-1px}
+#compare #selection{position:absolute;top:calc(100% + 5px);right:0;margin:0;display:grid;gap:0;width:min(292px,100vw - 36px);max-height:calc(var(--available) - 108px);overflow-y:auto;overscroll-behavior:contain;background:var(--paper);border:1px solid #928f80;box-shadow:0 5px 18px #37290e20;padding:6px}
+#compare #selection label{display:grid;grid-template-columns:auto auto 1fr auto;gap:8px;padding:7px 9px;min-height:39px}
+#compare #selection label:hover{background:#eceadd}
+#compare #selection label:has(input:checked){color:#274640;font-weight:600}
+#selection label small{font-size:13px;font-weight:400;color:var(--muted)}
+#compare #plot{height:auto;min-width:0;min-height:0}
+#compare .drawings,.compare-room,.compare-room canvas,.comparison-marks{position:absolute;inset:0}
 .compare-room{isolation:isolate;user-select:none;touch-action:none}
 .compare-room canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 .compare-room canvas:active{cursor:grabbing}
 .tool-page #plot .compare-room canvas:focus-visible{outline-offset:-4px;box-shadow:none!important}
-.compare-status{position:absolute;bottom:10px;left:12px;max-width:calc(100% - 24px);font:14px/1.4 var(--tool-sans);background:var(--paper);border-left:2px solid var(--accent);padding:6px 12px;z-index:6000}
-#compare .compare-warning{font:14px/1.45 var(--tool-sans);color:var(--accent);margin:0 0 8px}
-.compare-tools{position:absolute;right:12px;bottom:10px}
+.compare-status,#compare .compare-warning{position:absolute;bottom:10px;left:12px;max-width:calc(100% - 24px);font:14px/1.4 var(--tool-sans);background:var(--paper);border-left:2px solid var(--accent);padding:6px 12px;z-index:6000}
+#compare .compare-warning{bottom:auto;top:6px}
+.compare-tools{position:absolute;right:10px;bottom:8px}
 .tool-page .compare-tools button{font-size:23px!important;line-height:1;width:40px;height:38px;padding:0}
 .tool-page .compare-tools button[data-camera=fit]{font-size:14px!important;width:49px}
-.comparison-grid{background-image:linear-gradient(to right,#77745b19 1px,transparent 1px),linear-gradient(to bottom,#77745b19 1px,transparent 1px)}
-.comparison-ticks>div{position:absolute;left:52px;right:12px;border-top:1px solid #deddd4}
-.comparison-ticks .datum{border-color:#9b9c90}
-.comparison-ticks span{position:absolute;right:calc(100% + 7px);transform:translateY(-53%);font:13px/1.3 var(--tool-sans);color:#46534d;white-space:nowrap;z-index:1;pointer-events:none;background:#faf9f3}
-.comparison-ruler{position:absolute;left:20px;bottom:14px;border:1px solid #46584c;border-top:0;height:19px;font:14px/1 var(--tool-sans);color:#364721;text-align:center;white-space:nowrap;pointer-events:none;background:#faf9f3}
-.comparison-labels{pointer-events:none}
-.comparison-labels span{position:absolute;display:block;transform:translate(-50%,-100%);font-size:19px;line-height:1.15;text-align:center;white-space:nowrap;color:var(--ink);background:#faf9f3;padding:0 4px}
-.comparison-labels span::after{content:"";position:absolute;left:50%;top:calc(100% + 2px);height:var(--stem);border-left:1px solid var(--rule)}
-.comparison-labels small{font-size:17px;color:#5b3828;display:block}
-.comparison-labels .compact-name{font:15px/1.4 var(--tool-sans);color:var(--accent)}
-#compare #reading{font-size:17px;line-height:1.35}
-#compare #scaleKey{justify-content:space-between;gap:12px 22px;margin-top:13px}
-#compare #selection{margin:10px 0 13px}
-@media(max-height:700px) and (min-width:781px){
- #compare .compare-title{margin-top:9px}
- #compare .compare-title h2{font-size:29px}
- #compare #selection{margin:4px 0 7px}
- #compare #plot[data-view="3d"]{height:clamp(320px,calc(100svh - 268px),413px)}
+.comparison-tick{position:absolute;right:12px;border-top:1px solid #dcdbd0}
+.comparison-tick.datum{border-color:#898e82}
+.comparison-tick span{position:absolute;right:calc(100% + 7px);transform:translateY(-53%);font:13px/1.3 var(--tool-sans);color:#46534d;white-space:nowrap;background:#faf9f3}
+.comparison-ruler{position:absolute;left:18px;bottom:15px;border:1px solid #46584c;border-top:0;height:19px;font:14px/1 var(--tool-sans);color:#364721;text-align:center;white-space:nowrap;pointer-events:none;background:#faf9f3}
+.comparison-marks{pointer-events:none}
+.comparison-marks i{position:absolute;border-left:3px solid #faf9f3;transform:translateX(-50%);z-index:1}
+.compare-number,#plot .plot-label{font:600 14px/1.3 var(--tool-sans);font-variant-numeric:tabular-nums;color:var(--accent)}
+.comparison-marks .compare-number{position:absolute;transform:translate(-50%,-100%);text-align:center;background:#faf9f3;padding:0 3px}
+#compare-key{display:flex;flex-wrap:wrap;gap:8px clamp(15px,3vw,54px);align-items:center;justify-content:center;list-style:none;margin:0;padding:clamp(10px,2.6vh,30px) 0}
+#compare-key li{display:flex;gap:7px;align-items:baseline;line-height:1.1;font-size:clamp(18px,1.48vw,22px)}
+#compare-key a{text-decoration:none;display:block;min-height:24px;line-height:24px}
+#compare-key a:hover{text-decoration:underline}
+#compare-key small{font:14px/1.3 var(--tool-sans);color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:1210px){
+ #compare-key{gap:9px clamp(13px,2.8vw,36px)}
+ #compare-key li{display:grid;grid-template-columns:auto 1fr;gap:1px 6px;font-size:18px}
+ #compare-key small{grid-column:2;font-size:13px}
 }
-@media(max-width:780px){
- #compare .compare-title{margin-top:12px;gap:7px}
- #compare #selection{margin:6px 0 8px}
- #compare #scaleKey{gap:10px}
- #compare #plot[data-view="3d"]{height:clamp(260px,calc(100svh - 476px),382px)}
- #compare .scale-controls .cluster{width:auto;flex:1}
- #compare .scale-controls{flex-wrap:nowrap}
- .tool-page #compare .scale-controls button{padding:5px 8px}
- .compare-tools{right:7px;bottom:8px}
- .comparison-ruler{left:12px;bottom:17px;font-size:13px}
- .comparison-ticks>div{left:37px;right:7px}
- .comparison-ticks span{font-size:12px;right:calc(100% + 4px)}
+@media(max-width:910px){
+ #compare .compare-bar button{padding-inline:9px}
+ .compare-options{gap:5px}
+ .compare-picker{margin-left:3px}
 }
-@media(max-width:560px){
- #compare .compare-title .cluster{width:100%}
- #compare .compare-title button{flex:1;white-space:nowrap}
- #compare .compare-title button[data-mode=plan]{flex-grow:1.3}
- #compare #plot[data-view="3d"]{height:clamp(233px,calc(100svh - 550px),292px)}
- #compare #reading{font-size:16px}
+@media(max-width:800px){
+ #compare .compare-bar button{padding-inline:7px}
+ #compare .compare-views button span{display:none}
+ .comparison-tick{right:6px}
+ .comparison-tick span{font-size:12px;right:calc(100% + 4px)}
+ .comparison-ruler{left:10px;font-size:13px}
+ .compare-tools{right:6px;bottom:6px}
+ #compare-key{padding:12px 0;gap:9px 18px}
 }
-@media(max-width:390px){
- #compare .compare-title h2{font-size:clamp(23px,7.6vw,27px)}
- .tool-page #compare .scale-controls button{padding:5px}
- #compare #selection{column-gap:12px}
- .tool-page #selection label{font-size:13px!important}
- .tool-page .compare-tools button{width:37px}
+@media(max-width:720px){
+ .compare-bar{display:grid;gap:6px;justify-content:stretch}
+ .compare-options{justify-content:space-between}
+ .compare-views button,.compare-options button[aria-pressed]{flex-grow:1}
+ .compare-picker{position:static}
+ .compare-options{position:relative;z-index:4}
+ #compare .compare-options button[data-option=choose]{padding-inline:11px}
+ #compare-key{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ #compare-key li{font-size:17px}
+ #compare #selection label{min-height:44px}
+}
+@media(max-width:520px){
+ #compare-key{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 3px}
+ #compare .compare-options button[data-option=human],#compare .compare-options button[data-option=overlay]{gap:5px}
+ .tool-page .compare-tools button{width:38px}
+}
+@media(max-width:388px){
+ #compare .compare-bar button{font-size:13px!important;padding-inline:4px}
+ #compare .compare-options button[data-option=choose],#compare .compare-options button[data-option=all]{padding-inline:3px}
+ #compare .compare-options button[aria-pressed]::before{width:9px;height:9px}
+ #compare button[data-option=choose]::after{margin-left:6px}
+ .compare-options{gap:3px}
+ #compare-key li{font-size:16px;gap:0 4px}
+ #compare-key small{font-size:12px}
+ .tool-page .compare-tools button{width:35px}
  .tool-page .compare-tools button[data-camera=fit]{width:40px}
- .comparison-ruler{left:9px}
+}
+@media(max-height:580px){
+ .compare-bar{padding-block:5px;gap:4px}
+ #compare .compare-bar button,.tool-page .compare-tools button{min-height:32px;height:32px;padding-block:3px}
+ #compare-key{padding:6px 0;gap:4px 10px}
+ #compare-key li{font-size:16px}
+ #compare-key small{font-size:12px}
+}
+@media(max-height:440px) and (min-width:550px){
+ #compare-key{display:flex;gap:0 14px}
+ #compare-key li{display:flex;gap:4px}
+ #compare-key li a{font-size:15px}
+ #compare-key .compare-number{font-size:12px}
+ #compare .compare-bar button{font-size:13px!important;padding-inline:4px}
+ .compare-bar{display:flex}
+ .compare-options{position:relative;z-index:5;gap:3px}
+ .compare-picker{position:static}
+ #compare .compare-options button[data-option=choose],#compare .compare-options button[data-option=all]{padding-inline:3px}
+}
+@media(max-width:530px) and (max-height:705px){
+ #compare-key{padding:6px 0;row-gap:2px}
+ #compare-key li{row-gap:0}
+ #compare-key small{line-height:1}
+ .compare-bar{padding-block:6px}
 }

@@ -1,5 +1,11 @@
 export default [
   [
+    "coral",
+    "Coral Fort Wall 02",
+    "Dimitrios Savva",
+    "https://polyhaven.com/a/coral_fort_wall_02"
+  ],
+  [
     "stone",
     "Sandstone Cracks",
     "Rob Tuytel",

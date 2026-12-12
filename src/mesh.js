@@ -1,13 +1,14 @@
+import {lalibelaStone} from './models/lalibelaStone.js'
 import * as T from 'three'
-import {stones} from './ground.js'
+import {stones,shelf} from './ground.js'
 import {MeshoptDecoder as codec} from 'meshoptimizer/decoder'
 
-const normalPower={marble:.22,stone:.67,wood:.44,plaster:.38,ashlar:.96,delhi:.78,gold:.55}
+const normalPower={jerusalem:.62,coral:.94,marble:.22,stone:.67,wood:.44,plaster:.38,ashlar:.96,delhi:.78,gold:.55}
 const mapKind={tile:'stone',bronze:null,plain:null}
 // Fade accumulated dirt up from the ground. Mineral patina is continuous across
 // blocks and uses object metres, independent of the stone or carving UVs.
 function weather(m,map,strength,frequency,id,kind,retention){
- const mineral=['stone','plaster','marble','tile'].includes(kind)
+ const mineral=['stone','plaster','marble','tile','coral'].includes(kind)
  const coat=id==='chichen'&&['ashlar','stone','plaster'].includes(kind)
  const ornament=kind==='plaster'
  const rock=kind==='ashlar'
@@ -28,7 +29,7 @@ function weather(m,map,strength,frequency,id,kind,retention){
    }
    s.vertexShader='centroid varying vec3 atMetres;\n'+s.vertexShader.replace('#include <begin_vertex>',
      '#include <begin_vertex>\n atMetres=position;')
-   s.fragmentShader=stones+'\nuniform sampler2D patina; uniform float retention; uniform float wear; uniform float invLength; centroid varying vec3 atMetres;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+   s.fragmentShader=stones+(id==='lalibela-court'?shelf:'')+'\nuniform sampler2D patina; uniform float retention; uniform float wear; uniform float invLength; centroid varying vec3 atMetres;\n'+s.fragmentShader.replace('#include <map_fragment>',`
      vec3 local=atMetres*invLength;
      vec2 pair=(mat3(.8,.19,.47,.06,1.,.11,.47,-.3,.94)*local).xy;
      float cloud=texture2D(patina,pair*.057).r;
@@ -50,19 +51,35 @@ function weather(m,map,strength,frequency,id,kind,retention){
        diffuseColor.rgb*=.77+seam*.48;
      `:''}
      ${coat?`
-       float condition=variation+.085*grain+.042*streak-.094*low+.204*retention;
-       coatAmount=smoothstep(${ornament?'.35,.43':rock?'.447,.521':'.544,.647'},condition);
+       float coatGrain=patchwork(patina,vMapUv*2.21).r;
+       float condition=variation*.88+.1*coatGrain+.096*grain+.048*streak-.081*low+.211*retention;
+       coatAmount=smoothstep(${ornament?'.35,.43':rock?'.416,.549':'.487,.64'},condition);
        coatAmount*=.965*step(-.9,retention);
      `:''}
      ${mineral?`
        vec3 limestone=patchwork(map,vMapUv);
        diffuseColor.rgb*=limestone;
      `:T.ShaderChunk.map_fragment}
+     ${id==='tonga'&&kind==='stone'?`
+       float bedding=texture2D(patina,pair*vec2(.41,2.28)+.047*erosion).r;
+       float holes=smoothstep(.21,.384,texture2D(patina,pair*1.71+.035*grain).r);
+       diffuseColor.rgb*=(.73+.49*bedding)*(.68+.37*holes);
+     `:''}
+     ${kind==='delhi'?`
+       // Keep all inscription and moulding coordinates untouched. Soften
+       // repeated ashlar colours and break up joints with continuous washes.
+       float blocks=step(.215,vMapUv.y)*step(vMapUv.y,.45);
+       float pores=patchwork(patina,vec2(local.x-local.z,local.y)*1.64).r;
+       float vein=texture2D(patina,pair*vec2(.18,.43)+.15*grain).r;
+       vec3 localRed=mix(vec3(.93,.84,.73),vec3(1.055,1.04,1.01),vein);
+       diffuseColor.rgb=mix(diffuseColor.rgb,localRed*vColor.rgb*.76,.31*blocks);
+       diffuseColor.rgb*=.8+.16*pores+.26*vein;
+     `:''}
      ${coat?`
-       vec3 plaster=vec3(1.,.972,.941)*(.85+.17*erosion+.25*grain);
+       vec3 plaster=vec3(.89,.824,.735)*(.69+.28*erosion+.22*grain+.24*coatGrain);
        diffuseColor.rgb=mix(diffuseColor.rgb,plaster*pow(max(vec3(.04),vColor.rgb),vec3(.24)),coatAmount);
-       diffuseColor.rgb*=mix(.79,1.02,coatAmount);
-       diffuseColor.rgb*=1.-.21*(1.-abs(2.*coatAmount-1.));
+       diffuseColor.rgb*=mix(.875,1.02,coatAmount);
+       diffuseColor.rgb*=1.-.084*(1.-abs(2.*coatAmount-1.));
        ${ornament?`
          // Colour was observed here, but no colour chart survives for 1500.
          float flecks=1.-smoothstep(.351,.397,grain*.46+erosion*.32+streak*.22);
@@ -71,9 +88,15 @@ function weather(m,map,strength,frequency,id,kind,retention){
      `:''}
      diffuseColor.rgb *= 1.+wear*(.074-.59*deposit+.36*(grain-.5)+.23*(erosion-.5));
      diffuseColor.r *= 1.-.109*deposit*wear;
-   `).replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps
-     .replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1. - .92 * coatAmount);')
-     .replaceAll('texture2D( normalMap, vNormalMapUv ).xyz',mineral?'patchwork(normalMap,vNormalMapUv)':'texture2D( normalMap, vNormalMapUv ).xyz'))
+     ${id.startsWith('lalibela')&&kind==='stone'?lalibelaStone:''}
+     ${id==='lalibela-court'?`
+       coatAmount=smoothstep(15.,19.7,max(abs(atMetres.x),abs(atMetres.z)));
+`:''}
+   `).replace('#include <color_fragment>',T.ShaderChunk.color_fragment+(id==='lalibela-court'?`
+       diffuseColor.rgb=mix(diffuseColor.rgb,shelfTone(patina,atMetres.xz),coatAmount);`:''))
+    .replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps
+     .replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1. - '+(id==='lalibela-court'?'1.':'.68')+' * coatAmount);')
+     .replaceAll('texture2D( normalMap, vNormalMapUv ).xyz',mineral?'normals(normalMap,vNormalMapUv)':'texture2D( normalMap, vNormalMapUv ).xyz'))
      .replace('#include <roughnessmap_fragment>',`
        #include <roughnessmap_fragment>
        roughnessFactor=clamp(roughnessFactor+wear*(erosion-.46)*.27,.14,1.);
@@ -144,7 +167,7 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity){
    const items=parts.map(async({kind,step,opts,count,triangles,bytes:[a,b]})=>{
      const start=offset;offset+=a+b
      const material=await surface(kind,opts)
-     const wear={chichen:.92,giza:.89,delhi:.85,pisa:.64,kyoto:.25,miyakami:.25}[id]
+     const wear={lalibela:.8,'lalibela-court':.8,jerusalem:.35,tonga:.82,chichen:.92,giza:.89,delhi:.85,pisa:.64,kyoto:.25,miyakami:.25}[id]
      if(wear&&kind!=='plain'&&kind!=='gold')weather(material,await texture('patina'),wear,id==='giza'?.55:1,id,kind,retention)
      const data=new Uint8Array(count*16), indices=new Uint32Array(triangles*3)
      codec.decodeVertexBuffer(data,count,16,raw.subarray(start,start+a))
