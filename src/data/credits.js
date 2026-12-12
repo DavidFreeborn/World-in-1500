@@ -24,30 +24,6 @@ export default [
     "https://polyhaven.com/a/grey_plaster"
   ],
   [
-    "trail",
-    "Grass Path 2",
-    "Rob Tuytel",
-    "https://polyhaven.com/a/grass_path_2"
-  ],
-  [
-    "sand",
-    "Sandy Gravel",
-    "Charlotte Baglioni",
-    "https://polyhaven.com/a/sandy_gravel"
-  ],
-  [
-    "paving",
-    "Red Sandstone Pavement",
-    "Amal Kumar",
-    "https://polyhaven.com/a/red_sandstone_pavement"
-  ],
-  [
-    "grass",
-    "Sparse Grass",
-    "Amal Kumar",
-    "https://polyhaven.com/a/sparse_grass"
-  ],
-  [
     "ashlar",
     "White Sandstone Blocks 02",
     "Rob Tuytel",

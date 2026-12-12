@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {terrainMaterials} from './data/land.js'
 import {random} from './models/masonry.js'
 
 // A triangular grid blends three offset patches. Explicit gradients keep
@@ -21,58 +22,105 @@ export const stones=`
    vec3 v=textureGrad(tex,coord+slip(g+vec2(0.,1.)),a,b).rgb;
    return w.x*x+w.y*y+w.z*v;
  }`
-export function groundShader(ground,site,patina,extra,setting){
- const egypt=site.id==='giza',maya=site.id==='chichen',kyoto=site.id==='kyoto'
- const paving=site.id==='delhi'
- const centre=kyoto?0:egypt?114.62:maya?27.8:site.id==='pisa'?8.15:7.12
+// Each surface has one unique, ground-registered mask. Its channels carry
+// the amounts of worn ground, secondary cover, and large scale variations.
+// Blend independent scans, with stable mip levels for the finest detail.
+export function groundShader(ground,site,patina,extra,setting,third,mask){
+ const {id}=site
+ const {span,width}=terrainMaterials[id]
+ const egypt=id==='giza',maya=id==='chichen',kyoto=id==='kyoto',india=id==='delhi'
+ const centre=kyoto?0:egypt?114.62:maya?27.8:id==='pisa'?8.15:7.12
  ground.onBeforeCompile=s=>{
-   if(setting)Object.assign(s.uniforms,setting.uniforms)
-   s.uniforms.stepWidth={value:site.ground[1]}
-   s.uniforms.wall={value:centre}
-   s.uniforms.stain={value:patina}
-   s.uniforms.other={value:extra}
-   s.fragmentShader=stones+(setting?'\nuniform sampler2D siteShadow; uniform float extent,nearby;':'')+'\nuniform float stepWidth,wall; uniform sampler2D stain,other;\n'+s.fragmentShader.replace('#include <map_fragment>',`
-     vec2 p=vMapUv*stepWidth;
+   if(setting){Object.assign(s.uniforms,setting.uniforms);setting.light.shade(s,true)}
+   const u=s.uniforms
+   u.stepWidth={value:new T.Vector3(...width)}
+   u.wall={value:centre};u.stain={value:patina};u.other={value:extra}
+   u.cover={value:third};u.track={value:mask};u.zone={value:span}
+   s.fragmentShader=stones+(setting?'\nuniform sampler2D siteShadow; uniform float extent,nearby;':'')+'\nuniform vec3 stepWidth; uniform float wall,zone; uniform sampler2D stain,other,cover,track;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+     vec2 p=vMapUv*stepWidth.x;
      float edge=${egypt||maya?'max(abs(p.x),abs(p.y))':'length(p)'};
-     float occlusion=${kyoto?'1.':'1.-.65*exp(-max(edge-wall,0.)*1.75)'};
-     vec3 base=${paving?'texture2D(map,vMapUv).rgb':'patchwork(map,vMapUv)'};
-     float broad=texture2D(stain,p*.0053).r;
-     float variation=texture2D(stain,p*.042+.15*broad).r;
-     float fine=texture2D(stain,p*.362+variation*.18).r;
-     float weather=.23*fine+.38*variation+.39*broad;
+     float occlusion=${kyoto?'1.':'1.-.59*exp(-max(edge-wall,0.)*1.8)'};
+     vec2 maskPoint=p/zone;
      float reach=length(p);
-     float distanceTint=texture2D(stain,vec2(.0016,.00253)*p+.08*broad).r;
-     vec3 distant=patchwork(other,mat2(.077,.031,-.031,.077)*p);
+     float borderDistance=max(abs(maskPoint.x),abs(maskPoint.y));
+     float broad=texture2D(stain,p*.00223).r;
+     float grit=texture2D(stain,p*.176+.136*broad).r;
+     float grain=texture2D(stain,p*1.36+.093*grit).r;
+     vec2 uvMix=maskPoint+.5+vec2(grit-.5,grain-.5)*(.37/zone);
+     vec3 field=texture2D(track,clamp(uvMix,.001,.999)).rgb;
+     float vein=texture2D(stain,p*.013+vec2(.37,.51)+broad*.16).r;
+     field=mix(field,vec3(vein,${egypt?'.72':'.84'},.56*vein+.44*broad),smoothstep(.414,.499,borderDistance));
+     float nearDetail=1.-smoothstep(35.,129.,reach);
+     float wear=field.r+.29*(grit-.48)+.19*(grain-.48);
+     float veil=field.g+.27*(grit-.47)+.23*(grain-.5);
+     vec3 primary=patchwork(map,vMapUv);
+     vec3 secondary=patchwork(other,mat2(.83,.557,-.557,.83)*p/stepWidth.y);
+     vec3 remote=patchwork(cover,mat2(.47,.8826,-.8826,.47)*p/stepWidth.z);
+     vec3 base;
+     float relief=1.;
      ${maya?`
-       float broken=.39*variation+.33*fine+.28*broad;
-       float lime=smoothstep(.31,.38,broken);
-       float earth=smoothstep(.49,.75,weather+smoothstep(62.,145.,edge)*.51);
-       vec3 faded=mix(vec3(.56,.246,.157),vec3(.83,.71,.57),smoothstep(.28,.58,broken));
-       base=base*faded*(.51+.49*lime);
-       base=mix(base,distant*vec3(1.31,1.45,1.05),earth*earth);
-     `:paving?`
-       vec2 offset=abs(p-vec2(20.,37.))-vec2(52.,73.);
-       float courtyard=max(offset.x,offset.y);
-       float outer=smoothstep(-3.,14.,mix(edge-18.,courtyard,nearby)+13.*(weather-.5));
-       vec2 tile=floor(p*1.41);
-       float warmth=slip(tile).y;
-       base*=mix(vec3(.82,.71,.62),vec3(1.28,1.32,1.37),warmth);
-       base=mix(base*(.56+.68*weather),distant*vec3(.92,1.28,.77),outer);
+       // Surviving lime, scattered ochre, breaks and weeds at the margin.
+       vec3 lime=primary*vec3(1.96,2.03,2.58);
+       float trace=(1.-smoothstep(6.,31.,length(p-vec2(-30.,-1.))));
+       float red=trace*(1.-smoothstep(.18,.53,field.b+.62*(grain-.48)+.16*(grit-.52)));
+       lime*=mix(vec3(1.),vec3(.68,.274,.177),red*.65);
+       float exposed=smoothstep(.47,.79,wear);
+       base=mix(lime,secondary*vec3(1.23,1.62,2.31),exposed);
+       base=mix(base,remote*vec3(1.18,1.6,1.19),smoothstep(.13,.78,veil));
+       relief=.46+exposed;
+     `:india?`
+       // The stone joints and each slab's tone are defined in metres.
+       // Change phase and length by row rather than repeating a tiled photo.
+       float row=floor(p.y/.71);
+       vec2 shift=slip(vec2(row,row-41.));
+       vec2 slab=vec2(p.x/(.73+.65*shift.y)+shift.x,p.y/.71);
+       vec2 px=fwidth(p)*vec2(.94,1.4);
+       vec2 f=fract(slab+vec2(.005,.008)*(grain-.48));
+       vec2 gap=.5-abs(f-.5);
+       vec2 line=(1.-smoothstep(vec2(.002),.013+.61*px,gap))*(1.-smoothstep(.003,.21,px));
+       float joint=max(line.x,line.y);
+       float cut=slip(floor(slab)).x;
+       cut=mix(cut,.53,smoothstep(.12,.66,px.x+px.y));
+       vec3 slabColor=primary*mix(vec3(.545,.355,.265),vec3(1.08,.848,.648),cut);
+       float soil=smoothstep(.33,.76,wear);
+       base=mix(slabColor*(1.-.52*joint),secondary*vec3(1.29,1.86,1.7),soil);
+       base=mix(base,remote*vec3(.54,.82,.42),smoothstep(.05,.89,veil)*soil);
+       relief=.67;
      `:egypt?`
-       float bedrock=smoothstep(.27,.39,weather+variation*.13+fine*.08);
-       base=mix(distant*vec3(.63,.54,.44),base,.14+.86*bedrock);
-       base*=.86+.24*variation;
-       vec3 sandTint=vec3(.43,.328,.244)*(.68+.51*distanceTint);
-       base=mix(base,sandTint,smoothstep(139.,368.,reach)*.76);
-       base*=.80+.45*broad;
+       float chips=smoothstep(.28,.72,wear);
+       base=mix(primary*vec3(1.37,1.69,1.97),secondary*vec3(1.16,1.43,1.71),chips);
+       vec3 plateau=remote*vec3(1.39,1.32,1.07);
+       base=mix(base,plateau,smoothstep(.14,.73,veil)*.68);
+       // Read the long, broken streaks of exposed rock in site coordinates.
+       // The outer ground loses its small-scale gravel in aerial views.
+       vec2 warp=vec2(broad-.51,vein-.48);
+       vec2 q=vec2(dot(p,vec2(.96,.28)),dot(p,vec2(-.28,.96)))+warp*19.;
+       q+=vec2(34.*vein,36.*broad)+vec2(.81,-.43)*grit;
+       float outcrop=texture2D(stain,q*vec2(.00173,.00212)+warp*.12).r;
+       float bed=texture2D(stain,q*vec2(.0031,.0069)+.2*outcrop).r;
+       vec3 outer=patchwork(cover,p/168.3+warp*.22+vec2(.37,.48));
+       float dark=1.-smoothstep(.28,.6,outcrop*.51+bed*.31+.18*field.b);
+       float ledge=1.-smoothstep(.013,.113,abs(.36*bed+.52*vein+.12*grit-.49));
+       vec3 wash=mix(vec3(.577,.392,.253),vec3(.365,.228,.142),dark*.86);
+       wash*=.84+outer.r*.74+grit*.16-.16*ledge;
+       base=mix(base,wash,smoothstep(113.,349.,edge)*.81);
+       base*=1.+(bed-.5)*.51-(dark-.5)*.17+.17*(outcrop-.5);
+       relief=1.21;
+     `:kyoto?`
+       base=mix(primary*vec3(.72,1.05,.8),secondary*vec3(1.8,2.31,1.44),smoothstep(.32,.68,wear));
+       base=mix(base,remote*vec3(.72,1.21,.95),smoothstep(.19,.68,veil));
      `:`
-       float path=${kyoto?'0.':'(1.-smoothstep(1.,2.42,abs(p.x+.45*sin(p.y*.21))+fine*.7))*step(7.,p.y)'};
-       base=mix(base,distant*vec3(.98,.64,.55),max(path,smoothstep(.35,.74,weather)*.76));
+       float trackWear=smoothstep(.34,.7,wear);
+       base=mix(primary*vec3(.96,1.48,1.14),secondary*vec3(.9,1.06,1.19),trackWear);
+       base=mix(base,remote*vec3(1.,1.27,1.03),smoothstep(.13,.71,veil));
+       relief=1.24-.81*trackWear;
      `}
      ${setting?'vec2 maskUv=p/extent+.5; float border=max(abs(maskUv.x-.5),abs(maskUv.y-.5)); occlusion*=mix(textureLod(siteShadow,maskUv,.47).r,1.,smoothstep(.465,.498,border));':''}
-     float closeGround=1.-smoothstep(45.,196.,reach);
-     diffuseColor.rgb*=base*occlusion*clamp(.54+.54*weather+.44*mix(distanceTint,fine,closeGround),.35,1.4);
-   `).replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;','mapN.xy *= normalScale*(.29+.71*closeGround);').replaceAll('texture2D( normalMap, vNormalMapUv ).xyz',paving?'texture2D( normalMap, vNormalMapUv ).xyz':'patchwork(normalMap,vNormalMapUv)'))
+     float tint=clamp(.61+.45*field.b+.24*vein+.28*(grit-.5)+.17*(grain-.5),.57,1.32);
+     diffuseColor.rgb*=base*tint*occlusion;
+   `).replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps
+     .replace('mapN.xy *= normalScale;','mapN.xy *= normalScale*relief*(.2+.8*nearDetail);'+(india?'mapN.xy-=line*sign(f-.5)*.41*(1.-soil);':''))
+     .replaceAll('texture2D( normalMap, vNormalMapUv ).xyz','patchwork(normalMap,vNormalMapUv)'))
  }
 }
 
@@ -80,18 +128,19 @@ export function groundShader(ground,site,patina,extra,setting){
 // the loose clusters on the approach to the north entrance.
 export function chips(scene,own,site,stone){
  const rand=random(36)
- const count=1730
+ const maya=site.id==='chichen'
+ const count=maya?910:2610
  const geometry=own(new T.IcosahedronGeometry(1,0))
  const rubble=own(new T.InstancedMesh(geometry,stone,count))
  const o=new T.Object3D()
  for(let i=0;i<count;i++){
    const s=rand()**2
-   const near=i<count*.31
-   const radius=.025+s*(near?.069:.142)
-   const along=near?rand()*32-22:rand()*231-115.5
-   const outward=114.61+rand()**2*(near?12:5)
+   const near=!maya&&i<count*.31
+   const radius=maya?.007+s*.046:.017+s*(near?.082:.15)
+   const along=near?rand()*32-22:(rand()-.5)*(maya?55:231)
+   const outward=(maya?27.82:114.61)+rand()**2*(near?12:maya?1.17:6)
    const a=near?0:Math.PI*.5*(i%4)
-   o.position.set(Math.cos(a)*along+Math.sin(a)*outward,-.009,Math.cos(a)*outward-Math.sin(a)*along)
+   o.position.set(Math.cos(a)*along+Math.sin(a)*outward,-.013,Math.cos(a)*outward-Math.sin(a)*along)
    if(Math.hypot(o.position.x-site.figure[0],o.position.z-site.figure[2])<.36)o.position.z+=.8
    o.rotation.set(rand()*.3,rand()*4,rand()*.52)
    o.scale.set(radius,radius*(.3+rand()*.45),radius*(.68+rand()*.62))
@@ -102,45 +151,72 @@ export function chips(scene,own,site,stone){
  rubble.castShadow=true;rubble.receiveShadow=true;scene.add(rubble)
 }
 
-// Clusters of short grass, dark at the roots. Leave a worn area around
-// doorways and the approach to the north stair.
-export function grass(scene,own,site,small){
- const rand=random(533),maya=site.id==='chichen'
- const vertices=[],tints=[],count=small?1260:2060
- for(let i=0;i<count;i++){
-   const angle=rand()*Math.PI*2
-   let x,z
-   if(maya){
-     const r=27.94+rand()**2*14,a=i%4*Math.PI/2
-     const d=i%3===0?rand()*20-10:rand()*58-29
-     x=i%3===0?d:Math.sin(a)*r+Math.cos(a)*d
-     z=i%3===0?r:Math.cos(a)*r-Math.sin(a)*d
-     if(Math.min(Math.abs(x),Math.abs(z))<5.2+rand()*.96)continue
-   }else{
-     const r=8.32+rand()**1.5*16
-     x=Math.sin(angle)*r;z=Math.cos(angle)*r
-     if(z>0&&Math.abs(x)<1.1+rand()*.8)continue
-   }
-   if(Math.hypot(x-site.figure[0],z-site.figure[2])<.38)continue
-   const weight=(.36+.64*rand())*(maya?1.14:1)
-   const tone=new T.Color(maya?0x827438:0x788331).lerp(new T.Color(0xac913e),rand()**2)
-   for(let j=0;j<10;j++){
-     const u=x+rand()*.29,v=z+rand()*.29
-     const a=rand()*Math.PI*2
-     const w=.006+rand()*.01,dx=w*Math.cos(a),dz=w*Math.sin(a)
-     const h=weight*(.04+rand()*.126)
-     vertices.push(u-dx,-.014,v-dz,u+dx,-.014,v+dz,u-h*3*dz+.038*(rand()-.3),h,v+h*2*dx)
-     const c=tone.clone().multiplyScalar(.41+rand()*.62)
-     for(const t of [.19,.3,1.58])tints.push(c.r*t,c.g*t,c.b*t)
-   }
+// Small patches of living and dried grass. Read a reduced copy of the
+// material mask once. Bitmap rows already run from negative to positive Z.
+export function grass(scene,own,site,small,mask,ground){
+ const rand=random(533),maya=site.id==='chichen',india=site.id==='delhi'
+ const {span}=terrainMaterials[site.id]
+ const sample=document.createElement('canvas')
+ sample.width=sample.height=512
+ const ctx=sample.getContext('2d')
+ ctx.drawImage(mask.image,0,0,512,512)
+ const pixels=ctx.getImageData(0,0,512,512).data
+ const vertices=[],tints=[],indices=[]
+ // Five vertices per curved blade. Stems spread from shared roots and
+ // change direction part-way along the leaf.
+ for(let j=0;j<17;j++){
+   const a=j*2.399+rand()*.38
+   const s=Math.sin(a),c=Math.cos(a)
+   const w=.002+rand()*.005,v=.36+rand()*.69
+   const bend=.016+rand()**1.3*.114,h=v*(.127-bend*.55)
+   const x=(rand()-.5)*.042,z=(rand()-.5)*.042
+   const i=vertices.length/3
+   vertices.push(x-w*c,-.005,z+w*s, x+w*c,-.005,z-w*s)
+   const midX=x+bend*.26*s,midZ=z+bend*.26*c
+   vertices.push(midX-w*c*.74,h*.75,midZ+w*s*.74,midX+w*c*.74,h*.75,midZ-w*s*.74)
+   vertices.push(x+bend*s,h,z+bend*c)
+   indices.push(i,i+1,i+2, i+1,i+3,i+2, i+2,i+3,i+4)
+   const f=.53+rand()*.69
+   for(const t of [.25,.31,.96,.93,1.54])tints.push(f*t,f*t,t*f*.95)
  }
  const g=own(new T.BufferGeometry())
  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  g.setAttribute('color',new T.Float32BufferAttribute(tints,3))
- g.computeVertexNormals()
+ g.setIndex(indices);g.computeVertexNormals()
  const m=own(new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}))
- const grass=new T.Mesh(g,m)
- grass.receiveShadow=true;scene.add(grass)
+ const capacity=small?1500:3600
+ const blades=own(new T.InstancedMesh(g,m,capacity)),o=new T.Object3D()
+ const green=new T.Color(india?0x899041:0x74782e),straw=new T.Color(0xb49955)
+ let k=0
+ for(let i=0;i<1300&&k<capacity;i++){
+    const a=rand()*Math.PI*2
+    const r=india?16+83*rand():8.27+rand()**1.54*49
+    let x=Math.cos(a)*r,z=Math.sin(a)*r
+    if(maya){
+       const side=(i%4)*Math.PI/2,along=rand()*55.5-27.75
+       const out=27.92+rand()**2*1.82
+       if(Math.abs(along)<5.3||i>283)continue
+       x=along*Math.cos(side)+out*Math.sin(side)
+       z=out*Math.cos(side)-along*Math.sin(side)
+    }
+    const on=4*(Math.floor((z/span+.5)*512)*512+Math.floor((x/span+.5)*512))
+    const worn=pixels[on]/255,dry=pixels[on+1]/255
+    if(india?dry<.38||worn<.84:maya?worn<.48:worn>.39)continue
+    if(Math.hypot(x-site.figure[0],z-site.figure[2])<.41)continue
+    const count=3+rand()*13,size=(.39+rand()**2*.84)*(maya?.59:india?1.6:1)
+    for(let j=0;j<count&&k<capacity;j++){
+       const u=x+(rand()-.5)*.71,v=z+(rand()-.5)*.55
+       const f=size*(.64+rand()*.79)
+       o.position.set(u,ground(u,v)-.006,v)
+       o.rotation.y=rand()*6.28
+       o.scale.set(f,f*(.58+rand()*.72),f)
+       o.updateMatrix();blades.setMatrixAt(k,o.matrix)
+       blades.setColorAt(k,green.clone().lerp(straw,Math.min(1,dry*.72+rand()**3*.76)))
+       k++
+    }
+ }
+ blades.count=k
+ blades.receiveShadow=true;scene.add(blades)
 }
 
 // Contact beneath the two shoes. Attached to the scale figure so that it

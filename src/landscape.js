@@ -3,6 +3,7 @@ import {chips,grass,groundShader} from './ground.js'
 import {pond,pondTerrain} from './pond.js'
 import {surroundings} from './precinct.js'
 import {woodland} from './woodland.js'
+import {terrainMaterials} from './data/land.js'
 import {random} from './models/masonry.js'
 
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
@@ -17,58 +18,76 @@ function field(x,z){
  }
  return (1-v)*(sample(i,j)*(1-w)+sample(i+1,j)*w)+v*(sample(i,j+1)*(1-w)+sample(i+1,j+1)*w)
 }
-function terrain(site){
- const base=site.horizon,egypt=site.id==='giza',jp=site.id==='kyoto'
- const s=T.MathUtils.smoothstep
+// Smoothed relief in a local tangent plane, sampled on a 32 m grid.
+// Keep the modern surface model away from the historical foundations.
+export function terrain(site,grid){
+ const id=site.id,s=T.MathUtils.smoothstep
+ const az={pisa:-60,giza:0,delhi:0,kyoto:180,chichen:22.5}[id]*Math.PI/180
+ const a=Math.cos(az),b=Math.sin(az)
+ const reference={pisa:5,giza:62,delhi:254,kyoto:99,chichen:35}[id]
+ function relief(x,z){
+    const u=128+clamp((z*b-x*a)/32,-127.999,127.999)
+    const v=128+clamp((-z*a-x*b)/32,-127.999,127.999)
+    const i=Math.floor(u),j=Math.floor(v),k=i+257*j,p=u-i,q=v-j
+    return ((grid[k]*(1-p)+grid[k+1]*p)*(1-q)+(grid[k+257]*(1-p)+grid[k+258]*p)*q)/4-reference
+ }
  return (x,z)=>{
-   const d=Math.hypot(x,z),u=x/base,v=z/base
-   const n=field(6*u+field(9*u,8*v),v*5.4)
-   const ridges=field(u*2.3,v*3.71)+.34*n+.166*field(v*14,u*17)
-   if(jp)return pondTerrain(x,z)+s(d,87,184)*(9+8*ridges)
-   if(egypt){
-     const m=Math.max(Math.abs(x),Math.abs(z))
-     const hill=field(x*.016,z*.018+.25*field(x*.013,z*.01))
-     const upland=s(Math.max(Math.abs(x-334),Math.abs(z+354)),110,169)
-     const natural=-.006+s(m,124,222)*(1.8*field(x*.08,z*.076)+hill*5.2+3)
-       +s(d,207,751)*(8+24*ridges+12*n)
-     return 5+(natural-5)*upland
+   const d=Math.hypot(x,z),height=relief(x,z)
+   const rough=field(x*.085,z*.068)*.18+field(x*.032,z*.052)*.21
+   if(id==='kyoto'){
+      const garden=pondTerrain(x,z)
+      return T.MathUtils.lerp(garden,Math.max(.32,height)+rough,s(d,90,178))
    }
-   const plain=site.id==='chichen'?221:site.id==='pisa'?206:123
-   return -.006+s(d,plain,base*1.86)*(2+base*(.027*ridges+.016*n))
-         +s(d,base*1.56,base*2.8)*base*(.024+.031*ridges)
+   if(id==='giza'){
+     const m=Math.max(Math.abs(x),Math.abs(z))
+     const top=Math.max(Math.abs(x-334.41),Math.abs(z+353.86))
+     const third=Math.max(Math.abs(x-574.45),Math.abs(z+739.19))
+     const eastern=Math.max(Math.abs(x+202)-30,Math.abs(z+93)-89)
+     const shelves=field(x*.013,z*.017+.11*field(x*.016,z*.025))
+     const platform=Math.max(Math.abs(x)/1.57,Math.abs(z))
+     const worn=field(x*.026+.47*shelves,z*.014)
+     const seams=1-s(Math.abs(worn),0,.42)
+     // Keep the terrace under the three smaller pyramids clear of modern
+     // relief. Low ridges and hollows elsewhere suggest eroded rock.
+     const natural=-.01+s(eastern,1,36)*(
+       s(m,119,178)*(1.72*rough+1.29*shelves+.83*worn-.89*seams)
+       +s(platform,142,325)*height
+       +s(m,195,392)*(2.1*shelves-1.28*seams+1.46*worn))
+     return T.MathUtils.lerp(8.5,T.MathUtils.lerp(6,natural,s(top,116,178)),s(third,65,127))
+   }
+   const plain=id==='chichen'?318:id==='pisa'?385:242
+   // The centre is level. Outer ground takes its profile from the data.
+   return -.012+s(d,plain,plain+167)*(height+rough)
  }
 }
 export async function landscape(scene,site,res,small){
  const {own,surface,texture}=res,{id,horizon}=site
- const jp=id==='kyoto',eg=id==='giza',pine=id==='pisa'
- const rand=random(1497),height=terrain(site)
- const [ground,patina,rockMat,extra]=await Promise.all([
-   surface(site.ground[0],{roughness:1}),
+ const jp=id==='kyoto',eg=id==='giza'
+ const rand=random(1497)
+ const {layers,width}=terrainMaterials[id]
+ const [ground,patina,rockMat,extra,third,mask,grid]=await Promise.all([
+   surface(layers[0]==='grey_plaster'?'plaster':layers[0],{roughness:.98}),
    texture('patina'),
-   (jp||eg)?surface('stone',{color:jp?0x8b8269:0xb2926a},false):null,
-   texture(eg?'stone':jp||pine?'trail':'grass')
+   (jp||eg||id==='chichen')?surface('stone',{color:jp?0x8b8269:eg?0xb2926a:0xd4c3ac},false):null,
+   texture(layers[1]),texture(layers[2]),texture(id+'-land'),
+   res.bytes('models/'+id+'-relief.bin').then(r=>r.arrayBuffer())
  ])
+ const height=terrain(site,new Int16Array(grid))
  const pts=[],idx=[],uv=[],colors=[]
- const divisions=jp?(small?184:236):(small?122:182),side=divisions+1
+ const divisions=jp?(small?214:274):(small?158:226),side=divisions+1
  for(let i=0;i<=divisions;i++){
    for(let j=0;j<=divisions;j++){
      // Concentrate resolution near the building.
      const axis=k=>{
         const t=2*k/divisions-1
-        return horizon*(jp?t*1.1+t**7*5.6:t*.84+t**3*2.4+t**9*3.8)
+        return jp?67*t+260*t**5+1280*t**13:eg?382*t+1400*t**3+2220*t**7+3800*t**15:159*t+505*t**3+2660*t**9
      }
-     const x=axis(j),z=axis(i),y=height(x,z),d=Math.hypot(x,z),m=Math.max(Math.abs(x),Math.abs(z))
+     const x=axis(j),z=axis(i),y=height(x,z)
      pts.push(x,y,z)
-     uv.push(x/site.ground[1],z/site.ground[1])
-     let shadow=clamp(((eg||id==='chichen'?m:d)-site.ground[2])/(site.ground[2]*.05+1.2))
-     let tone=(.75+.25*shadow)*(.91+.29*field(x*.025,z*.027)+.105*field(x*.28,z*.22)+.19*field(x*.079,z*.063))
-     if(jp&&y<-.19)tone*=.58
-     const tint=new T.Color(site.ground[3])
-     if(pine||jp)tint.setRGB(1.29,2.28,2.29)
-     if(id==='delhi')tint.multiplyScalar(1.84)
-     if(id==='chichen')tint.setRGB(1,1,1)
-     if(eg)tint.multiplyScalar(1.21)
-     colors.push(tone*tint.r,tone*tint.g,tone*tint.b)
+     uv.push(x/width[0],z/width[0])
+     const tone=.99+.055*field(x*.019,z*.022)+.036*field(x*.125,z*.089)
+     const v=jp&&y<-.19?tone*.5:tone
+     colors.push(v,v,v)
      const k=i*side+j
      if(i&&j)idx.push(k-side-1,k-1,k,k-side-1,k,k-side)
    }
@@ -78,10 +97,10 @@ export async function landscape(scene,site,res,small){
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  geo.setIndex(idx);geo.computeVertexNormals()
- const setting=await surroundings(scene,site,res,terrainHeight)
- groundShader(ground,site,patina,extra,setting)
- if(eg)chips(scene,own,site,rockMat)
- if(pine||id==='chichen')grass(scene,own,site,small)
+ const setting=await surroundings(scene,site,res,terrainHeight,small)
+ groundShader(ground,site,patina,extra,setting,third,mask)
+ if(eg||id==='chichen')chips(scene,own,site,rockMat)
+ if(!jp&&!eg)grass(scene,own,site,small,mask,terrainHeight)
  // Interpolate the rendered triangles. Sampling the original analytic
  // height outside the level precinct can leave rocks hovering over slopes.
  function terrainHeight(x,z){
@@ -107,6 +126,7 @@ export async function landscape(scene,site,res,small){
    const shade=new Float32Array(side*side).fill(1)
    for(const {x,z,h} of clusters){
      const a=cells.findIndex(v=>v>x-h),b=cells.findIndex(v=>v>z-h)
+     if(a<0||b<0)continue
      for(let i=b;i<side&&cells[i]<z+h;i++)for(let j=a;j<side&&cells[j]<x+h;j++){
        const t=Math.hypot(x-cells[j],z-cells[i])/h,k=i*side+j
        shade[k]=Math.max(.22,shade[k]*(.51+.49*T.MathUtils.smoothstep(t,.04,.85)))

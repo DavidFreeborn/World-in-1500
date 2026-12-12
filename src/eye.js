@@ -1,13 +1,15 @@
+import {stairEdge} from './navigation.js'
 import {Euler,MathUtils,Vector3} from 'three'
 
 // Walking follows the ground. Flight keeps the current view direction.
-const limits={pisa:[9.2,48],delhi:[8.12,46],chichen:[34.4,65],giza:[117.87,178]}
+const limits={pisa:[8.9,250],delhi:[8.53,221],chichen:[34.4,178],giza:[117.87,183]}
 export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet,constrainFlight){
  const stage=canvas.closest('.stage')
  const pad=stage.querySelector('.walk')
  const controls=[...pad.querySelectorAll('[data-walk]')]
  const keys={w:'forward',s:'back',a:'left',d:'right',q:'sink',e:'rise'}
  const presses=new Map(),fingers=new Map()
+ const next=new Vector3(),prior=new Vector3()
  const attitude=new Euler(0,0,0,'YXZ'),direction=new Vector3()
  const jp=site.id==='kyoto'
  const clamp=MathUtils.clamp
@@ -40,13 +42,19 @@ export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet,constra
  }
  function move(right,front,vertical=0){
    const pos=camera.position
-   const travel=fly?front*Math.cos(pitch):front
+   // W, A, S and D keep their horizontal heading even looking at a roof.
+   const travel=front
    let x=pos.x+right*Math.cos(yaw)-travel*Math.sin(yaw)
    let z=pos.z-right*Math.sin(yaw)-travel*Math.cos(yaw)
-   const [floor,human]=feet()
+   const [floor,human,nav]=feet()
    if(fly){
-     pos.set(x,pos.y+vertical+front*Math.sin(pitch),z)
-     constrainFlight(true)
+     prior.copy(pos)
+     pos.set(x,pos.y+vertical,z)
+     constrainFlight(true,prior)
+     if(nav){
+       next.copy(pos);pos.copy(prior)
+       nav.move(pos,next,false,floor,0)
+     }
      turn()
      return
    }
@@ -56,10 +64,15 @@ export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet,constra
      const [lo,hi]=limits[site.id]
      if(['giza','chichen'].includes(site.id)){
        x=clamp(x,-hi,hi);z=clamp(z,-hi,hi)
-       const wall=site.id==='giza'?lo:Math.min(Math.abs(x),Math.abs(z))<5.12?lo:28.7
+       const wall=site.id==='giza'?lo:28.7
        if(Math.max(Math.abs(x),Math.abs(z))<wall){
           if(Math.abs(pos.x)>=Math.abs(pos.z))x=Math.sign(pos.x)*wall
           else z=Math.sign(pos.z)*wall
+       }
+       if(site.id==='chichen'){
+         next.set(x,pos.y,z)
+         stairEdge(next,pos,5.12,lo)
+         x=next.x;z=next.z
        }
      }else{
        const dist=Math.hypot(x,z),factor=clamp(dist,lo,hi)/Math.max(.01,dist)
@@ -70,7 +83,10 @@ export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet,constra
      const dx=x-site.figure[0],dz=z-site.figure[2],d=Math.hypot(dx,dz)
      if(d<.63&&d>.0001){x=site.figure[0]+dx*.63/d;z=site.figure[2]+dz*.63/d}
    }
-   pos.set(x,jp?site.near[0][1]:floor(x,z)+site.near[0][1],z)
+   if(!jp&&nav){
+     next.set(x,pos.y,z)
+     nav.move(pos,next,true,floor,site.near[0][1])
+   }else pos.set(x,jp?site.near[0][1]:floor(x,z)+site.near[0][1],z)
    invalidate()
  }
  function distance(){
@@ -79,7 +95,8 @@ export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet,constra
    const side=site.width*.5*(site.id==='giza'?Math.max(0,1-y/146.6):site.id==='chichen'?Math.max(.26,1-y/36):1)
    return Math.max(d-side,y-site.height,0)
  }
- const speed=()=>fly?clamp(1.8+.26*distance(),2,48):2.25
+ const speed=()=>fly?clamp(2+.212*distance(),2,42):2.1
+ let started=0
  function tick(t){
    frame=0
    if(!active||!presses.size)return
@@ -93,7 +110,8 @@ export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet,constra
      if(action==='sink')dy--
    }
    if(dx||dz||dy){
-     const d=clamp(t-last,0,50)*.001*speed()*(sprint?3:1)/Math.hypot(dx,dz,dy)
+     const ramp=.18+.82*MathUtils.smoothstep(t-started,0,166)
+     const d=clamp(t-last,0,46)*.001*speed()*ramp*(sprint?2.7:1)/Math.hypot(dx,dz,dy)
      move(dx*d,dz*d,dy*d)
    }
    last=t;frame=requestAnimationFrame(tick)
@@ -101,12 +119,23 @@ export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet,constra
  function press(key,action){
    if(!active||presses.has(key))return
    presses.set(key,action)
-   tap(action)
-   if(!frame){last=performance.now();frame=requestAnimationFrame(tick)}
+   if(!frame){started=last=performance.now();frame=requestAnimationFrame(tick)}
+   repaint()
+ }
+ function release(key){
+   const action=presses.get(key)
+   if(!action)return
+   if(performance.now()-started<74)tap(action)
+   presses.delete(key)
+   if(!presses.size){cancelAnimationFrame(frame);frame=0}
+   repaint()
+ }
+ function repaint(){
+   for(const el of controls)el.classList.toggle('held',[...presses.values()].includes(el.dataset.walk))
  }
  function clear(){
    cancelAnimationFrame(frame);frame=0
-   presses.clear();fingers.clear();sprint=false
+   presses.clear();fingers.clear();sprint=false;repaint()
  }
  function tap(action){
    const d=Math.min(1.4,speed()*.053)
@@ -121,7 +150,7 @@ export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet,constra
      press(e.pointerId,action)
    },{signal})
    for(const event of ['lostpointercapture','pointercancel','pointerup']){
-     b.addEventListener(event,e=>presses.delete(e.pointerId),{signal})
+     b.addEventListener(event,e=>release(e.pointerId),{signal})
    }
    b.addEventListener('click',e=>{if(e.detail===0)tap(action)},{signal})
    b.addEventListener('contextmenu',e=>e.preventDefault(),{signal})
@@ -132,17 +161,16 @@ export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet,constra
    if(action)press(e.code||e.key,action)
  }
  window.addEventListener('keydown',e=>{if(e.key==='Shift')sprint=true},{signal})
- window.addEventListener('keyup',e=>{presses.delete(e.code||e.key);if(e.key==='Shift')sprint=false},{signal})
+ window.addEventListener('keyup',e=>{release(e.code||e.key);if(e.key==='Shift')sprint=false},{signal})
  window.addEventListener('blur',clear,{signal})
  canvas.addEventListener('blur',clear,{signal})
  document.addEventListener('visibilitychange',clear,{signal})
  signal.addEventListener('abort',clear,{once:true})
  canvas.addEventListener('wheel',e=>{
-    if(!active)return
+    if(!active||e.ctrlKey||e.metaKey)return
     e.preventDefault()
     const d=clamp(e.deltaY*(e.deltaMode?13:1),-200,200)
-    if(e.ctrlKey)zoom(Math.exp(d*.0016))
-    else move(0,-d*.00225*speed())
+    zoom(Math.exp(d*.0017))
  },{passive:false,signal})
  canvas.addEventListener('pointerdown',e=>{
     if(!active||e.button!==0)return
@@ -154,7 +182,7 @@ export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet,constra
     const [x,y]=fingers.get(e.pointerId),u=e.clientX,v=e.clientY
     if(fingers.size===1){
       const k=MathUtils.degToRad(camera.fov)/Math.max(canvas.clientHeight,200)
-      yaw+=(u-x)*k;pitch+=(v-y)*k;turn()
+      yaw-=(u-x)*k;pitch-=(v-y)*k;turn()
     }else if(fingers.size===2){
       const [a,b]=[...fingers].find(([k])=>k!==e.pointerId)[1]
       zoom(clamp(Math.hypot(x-a,y-b)/Math.max(1,Math.hypot(u-a,v-b)),.6,1.6))
@@ -168,9 +196,10 @@ export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet,constra
    get active(){return active},aim,lookAt,
    moveKey,
    set(mode){
+     const keepWalking=active&&!fly&&mode==='fly'
      active=mode==='near'||mode==='fly';fly=mode==='fly'
      orbit.enabled=!active;pad.hidden=!active;pad.dataset.mode=mode
-     clear()
+     if(!keepWalking)clear()
      if(fly){
        attitude.setFromQuaternion(camera.quaternion,'YXZ')
        yaw=attitude.y;pitch=attitude.x;turn()
@@ -180,7 +209,7 @@ export function eyeLevel(canvas,camera,orbit,site,signal,invalidate,feet,constra
      if(!active)return
      const [eye,target]=site.near
      camera.position.fromArray(eye)
-     if(camera.aspect<.9)camera.position.z+=(eye[2]-target[2])*(Math.min(1.6,.9/camera.aspect)-1)
+     if(camera.aspect<.9&&site.id!=='delhi')camera.position.z+=(eye[2]-target[2])*(Math.min(1.6,.9/camera.aspect)-1)
      move(0,0)
      lookAt(new Vector3(...target))
    }

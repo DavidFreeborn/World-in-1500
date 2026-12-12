@@ -92,44 +92,44 @@ export async function woodland(scene,site,res,height,small,setting){
  const map=await res.texture('sprigs')
  map.anisotropy=3
  const bark=own(new T.MeshLambertMaterial({vertexColors:true}))
- const leaf=own(new T.MeshLambertMaterial({map,vertexColors:true,alphaTest:.209,alphaToCoverage:false,side:T.DoubleSide}))
- // Lower whole trees as an orbit passes through the canopy. Use a single
- // position per instance so twigs, boughs and trunk move together.
- for(const m of [bark,leaf])m.onBeforeCompile=s=>{
-   s.vertexShader='varying float canopyAlpha;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-    #include <begin_vertex>
-    vec3 base=instanceMatrix[3].xyz;
-    float h=length(instanceMatrix[1].xyz);
-    vec3 pos=base+vec3(0.,h*.55,0.);
-    vec3 eye=vec3(cameraPosition.x,abs(cameraPosition.y),cameraPosition.z);
-    vec3 dir=eye-vec3(0.,${(site.height*.33).toFixed(3)},0.);
-    float t=clamp(dot(eye-pos,dir)/max(.01,dot(dir,dir)),0.,1.);
-    float gap=length(eye-t*dir-pos);
-    canopyAlpha=smoothstep(h*.66+2.,h*1.06+3.,gap);
-    transformed.y-=(1.-canopyAlpha)*1.62;
-   `)
- }
+ const leaf=own(new T.MeshLambertMaterial({map,vertexColors:true,alphaTest:.24,alphaToCoverage:true,side:T.DoubleSide}))
+ // Keep the forest fixed as the camera moves. Stable coverage prevents
+ // the sprays and shadows swimming when crossing the old sight line.
  const patches=[],point=new T.Vector3()
  const groups=Array.from({length:8},()=>[]),shadows=[]
  const treeAt=(x,z,h,kind,far=false)=>{
    // Respect the footprints of the colonnade, the Temple of the
    // Warriors, the ball court and Pisa's cathedral and baptistery.
-   if(mex&&((Math.abs(x+105)<11&&Math.abs(z+14)<66)||
-      (Math.abs(x+143)<32&&Math.abs(z-45)<27)||
-      (Math.abs(x-163)<53&&Math.abs(z-170)<86)))return
-   if(it&&((Math.abs(x-70)<41&&Math.abs(z-175)<32)||
-      (Math.abs(x-5)<72&&Math.abs(z-72)<72)))return
+   if(mex&&((x> -235&&x< -88&&z>30&&z<116)||
+      (x> -123&&x< -70&&z> -89&&z<73)||
+      (x>85&&x<262&&z> -5&&z<190)||
+      (x> -90&&x<96&&z> -98&&z<143)))return
+   if(it){
+      const w=.5*x+.8660254*z,n=-.8660254*x+.5*z
+      if(w> -100&&w<326&&n> -110&&n<179&&!(w> -43&&w< -12&&n> -37&&n< -14&&h<4.1))return
+   }
+   if(id==='delhi'&&((x>47&&x<70&&z>95&&z<219)||(x>18&&x<44&&z>200&&z<227)||(x>65&&x<134&&z> -80&&z<30)||Math.hypot(x,z-155)<20))return
    const y=height(x,z)
    groups[kind+(far?4:0)].push({x,y,z,h})
    shadows.push({x,z,y,h})
+ }
+ if(it){
+   // A few shrubs in the sheltered ground beside the canons' lodging.
+   const garden=random(3189)
+   for(let i=0;i<29;i++){
+      const w=-42+garden()*28,n=-36+garden()*20
+      const h=.77+garden()**2*3
+      if(w> -38&&w< -15&&n> -32&&n< -21)continue
+      treeAt(.5*w-.8660254*n,.8660254*w+.5*n,h,1)
+   }
  }
  if(jp){
    for(const t of [[-17,-.2,6],[-34,8,6.5],[-37,7,4],[-55,18,8],[8,32,5],[6,34,3.7],[-5,36,5],[-12,-19,10],[15,-5,7]])treeAt(...t,2)
  }
  // Seed stands unevenly across the terrain. Leave space for the plaza,
  // historic structures and sight lines. Each species has a different habit.
- const radius=jp?115:site.horizon*1.86
- const count=jp?70:mex?112:it?39:53
+ const radius=jp?131:it?424:site.horizon*2.16
+ const count=jp?86:mex?172:it?174:111
  for(let i=0;i<count;i++){
    const cx=(rand()*2-1)*radius,cz=(rand()*2-1)*radius
    const span=(jp?7:13)+rand()*(jp?16:33)
@@ -143,8 +143,8 @@ export async function woodland(scene,site,res,height,small,setting){
      }else if(mex){
        if(x>-92&&x<116&&z>-99&&z<148||Math.abs(x)<12&&z>0)continue
      }else if(it){
-       if(x>-105&&x<218&&z>-55&&z<109||distance<83)continue
-     }else if(x>-115&&x<94&&z>-87&&z<139||distance<97)continue
+       if(distance<81)continue
+     }else if(x>-85&&x<90&&z>-52&&z<118||distance<73)continue
      const far=distance>(jp?43:mex?162:162)
      if(far&&rand()<.25)continue
      const h=(jp?12:mex?17:it?14:15)*(.29+rand()*.75)
@@ -152,6 +152,16 @@ export async function woodland(scene,site,res,height,small,setting){
    }
  }
  // Regrowth beneath and at the edges of existing stands.
+ // Distant stands break the edge of the clearing. Sample in patches
+ // across the slope to keep the skyline irregular.
+ if(jp||mex)for(let i=0;i<(small?42:86);i++){
+    const x=(rand()-.5)*(jp?558:460),z=(rand()-.5)*(jp?558:460)
+    for(let j=0;j<18;j++){
+       const u=x+(rand()-.5)*54,v=z+(rand()-.5)*57
+       if(jp?Math.hypot(u,v)<99:(u> -147&&u<133&&v> -100&&v<166))continue
+       treeAt(u,v,(jp?10:12)+rand()*10,rand()<.6?0:jp?2:1,true)
+    }
+ }
  const under=random(1519)
  for(const {x,z,h} of shadows.slice()){
     const d=Math.hypot(x,z)

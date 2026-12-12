@@ -12,7 +12,7 @@ foreach ($layer in 'ne_50m_land','ne_50m_lakes','ne_50m_rivers_lake_centerlines'
 Get-AtlasSource 'https://naturalearth.s3.amazonaws.com/10m_raster/SR_HR.zip' 'SR_HR.zip'
 Get-AtlasSource 'https://api.polyhaven.com/assets?t=textures' 'textures.json'
 Get-AtlasSource 'https://api.polyhaven.com/assets?t=hdris' 'sky.json'
-foreach ($t in 'sandstone_cracks','marble_rock_01','fine_grained_wood','grey_plaster','grass_path_2','sandy_gravel','red_sandstone_pavement','sparse_grass','white_sandstone_blocks_02','qwantani_afternoon_puresky','kloofendal_38d_partly_cloudy_puresky','qwantani_sunset_puresky') {
+foreach ($t in 'sandstone_cracks','marble_rock_01','grass_ground','dirt_floor','withered_grass','leafy_grass','forest_ground_05','red_laterite_soil_stones','gravelly_sand','dry_ground_rocks','aerial_ground_rock','worn_cracked_plaster','fine_grained_wood','grey_plaster','white_sandstone_blocks_02','qwantani_afternoon_puresky','kloofendal_38d_partly_cloudy_puresky','qwantani_sunset_puresky') {
   Get-AtlasSource "https://api.polyhaven.com/files/$t" "$t.json"
   $data = Get-Content -Raw ".cache/$t.json" | ConvertFrom-Json
   if ($t.EndsWith('puresky')) {

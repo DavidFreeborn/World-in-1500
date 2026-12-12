@@ -1,140 +1,203 @@
-import {siteById,fmt} from './sites.js'
-const order=['giza','delhi','pisa','chichen','kyoto']
+import {sites,fmt} from './sites.js'
+import {drawPlates} from './comparePlates.js'
+import './compare.css'
+
+// Keep a recognisable opening set as the catalogue grows. Sort by the height
+// in the notes, but never use that rounded height to scale a model or a plate.
+const initial=sites.slice(0,5).map(s=>s.id)
+const catalogue=[...sites].sort((a,b)=>b.height-a.height).map((s,i)=>({...s,number:i+1}))
+
 export function setupScale(host){
- const active=new Set(order)
- let plan=false,overlap=false,humans=true,detail=false,ready=false
- const meta={}
- let generation=0
- const firstImages=[]
- async function drawTogether(markup){
-   const version=++generation
-   const drawing=document.createElement('div')
-   drawing.innerHTML=markup
-   plot.setAttribute('aria-busy','true')
-   // Avoid a partly drawn comparison while the larger prints arrive.
-   const delay=setTimeout(()=>{
-     if(version===generation)plot.innerHTML='<p role="status">Loading drawings…</p>'
-   },120)
-   try{
-     await Promise.all([...drawing.querySelectorAll('img')].map(image=>image.decode()))
-     if(version===generation)plot.replaceChildren(...drawing.children)
-   }catch{
-     if(version===generation)plot.innerHTML='<p role="status">A drawing did not load. Check your connection and select Reset to try again.</p>'
-   }finally{
-     clearTimeout(delay)
-     if(version===generation)plot.setAttribute('aria-busy','false')
-   }
- }
+ const choices=catalogue.map(s=>`<label><input type="checkbox" value="${s.id}"> ${s.name}</label>`).join('')
+ const selection=`<div id="selection" role="group" aria-label="Monuments to compare">${choices}</div>`
  host.innerHTML=`<div class="compare-title">
    <h2>Monuments at the same scale</h2>
-   <div class="cluster" role="group" aria-label="Direction">
-     <button data-mode="front" aria-pressed="true">Front</button><button data-mode="plan" aria-pressed="false">From above</button>
+   <div class="cluster" role="group" aria-label="Comparison view">
+     <button data-mode="3d">3D</button><button data-mode="front">Front</button><button data-mode="plan">From above</button>
    </div>
  </div>
- <div id="selection">${order.map(id=>`<label><input type="checkbox" value="${id}" checked> ${siteById[id].name}</label>`).join('')}</div>
- <figure id="plot" aria-label="Monuments projected on a common scale in metres"></figure>
+ ${catalogue.length>8?`<details class="catalogue"><summary></summary>${selection}</details>`:selection}
+ <figure id="plot" aria-label="Monuments at a common scale in metres">
+   <div class="drawings"></div>
+   <div class="compare-room" hidden></div>
+   <div class="compare-status" role="status" hidden></div>
+ </figure>
  <div class="scale-controls">
-   <div class="cluster"><button data-option="overlay" aria-pressed="false">Overlay</button><button data-option="human" aria-pressed="true">People</button><button data-option="detail" aria-pressed="false">First 5 metres</button></div>
-   <button data-option="all">Reset</button>
+   <div class="cluster" role="group" aria-label="Comparison options">
+     <button data-option="overlay" title="Overlap the drawings at their centres">Overlay</button>
+     <button data-option="human">People</button>
+     <button data-option="detail" title="Show the bottom five metres of each building from the front">First 5 metres</button>
+   </div>
+   <button data-option="all" title="Restore the original selection and view">Reset</button>
  </div>
+ <p class="compare-warning" role="status" hidden></p>
  <p id="reading" aria-live="polite"></p>
  <div id="scaleKey"></div>`
- const plot=host.querySelector('#plot'),reading=host.querySelector('#reading')
- const overlay=host.querySelector('[data-option=overlay]'),human=host.querySelector('[data-option=human]'),focus=host.querySelector('[data-option=detail]')
- const boxes=[...host.querySelectorAll('input')]
- const pressed=(b,s)=>b.setAttribute('aria-pressed',s)
- const button=mode=>host.querySelector('[data-mode='+mode+']')
- function redraw(){
-   if(!ready||host.hidden)return
-   const ids=order.filter(id=>active.has(id))
-   const n=ids.length
-   const stack=overlap&&n>1
-   const pad=plot.clientWidth>560?53:37
-   const W=plot.clientWidth-pad-9
-   if(W<1)return
-   pressed(button('front'),!plan);pressed(button('plan'),plan)
-   pressed(overlay,stack);pressed(human,humans);pressed(focus,detail)
-   overlay.disabled=n===1||detail
-   human.hidden=plan;focus.hidden=plan
-   for(const b of boxes){b.checked=active.has(b.value);b.disabled=n===1&&b.checked}
-   const mode=plan?'plan':'front'
-   const dims=ids.map(id=>meta[id][mode])
-   const heights=dims.map(a=>a.height),widths=dims.map(a=>a.width)
-   const gap=Math.max(8,Math.min(32,W*.042))
-   const wLimit=stack?W/Math.max(...widths):(W-gap*(n-1))/widths.reduce((a,b)=>a+b,0)
-   const desired=detail?400:Math.max(...heights)*wLimit
-   plot.style.height='min(var(--plot-height),'+Math.max(162,Math.ceil(desired)+65)+'px)'
-   const H=plot.clientHeight-(plan?72:48)
-   const ppm=detail?H/5:Math.min(H/Math.max(...heights),wLimit)*.958
-   const used=widths.reduce((a,b)=>a+b,0)*ppm+gap*(n-1)
-   const inner=detail?H:Math.min(H,Math.max(...heights)*ppm)
-   const base=H+9
-   const span=inner/ppm
-   const step=[.5,1,2,5,10,20,25,50,100,200].find(t=>t*ppm>31&&t>=span/9)??250
-   const rows=[]
-   const label=(y,html)=>`<div class="tick" style="bottom:${y}px;left:${pad}px"><span>${html}</span></div>`
-   for(let j=0;j<=H/ppm+.0001;j+=step)rows.push(label(j*ppm,j===0?'0 m':j))
-   const elements=[]
-   let x=pad+(W-used)/2
-   for(let i=0;i<n;i++){
-     const id=ids[i],m=siteById[id],d=dims[i],width=d.width*ppm,height=d.height*ppm
-     const left=stack?pad+(W-width)/2:detail?pad+i*W/n:x
-     const bottom=plan&&stack?(inner-height)/2:0
-     const mid=detail?left+W/n/2:left+width/2
-     const number=order.indexOf(id)+1
-     const text=fmt(m.height)
-     const man=meta['person-'+id].front
-     const person=(l)=>`<img class="little" alt="" src="./plates/person-${id}-front.webp" style="height:${ppm*1.70}px;width:${ppm*man.width}px;left:${l}px">`
-     if(detail){
-       const baseView=meta[id].base
-       const baseWidth=baseView.width*ppm
-       elements.push(`<div class="slice" style="width:${W/n-2}px;left:${left}px;height:${H}px"><img src="./plates/${id}-base.webp" style="height:${H}px;width:${baseWidth}px;left:${(W/n-baseWidth)/2}px" alt="${m.name}">${humans?person(Math.max(0,W/n*.4-man.width*ppm/2)):''}</div>`)
-     }else{
-       elements.push(`<img src="./plates/${id}-${mode}.webp" alt="${m.name}" style="left:${left}px;bottom:${bottom}px;height:${height}px;width:${width}px;z-index:${stack?Math.round(4000-height):2};opacity:${stack?.71:1}">`)
-       if(humans&&!plan&&(!stack||i===n-1))elements.push(person(left+width*.61))
-     }
-     if(!stack)elements.push(`<span class="plot-label" style="left:${mid}px">${(!detail&&!plan&&W>980)?text:number}</span>`)
-     x+=gap+width
-   }
-   let length=[.25,.5,1,2,5,10,20,50,100,200].find(t=>t*ppm>=W*.1)??100
-   drawTogether(`<div class="elevations" style="bottom:${plot.clientHeight-base}px;">${rows.join('')}${elements.join('')}</div>
-      ${plan?`<div class="distance" style="left:${pad+5}px;width:${length*ppm}px">${length} m</div>`:''}`)
-   reading.textContent=detail?'The bottom five metres of each elevation are shown at the same magnification. '+(humans?'Each figure measures 1.70 m including headwear.':''):
-     (plan?'Roof views include projecting eaves, stairs and any landings. The main entrance faces the bottom of each drawing.':
-     'Heights are approximate.'+(humans?' Each figure is 1.70 m tall. Select “First 5 metres” for a closer look.':''))+
-     (stack?' The views overlap at their centres.':'')
-   host.querySelector('#scaleKey').innerHTML=ids.map(id=>{
-     const m=siteById[id]
-     return `<a href="#${id}"><span class="key">${order.indexOf(id)+1}</span><div>${m.name}<small>${plan?m.width+' m · '+m.breadth:fmt(m.height)+' high'}</small></div></a>`
-   }).join('')
+ const $=s=>host.querySelector(s)
+ const plot=$('#plot'),room=$('.compare-room'),drawings=$('.drawings'),status=$('.compare-status')
+ const reading=$('#reading'),warning=$('.compare-warning'),key=$('#scaleKey')
+ const overlay=$('[data-option=overlay]'),human=$('[data-option=human]'),detail=$('[data-option=detail]')
+ const modeButtons=[...host.querySelectorAll('[data-mode]')]
+ const boxes=[...host.querySelectorAll('#selection input')]
+ const active=new Set(initial)
+ const dimensions=new Map()
+ const pressed=(button,value)=>button.setAttribute('aria-pressed',value)
+ let mode='3d',humans=true,overlap=false,close=false
+ let generation=0,session,controller,engine,loaded=false
+ function stop3d(){
+   controller?.abort()
+   controller=engine=undefined
+   loaded=false
+   room.hidden=true
+   room.replaceChildren()
  }
- boxes.forEach(b=>b.onchange=()=>{if(b.checked)active.add(b.value);else active.delete(b.value);redraw()})
- button('front').onclick=()=>{plan=false;redraw()}
- button('plan').onclick=()=>{plan=true;detail=false;redraw()}
- overlay.onclick=()=>{overlap=!overlap;redraw()}
+ function leave(){
+   generation++
+   session?.abort()
+   session=undefined
+   stop3d()
+   drawings.replaceChildren()
+ }
+ function fallback(){
+   stop3d()
+   if(mode!=='3d')return
+   warning.hidden=false
+   warning.textContent='Interactive 3D is unavailable. You can still compare the drawings or select 3D to try again.'
+   mode='front'
+   redraw()
+ }
+ function controls(list){
+   for(const b of modeButtons)pressed(b,b.dataset.mode===mode)
+   pressed(overlay,overlap);pressed(human,humans);pressed(detail,close)
+   overlay.disabled=list.length===1||close
+   human.hidden=detail.hidden=mode==='plan'
+   for(const b of boxes){b.checked=active.has(b.value);b.disabled=active.size===1&&b.checked}
+   const summary=$('.catalogue summary')
+   if(summary)summary.textContent=`Choose monuments (${list.length} of ${catalogue.length})`
+   const figures=humans?' Each person is 1.70 m tall.':''
+   reading.textContent=mode==='3d'?
+     (matchMedia('(pointer: coarse)').matches?'Drag to turn or tilt. Pinch to zoom. Use two fingers to pan.':
+     'Drag to turn or tilt. Scroll to zoom. Shift-drag to pan.')+figures:
+     close?'Each drawing shows the first five metres above ground.'+figures:
+     (mode==='plan'?'The views include eaves, stairs and landings. The main entrances face the bottom of the drawing.':
+       'Heights are approximate.'+figures)+(overlap?' The drawings overlap at their centres.':'')
+   key.innerHTML=list.map(s=>`<a href="#${s.id}"><span class="key">${s.number}</span><div>${s.name}<small>${mode==='plan'?s.width+' m · '+s.breadth:fmt(s.height)+' high'}</small></div></a>`).join('')
+ }
+ function message(text){
+   status.hidden=false
+   status.textContent=text
+ }
+ async function redraw(){
+   if(!session||host.hidden||!plot.clientWidth)return
+   const version=++generation
+   const current=()=>generation===version
+   const list=catalogue.filter(s=>active.has(s.id))
+   if(list.length===1)overlap=false
+   const spatial=mode==='3d'
+   const options={mode,humans,overlap,close}
+   const plates=preview=>drawPlates(plot,list,options,dimensions,session.signal,preview)
+   controls(list)
+   plot.dataset.view=mode
+   plot.style.height=''
+   plot.setAttribute('aria-busy','true')
+   status.hidden=true
+   if(spatial){
+     warning.hidden=true
+     // The preview is optional. Neither the drawings nor their metadata are
+     // prerequisites for the 3D view, including on a slow connection.
+     if(room.hidden){
+       drawings.replaceChildren()
+       message('Loading 3D models…')
+       plates(true).then(drawing=>{
+         if(current()&&room.hidden)drawings.replaceChildren(...drawing.children)
+       }).catch(()=>{})
+     }
+     try{
+       const {createComparison}=await import('./compare3d.js')
+       if(!current())return
+       if(!engine){
+         controller=new AbortController()
+         engine=createComparison(room,controller.signal,fallback)
+       }
+       await engine.show(list,humans,n=>{
+         if(current()&&room.hidden)message(n<list.length?`Loading 3D models… ${n} of ${list.length}`:'Preparing the 3D view…')
+       })
+       if(!current())return
+       room.hidden=false
+       loaded=true
+       engine.resize()
+       if(!current())return
+       drawings.replaceChildren()
+       status.hidden=true
+     }catch{
+       if(current())fallback()
+       return
+     }
+   }else{
+     if(!loaded&&controller)stop3d()
+     room.hidden=true
+     engine?.pause()
+     const delay=setTimeout(()=>{if(current())message('Loading drawings…')},180)
+     try{
+       const drawing=await plates(false)
+       if(!current())return
+       plot.style.height=drawing.height+'px'
+       drawings.replaceChildren(...drawing.children)
+       status.hidden=true
+     }catch{
+       if(!current())return
+       drawings.replaceChildren()
+       message('A drawing did not load. Check your connection and select this view again.')
+     }finally{clearTimeout(delay)}
+   }
+   plot.setAttribute('aria-busy','false')
+ }
+ boxes.forEach(b=>b.onchange=()=>{
+   if(b.checked)active.add(b.value)
+   else if(active.size>1)active.delete(b.value)
+   redraw()
+ })
+ for(const button of modeButtons)button.onclick=()=>{
+   mode=button.dataset.mode
+   if(mode==='3d')overlap=false
+   close=false
+   redraw()
+ }
+ overlay.onclick=()=>{
+   if(mode==='3d')mode='front'
+   overlap=!overlap
+   redraw()
+ }
  human.onclick=()=>{humans=!humans;redraw()}
- focus.onclick=()=>{detail=!detail;overlap=false;if(detail)humans=true;redraw()}
- host.querySelector('[data-option=all]').onclick=()=>{order.forEach(id=>active.add(id));overlap=detail=plan=false;humans=true;redraw()}
- new ResizeObserver(redraw).observe(plot)
- return async()=>{
-    if(!ready){
-      plot.setAttribute('aria-busy','true')
-      plot.innerHTML='<p>Preparing drawings…</p>'
-      if(!firstImages.length){
-        for(const id of order){
-          const image=new Image()
-          image.src='./plates/'+id+'-front.webp'
-          firstImages.push(image)
-        }
-      }
-      try{
-        await Promise.all([...order,...order.map(id=>'person-'+id)].map(async id=>{
-          const r=await fetch('./plates/'+id+'.json')
-          meta[id]=await r.json()
-        }))
-        ready=true;firstImages.length=0
-      }catch{plot.setAttribute('aria-busy','false');plot.innerHTML='<p>The scale data could not load. Check your connection and reopen the comparison.</p>';return}
-    }
-    redraw()
+ detail.onclick=()=>{
+   mode='front'
+   close=!close;overlap=false
+   if(close)humans=true
+   redraw()
+ }
+ $('[data-option=all]').onclick=()=>{
+   active.clear()
+   initial.forEach(id=>active.add(id))
+   overlap=close=false;humans=true;mode='3d'
+   engine?.fit()
+   redraw()
+ }
+ // Only viewport changes affect the available drawing area. The plates
+ // themselves can change the figure height without triggering another fetch.
+ let width=0,height=0
+ const resize=new ResizeObserver(()=>{
+   const w=plot.clientWidth,h=window.innerHeight
+   if(w===width&&h===height)return
+   width=w;height=h
+   if(session&&mode!=='3d')redraw()
+ })
+ return signal=>{
+   leave()
+   if(signal?.aborted)return
+   session=new AbortController()
+   signal?.addEventListener('abort',leave,{once:true})
+   session.signal.addEventListener('abort',()=>{resize.disconnect();dimensions.clear()})
+   resize.observe(plot)
+   return redraw()
  }
 }

@@ -37,8 +37,8 @@ function launch(site,signal){
         <div id="measureText" role="status" hidden></div>
         <div class="loading" role="status">Loading 3D model…</div>
         <div class="walk" role="group" aria-label="Move around the building" hidden>
-          <button data-walk="rise" aria-label="Fly up" title="Fly up">↥</button>
-          <button data-walk="sink" aria-label="Fly down" title="Fly down">↧</button>
+          <button data-walk="rise" aria-label="Fly up" title="Fly up (E)">Up</button>
+          <button data-walk="sink" aria-label="Fly down" title="Fly down (Q)">Down</button>
           <button data-walk="forward" aria-label="Move forward" title="Move forward">↑</button>
           <button data-walk="left" aria-label="Move left" title="Move left">←</button>
           <button data-walk="back" aria-label="Move back" title="Move back">↓</button>
@@ -53,11 +53,17 @@ function launch(site,signal){
         <button class="expand" aria-label="Enter full screen" title="Full screen"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
       </div>
       <div class="controls">
-        <div role="group" aria-label="Views" class="cluster">
-          <button data-pose="home">Full view</button>
-          <button data-pose="near">${jp?'Pond view':'Ground level'}</button>
-          <button data-pose="close">${site.detail}</button>
-          <button data-pose="fly" title="Move freely from this position">Fly</button>
+        <div class="directions">
+          <div class="cluster" role="group" aria-label="Camera">
+            <button data-pose="orbit" title="Rotate around the monument">Orbit</button>
+            <button data-pose="near" title="${jp?'Move across the pond':'Move at ground level'}">${jp?'Pond view':'Walk'}</button>
+            <button data-pose="fly" title="Move freely from here">Fly</button>
+          </div>
+          <div class="jumps" role="group" aria-label="Jump to a view">
+            <button data-pose="home" title="Reset the view (Home)">Full view</button>
+            <button data-pose="aerial" title="See the wider site from above">Aerial</button>
+            <button data-pose="close">${site.detail}</button>
+          </div>
         </div>
         <div class="options">
           <button id="tape" aria-pressed="false" title="Measure a straight line on the model">Measure</button>
@@ -67,8 +73,8 @@ function launch(site,signal){
           ${jp?'<label class="ripple"><input type="checkbox" id="ripple"> Ripples</label>':''}
         </div>
       </div>
+      <div class="support"><span>Drag to orbit · Scroll to zoom · Double-click a detail to centre it · W A S D to fly</span><button id="reset">Reset view</button></div>
     </div>
-    <div class="support"><span>Drag to orbit · Scroll to zoom · Double-click to centre · Fly with W A S D</span><button id="reset">Reset view</button></div>
     <div class="site-notes">
        <div><h3>${site.period}</h3><p>${site.intro}</p></div>
        <div><h3>${fmt(site.height)} high</h3><p>${site.caveat} <button class="text-link" id="evidence">Evidence and sources</button></p>
@@ -79,7 +85,9 @@ function launch(site,signal){
  const poster=stage.querySelector('.poster')
  const poses=[...host.querySelectorAll('[data-pose]')]
  const expand=$('.expand')
- let api
+ let api,failed=false
+ const lifetime=new AbortController()
+ signal.addEventListener('abort',()=>lifetime.abort(),{once:true})
  $('#evidence').onclick=()=>jump('notes-'+id)
  function fullscreen(){
    const active=document.fullscreenElement===frame||frame.classList.contains('fit')
@@ -103,10 +111,13 @@ function launch(site,signal){
    const fly=pose==='fly'
    eye=pose==='near'||fly
    api?.view(pose)
-   guide.textContent=eye?'Drag to look · Arrows on the left or W A S D to move · '+(fly?'E up, Q down · Shift to move faster':'Scroll to move · Pinch or use + and − to zoom'):normalGuide
+   const touch=matchMedia('(pointer:coarse)').matches
+   const move=touch?'Use the arrows to move':'Move with W A S D'
+   guide.textContent=eye?'Drag right to look right · '+move+(fly?(touch?' · Up and Down to change height':' · E up, Q down · Shift for speed'):' · Choose Fly to change height')+' · '+(touch?'Pinch':'Scroll')+' to zoom':touch?'Drag to orbit · Pinch to zoom · Drag with two fingers to pan':normalGuide
    canvas.setAttribute('aria-label',label+' W, A, S and D to move. E to ascend, Q to descend. Shift for faster movement.')
-   poses.forEach(b=>marked(b,b.dataset.pose===pose))
-   if(eye)canvas.focus({preventScroll:true})
+   for(const b of poses)if(b.closest('.cluster'))marked(b,b.dataset.pose===(eye?pose:'orbit'))
+   frame.dataset.camera=eye?pose:'orbit'
+   canvas.focus({preventScroll:true})
  }
  for(const b of poses)b.onclick=()=>setPose(b.dataset.pose)
  for(const b of host.querySelectorAll('[data-step]'))b.onclick=()=>{api?.nudge(b.dataset.step);custom()}
@@ -120,14 +131,15 @@ function launch(site,signal){
    api.moveKey(e)
  },{signal})
  function padMode(){return stage.querySelector('.walk').dataset.mode}
- function custom(e){if(!eye&&e?.key!=='Home')poses.forEach(b=>marked(b,false))}
+ function custom(){if(!eye)frame.dataset.camera='orbit'}
  for(const type of ['pointerdown','wheel','keydown'])canvas.addEventListener(type,custom,{signal})
  function disabled(state){
     for(const b of host.querySelectorAll('.scene-tools button,.controls button,.controls input,#reset,#alt,#stucco'))b.disabled=state
  }
  disabled(true)
  function error(e){
-    if(signal.aborted)return
+    if(signal.aborted||failed)return
+    failed=true;api=null;lifetime.abort()
     console.warn('Viewer unavailable',e.message)
     stage.setAttribute('aria-busy','false');stage.classList.add('unavailable')
     notice.hidden=false
@@ -139,22 +151,30 @@ function launch(site,signal){
  }
  canvas.addEventListener('webglcontextlost',()=>error(Error('WebGL context lost')),{signal})
  const report=stats=>{
+   if(failed)return
    stage.dataset.drawCalls=stats.calls
    stage.dataset.triangles=stats.triangles
  }
- const guarded=async(change)=>{
+ let updateId=0
+ const guarded=async(change,revert)=>{
+    const order=++updateId
     notice.textContent='Updating view…';notice.hidden=false
-    try{await change();notice.hidden=true}
-    catch{notice.textContent='Could not load this view. Your previous view is still available.'}
+    try{await change();if(order===updateId&&!failed)notice.hidden=true}
+    catch{
+      if(failed||signal.aborted||order!==updateId)return
+      revert()
+      notice.textContent='Could not load this view. Your previous view is still available.'}
  }
  import('./viewer.js').then(async({createViewer})=>{
-   if(signal.aborted)return
-   api=await createViewer(canvas,site,{show:true},signal,report)
+   if(signal.aborted||failed)return
+   api=await createViewer(canvas,site,{show:true},lifetime.signal,report)
    if(!api||signal.aborted)return
    disabled(false)
    stage.setAttribute('aria-busy','false')
    poster.hidden=notice.hidden=true
-   marked(poses[0],true)
+   for(const b of poses)if(b.closest('.cluster'))marked(b,b.dataset.pose==='orbit')
+   frame.dataset.camera='orbit'
+   if(matchMedia('(pointer:coarse)').matches)guide.textContent='Drag to orbit · Pinch to zoom · Drag with two fingers to pan'
    const tape=$('#tape')
    tape.onclick=()=>{
       const on=tape.getAttribute('aria-pressed')!=='true'
@@ -165,9 +185,9 @@ function launch(site,signal){
    if(id==='chichen')$('#stucco').onchange=e=>api.stucco(+e.target.value)
    if(!jp)$('#setting').onchange=e=>api.setting(e.target.checked)
    $('#show').onchange=e=>api.human(e.target.checked)
-   $('#dusk').onchange=e=>guarded(()=>api.light(e.target.checked))
+   $('#dusk').onchange=e=>guarded(()=>api.light(e.target.checked),()=>{e.target.checked=!e.target.checked})
    if(jp){
-      $('#alt').onchange=e=>guarded(()=>api.variant(e.target.value==='miyakami'))
+      $('#alt').onchange=e=>guarded(()=>api.variant(e.target.value==='miyakami'),()=>{e.target.value=e.target.value==='standard'?'miyakami':'standard'})
       $('#ripple').onchange=e=>api.play(e.target.checked)
    }
  }).catch(error)
@@ -192,7 +212,7 @@ function route(){
  document.title=site?site.name+' · The world in 1500':mode==='compare'?'Compare sizes · The world in 1500':baseTitle
  document.body.dataset.view=site?'visit':mode
  if(site)launch(site,controller.signal)
- if(mode==='compare')compare()
+ if(mode==='compare')compare(controller.signal)
  if(current){
    let target=(site?host:$('#'+mode)).querySelector('h2')
    if(mode==='map')target=lastPin&&$('#ink a[href="#'+lastPin+'"]')||$('#viewport')

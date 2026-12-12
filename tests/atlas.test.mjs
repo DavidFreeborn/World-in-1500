@@ -4,6 +4,10 @@ import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {MeshoptDecoder} from 'meshoptimizer/decoder'
 import {geoEqualEarth} from 'd3-geo'
+import {BoxGeometry,Matrix4,Vector3} from 'three'
+import {navigation,stairEdge} from '../src/navigation.js'
+import {terrain} from '../src/landscape.js'
+import {terrainMaterials} from '../src/data/land.js'
 import {sites} from '../src/sites.js'
 import {centres} from '../src/polities.js'
 import {levels} from '../src/data/courses.js'
@@ -12,7 +16,8 @@ await MeshoptDecoder.ready
 const readJSON=path=>JSON.parse(readFileSync(path,'utf8'))
 test('Earth registration, distinct sites and NE course heights',()=>{
   const projection=geoEqualEarth().fitWidth(1440,{type:'Sphere'})
-  assert.equal(new Set(sites.map(x=>x.id)).size,5)
+  assert.equal(new Set(sites.map(x=>x.id)).size,sites.length)
+  assert.ok(sites.length>=5)
   for(const s of sites){
     const [x,y]=projection(s.coords)
     assert.ok(x>=0&&x<=1440&&y>=0&&y<=701)
@@ -71,3 +76,57 @@ for(const {id,height} of [...sites,{id:'miyakami',height:14},...sites.map(s=>({i
    }
  })
 }
+
+test('Material scans, relief and aerial camera exist for each site',()=>{
+  for(const s of sites){
+    const raw=readFileSync('public/models/'+s.id+'-relief.bin')
+    assert.equal(raw.byteLength,257*257*2)
+    const z=terrain(s,new Int16Array(raw.buffer,raw.byteOffset,257*257))
+    assert.ok(s.aerial.flat().every(Number.isFinite))
+    assert.ok(Number.isFinite(z(...s.coords)))
+    if(s.id==='giza'){
+      assert.ok(Math.abs(z(114,110))<.02)
+      assert.equal(z(334.41,-353.86),6)
+      assert.equal(z(574.45,-739.19),8.5)
+      assert.ok(z(-875,5)<z(631,-595))
+    }
+    const {layers}=terrainMaterials[s.id]
+    for(const k of [s.id+'-land',...layers,layers[0]+'-n']){
+      assert.ok(existsSync('public/textures/'+k.replace('grey_plaster','plaster')+'.webp'),s.id+' '+k)
+    }
+  }
+})
+test('Orbit clears roofs continuously and walking cannot tunnel through walls',()=>{
+  const nav=navigation(),cube=new BoxGeometry(1,1,1),flat=()=>0
+  nav.begin(14,5,Math.PI/2,0)
+  nav.add(cube,new Matrix4().makeScale(19,16,.6).setPosition(0,8,0),false)
+  const h=x=>nav.above(x,5,1.7)
+  assert.ok(h(14)>16)
+  for(let u=11;u<26;u+=.01)assert.ok(Math.abs(h(u)-h(u+.01))<.08)
+  const p=new Vector3(10,1.6,5),goal=new Vector3(18,1.6,7)
+  nav.move(p,goal,true,flat,1.6)
+  assert.ok(p.x<13.7&&p.x>13&&Math.abs(p.z-7)<.01)
+  const fly=new Vector3(14,27,5)
+  nav.move(fly,new Vector3(14,1,5),false,flat,0)
+  assert.ok(fly.y>16&&fly.y<16.5)
+  nav.show(false);nav.move(p,goal,true,flat,1.6)
+  assert.ok(p.distanceTo(goal)<.001&&h(14)===1.7)
+})
+test('A sideways step at El Castillo slides along the stair without a backwards jump',()=>{
+  const left={x:5.03,z:28.7}
+  stairEdge(left,{x:5.13,z:28.7},5.12,34.4)
+  assert.deepEqual(left,{x:5.12,z:28.7})
+  const right={x:-34.25,z:3}
+  stairEdge(right,{x:-34.41,z:3},5.12,34.4)
+  assert.deepEqual(right,{x:-34.4,z:3})
+})
+test('A single long motion can climb successive low treads',()=>{
+  const nav=navigation(),cube=new BoxGeometry(1,1,1)
+  nav.begin(0,0,0,0)
+  for(let i=1;i<=6;i++){
+     nav.add(cube,new Matrix4().makeScale(2,i*.28,.35).setPosition(0,i*.14,i*.35),false)
+  }
+  const p=new Vector3(0,1.6,-1)
+  nav.move(p,new Vector3(0,1.6,2.1),true,()=>0,1.6)
+  assert.ok(Math.abs(p.y-3.28)<.01)
+})

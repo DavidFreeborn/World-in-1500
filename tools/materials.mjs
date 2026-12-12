@@ -6,8 +6,7 @@ import sharp from 'sharp'
 
 const sources={
   stone:'sandstone_cracks',marble:'marble_rock_01',wood:'fine_grained_wood',plaster:'grey_plaster',
-  trail:'grass_path_2',sand:'sandy_gravel',paving:'red_sandstone_pavement',
-  grass:'sparse_grass',ashlar:'white_sandstone_blocks_02',
+  ashlar:'white_sandstone_blocks_02',
   clear:'qwantani_afternoon_puresky',clouds:'kloofendal_38d_partly_cloudy_puresky',sunset:'qwantani_sunset_puresky'
 }
 const credits=[]

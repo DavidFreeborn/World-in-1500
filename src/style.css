@@ -237,3 +237,40 @@ h2{font-size:35px;line-height:1.12;letter-spacing:-.018em}
  .stage{height:clamp(302px,calc(100svh - 230px),470px)}
 }
 @media(prefers-reduced-motion:reduce){.ripple{display:none}}
+/* Navigation modes remain separate from the camera bookmarks. */
+.directions,.jumps{display:flex;align-items:center;gap:14px}
+.jumps{gap:0;border-left:1px solid var(--rule);padding-left:6px}
+.view-frame .jumps button{border:1px solid transparent;color:var(--accent);padding-inline:9px}
+.view-frame .jumps button:hover{border-color:var(--rule)}
+.view-frame .controls .directions .cluster{display:flex;width:auto}
+.view-frame .controls .directions .cluster button{flex:1 0 auto;min-height:36px;white-space:nowrap}
+.view-frame .walk button.held{background:var(--ink);color:var(--paper)}
+.view-frame .walk[data-mode=fly]{grid-template-columns:repeat(3,39px) 10px 52px}
+.view-frame .walk[data-mode=fly] [data-walk=rise],.view-frame .walk[data-mode=fly] [data-walk=sink]{grid-column:5;font-size:13px}
+.view-frame .walk[data-mode=fly] [data-walk=sink]{grid-row:2}
+.view-frame[data-camera=fly] canvas,.view-frame[data-camera=near] canvas{cursor:crosshair}
+.view-frame .support{min-height:36px}
+.view-frame:fullscreen .support,.view-frame.fit .support{padding-inline:16px}
+@media(max-width:780px){
+ .view-frame .controls .directions .cluster button{padding-inline:10px}
+ .directions{gap:7px;width:100%;justify-content:space-between}
+ .jumps{padding-left:2px}
+ .view-frame .jumps button{padding-inline:6px;font-size:13px}
+ .view-frame .walk[data-mode=fly]{grid-template-columns:repeat(3,36px) 7px 48px}
+ .view-frame .scene-tools{display:grid;grid-template-columns:1fr 1fr;gap:0}
+ .view-frame .scene-tools button{margin-left:-1px}
+ .view-frame:fullscreen .support,.view-frame.fit .support{display:none}
+}
+@media(max-width:435px){
+ .view-frame .controls .directions .cluster button{padding-inline:6px}
+ .view-frame .jumps button{padding-inline:4px;line-height:1.17}
+ .view-frame .support{font-size:13px}
+ .view-frame #reset{display:none}
+}
+@media(max-width:480px){
+ .directions{flex-wrap:wrap;gap:1px}
+ .view-frame .controls .directions .cluster,.view-frame .jumps{width:100%}
+ .jumps{border-left:0;padding-left:0}
+ .jumps button{flex:1}
+}
+@media(orientation:landscape) and (max-height:520px){.view-frame .support{display:none}.view-frame .controls{padding-block:3px;gap:4px}.directions{width:auto}}

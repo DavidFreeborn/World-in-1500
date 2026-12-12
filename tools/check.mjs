@@ -31,9 +31,12 @@ async function snap(p,name){
  if(await p.locator('#compare').isVisible()){
    await p.waitForFunction(()=>{
      const el=document.querySelector('#plot'),images=Array.from(el.querySelectorAll('img'))
-     return el.getAttribute('aria-busy')==='false'&&images.length&&images.every(i=>i.complete&&i.naturalWidth>0)
+     if(el.getAttribute('aria-busy')!=='false')return false
+     if(el.dataset.view==='3d')return !!el.querySelector('canvas[data-models]')
+     return images.length&&images.every(i=>i.complete&&i.naturalWidth>0)
    })
-   const names=await p.locator('#plot img:not(.little)').count()
+   const spatial=await p.locator('#plot').getAttribute('data-view')==='3d'
+   const names=spatial?Number(await p.locator('#plot canvas').getAttribute('data-models')):await p.locator('#plot img:not(.little)').count()
    assert.equal(names,await p.locator('#selection input:checked').count())
  }
  const metrics=await p.evaluate(()=>({w:innerWidth,box:document.documentElement.clientWidth,content:document.documentElement.scrollWidth,top:scrollY}))
@@ -51,7 +54,7 @@ async function axe(p,name){
 }
 async function digest(p){
  await p.waitForTimeout(80)
- return createHash('sha256').update(await p.locator('canvas').screenshot()).digest('hex').slice(0,10)
+ return createHash('sha256').update(await p.locator('canvas:visible').screenshot()).digest('hex').slice(0,10)
 }
 try{
  const p=await open(1440,900)
@@ -106,6 +109,9 @@ try{
    })
    record(id,'open ms',ms,'frame ms median and p95',frames)
    assert.notEqual(await digest(p),first)
+   await p.click('[data-pose=aerial]')
+   assert.notEqual(await digest(p),first)
+   await snap(p,'aerial-'+id)
    await p.click('[data-pose=home]')
    if(id!=='kyoto'){
      const scene=await digest(p)
@@ -136,6 +142,9 @@ try{
    await p.keyboard.up('e')
    assert.notEqual(after,await digest(p))
    await snap(p,'flight-'+id)
+   await p.click('[data-pose=orbit]')
+   assert.equal(await p.locator('[data-pose=orbit]').getAttribute('aria-pressed'),'true')
+   assert.equal(await p.locator('.walk').isVisible(),false)
    await p.click('[data-pose=home]')
    for(let k=0;k<16;k++)await canvas.press('-')
    await snap(p,'wide-'+id)
@@ -198,9 +207,25 @@ try{
    await p.waitForSelector('#map:visible')
  }
  await p.click('#compareLink')
- await p.waitForSelector('#plot img')
+ await p.waitForSelector('#plot[data-view="3d"][aria-busy="false"] canvas[data-models="5"]')
  await snap(p,'comparison')
  await axe(p,'comparison')
+ const compareView=await digest(p)
+ await p.click('[data-camera=right]')
+ assert.notEqual(compareView,await digest(p))
+ await p.click('[data-camera=in]')
+ await p.click('[data-camera=fit]')
+ for(const which of ['giza','pisa','delhi'])await p.uncheck('#selection input[value='+which+']')
+ await snap(p,'compare-pair')
+ const pair=await digest(p)
+ await p.click('[data-option=human]')
+ await p.waitForSelector('#plot[aria-busy="false"]')
+ assert.notEqual(pair,await digest(p))
+ await p.click('[data-option=all]')
+ await p.waitForSelector('#plot canvas[data-models="5"]')
+ await p.click('[data-mode=front]')
+ await snap(p,'front')
+ await axe(p,'front comparison')
  for(const action of ['detail','human','human','detail','overlay']){
    await p.click('[data-option='+action+']')
    if(action==='detail'&&await p.locator('[data-option=detail]').getAttribute('aria-pressed')==='false')continue
@@ -259,6 +284,13 @@ try{
    await phone.tap('#mapLink')
    await phone.waitForSelector('#index:visible')
  }
+ await phone.tap('#compareLink')
+ await phone.waitForSelector('#plot canvas[data-models="5"]')
+ await snap(phone,'mobile-3d')
+ await axe(phone,'mobile 3D')
+ await phone.tap('[data-camera=right]')
+ await phone.tap('[data-camera=in]')
+ await phone.tap('[data-camera=fit]')
  await phone.close()
  if(!published){
    const off=await open(920,840)
@@ -266,6 +298,9 @@ try{
    await off.click('a.pin[href="#pisa"] .monument')
    await off.waitForSelector('.stage.unavailable')
    await snap(off,'fallback')
+   await off.click('#compareLink')
+   await off.waitForSelector('#plot[data-view="front"][aria-busy="false"] img')
+   await snap(off,'fallback-compare')
    await off.close()
    // Delay one print. Never show a partial group or replace the newest
    // comparison with the result of an earlier request.
@@ -277,7 +312,7 @@ try{
      })
    }
    await slow.goto(local+'#compare')
-   await slow.waitForSelector('#plot img')
+   await slow.waitForSelector('#plot[data-view="3d"][aria-busy="false"] canvas[data-models]')
    assert.equal(await slow.evaluate(()=>scrollY),0)
    await slow.click('[data-option=detail]')
    await slow.waitForTimeout(430)

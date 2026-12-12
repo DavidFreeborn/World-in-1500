@@ -5,6 +5,7 @@ import {landscape} from './landscape.js'
 import {ruler} from './ruler.js'
 import {finish} from './finish.js'
 import {contact} from './ground.js'
+import {stairEdge} from './navigation.js'
 import {eyeLevel} from './eye.js'
 
 // A half-sphere photographic sky extends to the fog colour at the horizon.
@@ -60,16 +61,17 @@ export async function createViewer(canvas,site,config,signal,report){
  const res=resources(signal,renderer.capabilities.getMaxAnisotropy())
  const render=finish(renderer,res.own,mobile)
  const sky=makeSky(scene,res)
- const reach={pisa:138,delhi:181,kyoto:54,giza:596,chichen:146}[site.id]
+ const reach={pisa:301,delhi:260,kyoto:68,giza:713,chichen:230}[site.id]
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
  renderer.toneMapping=T.NeutralToneMapping
  renderer.toneMappingExposure=1.01
- const camera=new T.PerspectiveCamera(40,1,.09,site.horizon*7)
- const orbit=new OrbitControls(camera,canvas)
+ const camera=new T.PerspectiveCamera(40,1,.09,site.id==='kyoto'?980:site.horizon*9)
+ const rig=camera.clone()
+ const orbit=new OrbitControls(rig,canvas)
  orbit.screenSpacePanning=true
- orbit.rotateSpeed=.8;orbit.zoomSpeed=.85
+ orbit.rotateSpeed=.5;orbit.zoomSpeed=.78
  orbit.maxPolarAngle=Math.PI*.82
  orbit.minDistance=1.65
  orbit.maxDistance=site.horizon*1.78
@@ -92,7 +94,7 @@ export async function createViewer(canvas,site,config,signal,report){
  let frameTimeout,skyKey=0,rev=0
  const tape=ruler(canvas,camera,signal,()=>[main,...(person.visible?[person]:[])])
  let floor,w=1,h=1
- const eyeMode=eyeLevel(canvas,camera,orbit,site,signal,invalidate,()=>[floor,person.visible],constrain)
+ const eyeMode=eyeLevel(canvas,camera,orbit,site,signal,invalidate,()=>[floor,person.visible,setting?.nav],constrain)
  // Only continuous camera input counts towards the frame budget. Ignore
  // idle time, tab switching, loading the scene and the slower ripple clock.
  let resolution=1,lastInput=0,movingFrames=0,misses=0,settle=0,still=false
@@ -116,11 +118,11 @@ export async function createViewer(canvas,site,config,signal,report){
    if(previous.equals(camera.matrixWorldInverse))return
    if(resolution<1){
      clearTimeout(settle)
-     if(still){still=false;pixels()}
+     if(still){still=false;sizePending=true}
      settle=setTimeout(()=>{
        if(!alive)return
        still=true
-       pixels()
+       sizePending=true
        invalidate()
      },600)
    }
@@ -132,7 +134,7 @@ export async function createViewer(canvas,site,config,signal,report){
    if(++movingFrames===28){
       if(misses>=13&&resolution>.59){
          resolution=Math.max(.57,resolution*.78)
-         pixels()
+         sizePending=true
       }
       movingFrames=misses=0
    }
@@ -147,14 +149,15 @@ export async function createViewer(canvas,site,config,signal,report){
    }
    last=t
    const d=camera.position.distanceTo(orbit.target)
-   camera.near=eyeMode.active?.07:Math.max(.065,d*.0013)
+   camera.near=eyeMode.active?.118:Math.min(.58,Math.max(.115,d*.0022))
    // The haze must meet the sky before the outer edge of the ground.
    scene.fog.near=Math.max(0,camera.position.length()*.88-site.height*.24)
-   scene.fog.far=scene.fog.near+site.horizon*(site.id==='kyoto'?3.12:3.24)
+   scene.fog.far=scene.fog.near+(site.id==='kyoto'?550:site.id==='pisa'?337:site.horizon*3.24)
    camera.updateProjectionMatrix()
    camera.updateMatrixWorld()
    budget(t)
-   setting?.update(camera,eyeMode.active?null:orbit.target)
+   if(sizePending)pixels()
+   setting?.update(renderer)
    render(scene,camera)
    tape.draw()
    if(moving){
@@ -175,37 +178,45 @@ export async function createViewer(canvas,site,config,signal,report){
      const avail=2*Math.tan(T.MathUtils.degToRad(20))*camera.aspect*rel.length()
      factor=Math.max(1,site.span/avail)
      orbit.maxDistance=Math.max(reach,rel.length()*factor*1.09)
+   }else if(fit&&preset==='aerial'){
+      factor=Math.min(2.29,Math.max(1,1.58/camera.aspect))
+      rel.y*=factor
    }else if(fit&&camera.aspect<.9)factor=Math.min(1.63,.9/camera.aspect)
    rel.x*=factor;rel.z*=factor
-   camera.position.copy(orbit.target).add(rel)
+   orbit.maxDistance=Math.max(orbit.maxDistance,rel.length())
+   rig.position.copy(orbit.target).add(rel)
    orbit.update()
+   constrain()
    invalidate()
  }
+ let sizePending=true
  function pixels(){
+   sizePending=false
    const density=Math.min(devicePixelRatio,Math.sqrt((mobile?1.15e6:2.23e6)/(w*h)),2)
    renderer.setDrawingBufferSize(w,h,density*(still?1:resolution))
  }
  function resize(){
    w=canvas.clientWidth;h=canvas.clientHeight
    if(!alive||!w||!h)return
-   pixels()
-   camera.aspect=w/h;camera.updateProjectionMatrix()
+   sizePending=true
+   camera.aspect=rig.aspect=w/h;camera.updateProjectionMatrix();rig.updateProjectionMatrix()
    if(preset)reposition()
    invalidate()
  }
  // Keep the eye clear of the ground and outside a conservative envelope.
  // The camera can still rise above the terraces and look straight down.
- function constrain(flight=false){
+ function constrain(flight=false,prior){
    const eye=camera.position
+   if(flight!==true)eye.copy(rig.position)
    if(flight===true){
-     const limit=Math.max(reach,orbit.maxDistance)+site.width*.26
+     const limit=Math.max(reach,orbit.maxDistance+orbit.target.length())+site.width*.26
      if(eye.length()>limit)eye.setLength(limit)
    }
    const y=Math.max(.65,eye.y)
    const radiusBySite={
      giza:Math.max(0,(115.3-y*.775)+2),
-     chichen:Math.max(8.45,Math.max(28.6-y*.782,Math.min(34.63-y*.964,Math.abs(eye.x)<5||Math.abs(eye.z)<5?34:0))),
-     kyoto:Math.max(Math.abs(eye.x)<11.7&&eye.x< -6.33&&y<6?8.78:7.15,y<10?7.35:6.15),
+     chichen:Math.max(8.45,28.65-y*.782),
+     kyoto:y<10?7.35:6.15,
      delhi:Math.max(4.75,9.12-y*.058),
      pisa:9.2
    }
@@ -217,22 +228,51 @@ export async function createViewer(canvas,site,config,signal,report){
    let limit=radiusBySite[id]
    if(id==='kyoto'&&y<8)limit=Math.max(limit,8.35)
    if(id==='kyoto'&&dx< -5&&y<11.1)limit=Math.max(limit,7.35)
-   if(id==='kyoto'&&dx< -6.33&&Math.abs(dz-1.064)<2.3&&y<4.45)limit=12.2
+   if(id==='kyoto'&&dx< -6.33&&Math.abs(dz-1.064)<2.3&&y<4.45){
+      if(prior&&prior.x> -12.2&&Math.abs(prior.z-1.064)>=2.3)eye.z=1.064+Math.sign(prior.z-1.064)*2.3
+      else eye.x=Math.min(eye.x,-12.2)
+   }
    if(d<limit&&y<site.height+.75){
      const extra=Math.min(site.height+.76-y,limit-d)
      if(extra<limit-d||d<.05)eye.y=site.height+.76
      else{eye.x+=dx*extra/d;eye.z+=dz*extra/d}
    }
+   if(id==='chichen'&&eye.y<site.height+.75)stairEdge(eye,prior,5.12,Math.min(34.4,34.63-y*.964))
    const clearance=eyeMode.active?.86:.76
-   const overshoot=Math.max(0,Math.hypot(eye.x,eye.z)-reach*.79)
+   const overshoot=flight===true?0:Math.max(0,Math.hypot(eye.x,eye.z)-reach*.79)
    eye.y=Math.max(.65,eye.y,(floor?.(eye.x,eye.z)??0)+clearance,overshoot*.22)
    if(person?.visible&&eye.y<person.position.y+2){
      const tx=eye.x-person.position.x,tz=eye.z-person.position.z,l=Math.hypot(tx,tz)
      if(l<.53){eye.x=person.position.x+.53*(l?tx/l:1);eye.z=person.position.z+.53*(l?tz/l:0)}
    }
    if(flight===true)return
+   // Stop orbit and zoom at contact. Only the roof clearance is temporary.
+   rig.position.copy(eye)
+   if(setting){
+     eye.y=setting.nav.above(eye.x,eye.z,eye.y)
+     // When circling the bell tower, see over the cathedral rather than
+     // looking straight at the back of a roof. Keep the intended orbit
+     // untouched. A deliberate focus on the cathedral uses its own target.
+     const t=orbit.target
+     if(id==='pisa'&&Math.hypot(t.x,t.z)<12){
+       const distance=Math.hypot(t.x-eye.x,t.z-eye.z)
+       const aimY=Math.min(t.y,19)
+       const n=Math.ceil(distance/6)
+       let lift=eye.y
+       for(let i=1;i<n;i++){
+          const f=1-i/n
+          if(f<.16||f*distance<12)break
+          const base=aimY+(rig.position.y-aimY)*f
+          if(base>53)continue
+          const roof=setting.nav.above(t.x+(eye.x-t.x)*f,t.z+(eye.z-t.z)*f,base)
+          const gain=Math.min((roof-base)/f,.68*distance)
+          lift=Math.max(lift,rig.position.y+gain*T.MathUtils.smoothstep(f,.16,.32))
+       }
+       eye.y=lift
+     }
+   }
    orbit.target.y=T.MathUtils.clamp(orbit.target.y,-.1,site.height+1)
-   const k=site.width*.62
+   const k=Math.max(site.width*.62,reach*.68)
    orbit.target.x=T.MathUtils.clamp(orbit.target.x,-k,k)
    orbit.target.z=T.MathUtils.clamp(orbit.target.z,-k,k)
    camera.lookAt(orbit.target)
@@ -244,19 +284,19 @@ export async function createViewer(canvas,site,config,signal,report){
    if(!main||tape.active)return
    const box=canvas.getBoundingClientRect(), ray=new T.Raycaster()
    ray.setFromCamera(new T.Vector2((e.clientX-box.left)/box.width*2-1,1-2*(e.clientY-box.top)/box.height),camera)
-   const hit=ray.intersectObjects([main,...(person.visible?[person]:[])],true)[0]
+   const hit=ray.intersectObjects([main,...(person.visible?[person]:[]),...(setting?.objects()??[])],true)[0]
    if(hit){
      if(eyeMode.active){eyeMode.lookAt(hit.point);return}
      preset=null
      orbit.target.copy(hit.point)
-     camera.position.lerp(hit.point,.41)
+     rig.position.copy(camera.position).lerp(hit.point,.41)
      orbit.update()
    }
  },{signal})
  function nudge(type){
    if(eyeMode.active){eyeMode.aim(type);return}
    preset=null
-   const vector=camera.position.clone().sub(orbit.target)
+   const vector=rig.position.clone().sub(orbit.target)
    const spherical=new T.Spherical().setFromVector3(vector)
    if(type==='in')spherical.radius*=.79
    if(type==='out')spherical.radius/=.79
@@ -264,11 +304,11 @@ export async function createViewer(canvas,site,config,signal,report){
    if(type==='right')spherical.theta+=.205
    if(type==='up')spherical.phi=Math.max(.04,spherical.phi-.105)
    if(type==='down')spherical.phi+=.105
-   camera.position.copy(orbit.target).add(vector.setFromSpherical(spherical))
+   rig.position.copy(orbit.target).add(vector.setFromSpherical(spherical))
    orbit.update()
  }
  canvas.addEventListener('keydown',e=>{
-   if(e.shiftKey&&tape.active)return
+   if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey&&tape.active)return
    const map={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down','+':'in','=':'in','-':'out'}
    if(e.key==='Home'){e.preventDefault();canvas.closest('.view-frame').querySelector('[data-pose=home]').click()}
    if(map[e.key]){e.preventDefault();nudge(map[e.key])}
@@ -299,7 +339,8 @@ export async function createViewer(canvas,site,config,signal,report){
    const current=++rev
    const name=alternate?'miyakami':site.id
    if(!cached.has(name))cached.set(name,res.model(name))
-   const item=await cached.get(name)
+   let item
+   try{item=await cached.get(name)}catch(e){cached.delete(name);throw e}
    if(current!==rev||!alive)return
    if(main){scene.remove(main);tape.clear()}
    main=item;scene.add(main);changedShadow()
@@ -325,8 +366,32 @@ export async function createViewer(canvas,site,config,signal,report){
    return {
      nudge,light,variant,
      moveKey:eyeMode.moveKey,
-     view(name){preset=name;eyeMode.set(name);reposition()},
-     setting(show){setting?.set(show);invalidate()},
+     view(name){
+        if(name==='orbit'){
+          if(!eyeMode.active)return
+          preset=null
+          eyeMode.set(name)
+          rig.position.copy(camera.position)
+          orbit.target.set(0,Math.max(1.6,Math.min(camera.position.y,site.height*.58)),0)
+          orbit.update()
+          constrain()
+          return
+        }
+        preset=name;eyeMode.set(name);reposition()
+     },
+     setting(show){
+        setting?.set(show)
+        if(!eyeMode.active)constrain()
+        else if(show&&setting){
+          const p=camera.position
+          if(setting.nav.blocked(p)){
+             // Only needed if a building is turned on around the camera.
+             if(preset==='near')eyeMode.set('near')
+             else p.y=setting.nav.above(p.x,p.z,p.y)
+          }
+        }
+        invalidate()
+     },
      stucco(level){res.retention.value=level;invalidate()},
      human(show){person.visible=show;tape.clear();changedShadow()},
      measure(on){tape.enable(on)},

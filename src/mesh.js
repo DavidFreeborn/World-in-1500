@@ -39,6 +39,16 @@ function weather(m,map,strength,frequency,id,kind,retention){
      float low=1.-smoothstep(.01,1.82,atMetres.y+cloud*.87);
      float deposit=clamp(1.34-2.25*variation+.51*low,0.,1.);
      float coatAmount=0.;
+     ${id==='giza'&&mineral?`
+       // Irregular sediment bands span several blocks, while the pits and
+       // vein fragments stay tied to the individual face of each stone.
+       vec2 drift=vec2((atMetres.x+atMetres.z)*.054,atMetres.y*.36);
+       float seam=texture2D(patina,drift+vec2(.17*erosion,.032*grain)).r;
+       float pitting=texture2D(patina,vMapUv*1.91+.04*grain).r;
+       float relief=smoothstep(.21,.36,pitting*.67+grain*.33);
+       diffuseColor.rgb*=mix(vec3(.76,.72,.67),vec3(1.04),relief);
+       diffuseColor.rgb*=.77+seam*.48;
+     `:''}
      ${coat?`
        float condition=variation+.085*grain+.042*streak-.094*low+.204*retention;
        coatAmount=smoothstep(${ornament?'.35,.43':rock?'.447,.521':'.544,.647'},condition);
@@ -72,7 +82,7 @@ function weather(m,map,strength,frequency,id,kind,retention){
 }
 export const url=(file)=>import.meta.env.BASE_URL+file
 
-export function resources(signal,maxAnisotropy=4){
+export function resources(signal,maxAnisotropy=4,textureLimit=Infinity){
  const retention={value:0}
  const live=new Set(),textures=new Map(),bitmaps=new Set()
  let dead=false
@@ -91,12 +101,20 @@ export function resources(signal,maxAnisotropy=4){
    if(!textures.has(key))textures.set(key,(async()=>{
      const response=await bytes('textures/'+key+'.webp')
      const blob=await response.blob()
-     const bitmap=await createImageBitmap(blob,{imageOrientation:'flipY',colorSpaceConversion:'none'})
+     let bitmap=await createImageBitmap(blob,{imageOrientation:'flipY',colorSpaceConversion:'none'})
+     const factor=textureLimit/Math.max(bitmap.width,bitmap.height)
+     if(!dead&&factor<1){
+       const original=bitmap
+       try{
+         bitmap=await createImageBitmap(original,{resizeWidth:Math.max(1,Math.round(bitmap.width*factor)),
+           resizeHeight:Math.max(1,Math.round(bitmap.height*factor)),resizeQuality:'high',colorSpaceConversion:'none'})
+       }finally{original.close()}
+     }
      if(dead){bitmap.close();throw new DOMException('Disposed','AbortError')}
      bitmaps.add(bitmap)
      const t=own(new T.Texture(bitmap))
      t.flipY=false
-     t.colorSpace=normal||name==='patina'?T.NoColorSpace:T.SRGBColorSpace
+     t.colorSpace=normal||name==='patina'||name.endsWith('-land')?T.NoColorSpace:T.SRGBColorSpace
      t.wrapS=t.wrapT=T.RepeatWrapping
      t.anisotropy=Math.min(6,maxAnisotropy)
      t.needsUpdate=true
@@ -157,7 +175,7 @@ export function resources(signal,maxAnisotropy=4){
    group.add(...await Promise.all(items))
    return group
  }
- return {own,texture,surface,model,retention,dispose(){
+ return {own,texture,surface,model,bytes,retention,dispose(){
    dead=true
    live.forEach(t=>t.dispose())
    bitmaps.forEach(x=>x.close())

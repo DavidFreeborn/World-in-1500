@@ -1,0 +1,62 @@
+#compare .catalogue{margin-top:10px}
+#compare .catalogue summary{display:list-item;cursor:pointer;padding:7px 0}
+#compare #plot[data-view="3d"]{height:clamp(356px,calc(100svh - 422px),714px)}
+#compare #plot[data-view="front"],#compare #plot[data-view="plan"]{height:var(--plot-height)}
+#compare .drawings,.compare-room,.compare-room canvas,.comparison-labels,.comparison-ticks,.comparison-grid{position:absolute;inset:0}
+.compare-room{isolation:isolate;user-select:none;touch-action:none}
+.compare-room canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.compare-room canvas:active{cursor:grabbing}
+.tool-page #plot .compare-room canvas:focus-visible{outline-offset:-4px;box-shadow:none!important}
+.compare-status{position:absolute;bottom:10px;left:12px;max-width:calc(100% - 24px);font:14px/1.4 var(--tool-sans);background:var(--paper);border-left:2px solid var(--accent);padding:6px 12px;z-index:6000}
+#compare .compare-warning{font:14px/1.45 var(--tool-sans);color:var(--accent);margin:0 0 8px}
+.compare-tools{position:absolute;right:12px;bottom:10px}
+.tool-page .compare-tools button{font-size:23px!important;line-height:1;width:40px;height:38px;padding:0}
+.tool-page .compare-tools button[data-camera=fit]{font-size:14px!important;width:49px}
+.comparison-grid{background-image:linear-gradient(to right,#77745b19 1px,transparent 1px),linear-gradient(to bottom,#77745b19 1px,transparent 1px)}
+.comparison-ticks>div{position:absolute;left:52px;right:12px;border-top:1px solid #deddd4}
+.comparison-ticks .datum{border-color:#9b9c90}
+.comparison-ticks span{position:absolute;right:calc(100% + 7px);transform:translateY(-53%);font:13px/1.3 var(--tool-sans);color:#46534d;white-space:nowrap;z-index:1;pointer-events:none;background:#faf9f3}
+.comparison-ruler{position:absolute;left:20px;bottom:14px;border:1px solid #46584c;border-top:0;height:19px;font:14px/1 var(--tool-sans);color:#364721;text-align:center;white-space:nowrap;pointer-events:none;background:#faf9f3}
+.comparison-labels{pointer-events:none}
+.comparison-labels span{position:absolute;display:block;transform:translate(-50%,-100%);font-size:19px;line-height:1.15;text-align:center;white-space:nowrap;color:var(--ink);background:#faf9f3;padding:0 4px}
+.comparison-labels span::after{content:"";position:absolute;left:50%;top:calc(100% + 2px);height:var(--stem);border-left:1px solid var(--rule)}
+.comparison-labels small{font-size:17px;color:#5b3828;display:block}
+.comparison-labels .compact-name{font:15px/1.4 var(--tool-sans);color:var(--accent)}
+#compare #reading{font-size:17px;line-height:1.35}
+#compare #scaleKey{justify-content:space-between;gap:12px 22px;margin-top:13px}
+#compare #selection{margin:10px 0 13px}
+@media(max-height:700px) and (min-width:781px){
+ #compare .compare-title{margin-top:9px}
+ #compare .compare-title h2{font-size:29px}
+ #compare #selection{margin:4px 0 7px}
+ #compare #plot[data-view="3d"]{height:clamp(320px,calc(100svh - 268px),413px)}
+}
+@media(max-width:780px){
+ #compare .compare-title{margin-top:12px;gap:7px}
+ #compare #selection{margin:6px 0 8px}
+ #compare #scaleKey{gap:10px}
+ #compare #plot[data-view="3d"]{height:clamp(260px,calc(100svh - 476px),382px)}
+ #compare .scale-controls .cluster{width:auto;flex:1}
+ #compare .scale-controls{flex-wrap:nowrap}
+ .tool-page #compare .scale-controls button{padding:5px 8px}
+ .compare-tools{right:7px;bottom:8px}
+ .comparison-ruler{left:12px;bottom:17px;font-size:13px}
+ .comparison-ticks>div{left:37px;right:7px}
+ .comparison-ticks span{font-size:12px;right:calc(100% + 4px)}
+}
+@media(max-width:560px){
+ #compare .compare-title .cluster{width:100%}
+ #compare .compare-title button{flex:1;white-space:nowrap}
+ #compare .compare-title button[data-mode=plan]{flex-grow:1.3}
+ #compare #plot[data-view="3d"]{height:clamp(233px,calc(100svh - 550px),292px)}
+ #compare #reading{font-size:16px}
+}
+@media(max-width:390px){
+ #compare .compare-title h2{font-size:clamp(23px,7.6vw,27px)}
+ .tool-page #compare .scale-controls button{padding:5px}
+ #compare #selection{column-gap:12px}
+ .tool-page #selection label{font-size:13px!important}
+ .tool-page .compare-tools button{width:37px}
+ .tool-page .compare-tools button[data-camera=fit]{width:40px}
+ .comparison-ruler{left:9px}
+}
