@@ -28,6 +28,8 @@ main{width:min(1570px,100% - 2 * var(--padding));margin:auto}
 #mast a{gap:8px;text-decoration:none;font-size:21px;padding:5px 0;border-bottom:2px solid transparent}
 #mast a[aria-current]{border-color:var(--accent);color:var(--accent)}
 #mast svg,.expand svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.45}
+/* Keep the atlas navigation visible on direct links to the map and comparison. */
+#map,#compare{scroll-margin-top:260px}
 .invitation{font-size:20px;color:var(--muted);text-align:center;margin:13px 0 18px}
 .chart{position:relative;margin:auto;width:min(100%,max(940px,calc((100svh - 230px)*2.05)));max-width:100%}
 #viewport{overflow:hidden;position:relative;aspect-ratio:1440/701;touch-action:pan-y;user-select:none}

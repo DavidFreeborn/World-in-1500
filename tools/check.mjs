@@ -224,6 +224,7 @@ try{
    }
    await slow.goto(local+'#compare')
    await slow.waitForSelector('#plot img')
+   assert.equal(await slow.evaluate(()=>scrollY),0)
    await slow.click('[data-option=detail]')
    await slow.waitForTimeout(430)
    assert.equal(await slow.locator('#plot img').count(),0)
