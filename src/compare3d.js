@@ -227,6 +227,10 @@ export function createComparison(room,signal,unavailable){
      if(dirty)guides()
      const {mode,humans,overlap}=options
      const detail=mode==='detail'
+     // The five-metre strips already stop at ground level. Keep the
+     // foundation clip two screen pixels below their edge so the two cuts
+     // cannot compete for the same antialiased samples on a redraw.
+     renderer.clippingPlanes[0].constant=detail?2/ppm:.0002
      floor.visible=!!view.tilt&&!overlap
      floor.material.opacity=mode==='plan'?.15:.23
      for(const m of items){

@@ -4,6 +4,7 @@ import {sites} from '../src/sites.js'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
+import sharp from 'sharp'
 const browser=await chromium.launch({channel:process.env.BROWSER||'chrome'})
 const errors=[],log=[]
 const published=process.argv.includes('--published')
@@ -199,6 +200,31 @@ async function comparisons(p){
  await ready(sites.length)
  await snap(p,'compare-all')
  await stable()
+ // In the five-metre view the ground clip and the crop could disagree
+ // about coverage on a single line after a turn. Check both the one-row
+ // and two-row layouts, with all the figures present.
+ const viewport=p.viewportSize()
+ for(const [width,height] of [[1920,1080],[390,844]]){
+   await p.setViewportSize({width,height})
+   await p.click('[data-mode=plan]')
+   await click('detail')
+   await snap(p,'strips-'+width)
+   await turn.click()
+   await p.mouse.move(0,0)
+   const pixels=async()=>{
+     await p.waitForTimeout(100)
+     return sharp(await canvas.screenshot()).raw().toBuffer()
+   }
+   const initial=await pixels()
+   await click('human')
+   assert.ok(!(await pixels()).equals(initial),'All figures should disappear')
+   await click('human')
+   const restored=await pixels()
+   assert.equal(restored.length,initial.length)
+   // A GPU may round the last bit of a colour channel differently.
+   assert.ok(restored.every((v,i)=>Math.abs(v-initial[i])<=1),'Unstable five-metre view at '+width)
+ }
+ await p.setViewportSize(viewport)
  await click('all')
  await ready(count)
  await p.click('#mapLink')
