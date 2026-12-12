@@ -28,6 +28,14 @@ const untilReady=async(p,id)=>{
 }
 async function snap(p,name){
  await p.waitForTimeout(80)
+ if(await p.locator('#compare').isVisible()){
+   await p.waitForFunction(()=>{
+     const el=document.querySelector('#plot'),images=Array.from(el.querySelectorAll('img'))
+     return el.getAttribute('aria-busy')==='false'&&images.length&&images.every(i=>i.complete&&i.naturalWidth>0)
+   })
+   const names=await p.locator('#plot img:not(.little)').count()
+   assert.equal(names,await p.locator('#selection input:checked').count())
+ }
  const metrics=await p.evaluate(()=>({w:innerWidth,box:document.documentElement.clientWidth,content:document.documentElement.scrollWidth,top:scrollY}))
  assert.ok(metrics.box>=metrics.content-1,JSON.stringify(metrics))
  await p.screenshot({path:root+name+'.png',fullPage:true})
@@ -157,6 +165,7 @@ try{
  }
  await p.click('[data-mode=plan]')
  await snap(p,'overhead')
+ assert.equal(await p.locator('#plot img[src$="-plan.webp"]').count(),5)
  await p.click('[data-option=overlay]')
  await p.uncheck('input[value=giza]')
  await p.uncheck('input[value=chichen]')
@@ -171,6 +180,7 @@ try{
     await snap(p,'compare-'+w)
     await p.click('[data-option=detail]')
     await snap(p,'details-'+w)
+    assert.equal(await p.locator('#plot .slice img.little').count(),5)
     await p.click('[data-option=all]')
     await p.click('#mapLink')
  }
@@ -203,6 +213,29 @@ try{
    await off.waitForSelector('.stage.unavailable')
    await snap(off,'fallback')
    await off.close()
+   // Delay one print. Never show a partial group or replace the newest
+   // comparison with the result of an earlier request.
+   const slow=await localPage(browser,1440,850)
+   for(const [file,delay] of [['delhi-base',1250],['kyoto-plan',700]]){
+     await slow.route('**/plates/'+file+'.webp',async route=>{
+       await new Promise(resolve=>setTimeout(resolve,delay))
+       await route.fallback()
+     })
+   }
+   await slow.goto(local+'#compare')
+   await slow.waitForSelector('#plot img')
+   await slow.click('[data-option=detail]')
+   await slow.waitForTimeout(430)
+   assert.equal(await slow.locator('#plot img').count(),0)
+   assert.equal(await slow.locator('#plot').getAttribute('aria-busy'),'true')
+   await slow.waitForSelector('#plot .slice')
+   assert.equal(await slow.locator('#plot .slice').count(),5)
+   for(const mode of ['plan','front','plan','front'])await slow.click('[data-mode='+mode+']')
+   await slow.waitForTimeout(1280)
+   assert.equal(await slow.locator('#plot img:not(.little)').count(),5)
+   assert.equal(await slow.locator('#plot img[src$="-plan.webp"]').count(),0)
+   await slow.close()
+   record('Delayed drawing and rapid switches passed')
  }
 }finally{
  await browser.close()

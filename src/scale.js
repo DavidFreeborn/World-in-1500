@@ -4,6 +4,27 @@ export function setupScale(host){
  const active=new Set(order)
  let plan=false,overlap=false,humans=true,detail=false,ready=false
  const meta={}
+ let generation=0
+ const firstImages=[]
+ async function drawTogether(markup){
+   const version=++generation
+   const drawing=document.createElement('div')
+   drawing.innerHTML=markup
+   plot.setAttribute('aria-busy','true')
+   // Avoid a partly drawn comparison while the larger prints arrive.
+   const delay=setTimeout(()=>{
+     if(version===generation)plot.innerHTML='<p role="status">Loading drawings…</p>'
+   },120)
+   try{
+     await Promise.all([...drawing.querySelectorAll('img')].map(image=>image.decode()))
+     if(version===generation)plot.replaceChildren(...drawing.children)
+   }catch{
+     if(version===generation)plot.innerHTML='<p role="status">A drawing did not load. Check your connection and select Reset to try again.</p>'
+   }finally{
+     clearTimeout(delay)
+     if(version===generation)plot.setAttribute('aria-busy','false')
+   }
+ }
  host.innerHTML=`<div class="compare-title">
    <h2>Monuments at the same scale</h2>
    <div class="cluster" role="group" aria-label="Direction">
@@ -76,8 +97,8 @@ export function setupScale(host){
      x+=gap+width
    }
    let length=[.25,.5,1,2,5,10,20,50,100,200].find(t=>t*ppm>=W*.1)??100
-   plot.innerHTML=`<div class="elevations" style="bottom:${plot.clientHeight-base}px;">${rows.join('')}${elements.join('')}</div>
-      ${plan?`<div class="distance" style="left:${pad+5}px;width:${length*ppm}px">${length} m</div>`:''}`
+   drawTogether(`<div class="elevations" style="bottom:${plot.clientHeight-base}px;">${rows.join('')}${elements.join('')}</div>
+      ${plan?`<div class="distance" style="left:${pad+5}px;width:${length*ppm}px">${length} m</div>`:''}`)
    reading.textContent=detail?'The bottom five metres of each elevation are shown at the same magnification. '+(humans?'Each figure measures 1.70 m including headwear.':''):
      (plan?'Roof views include projecting eaves, stairs and any landings. The main entrance faces the bottom of each drawing.':
      'Heights are approximate.'+(humans?' Each figure is 1.70 m tall. Select “First 5 metres” for a closer look.':''))+
@@ -97,14 +118,22 @@ export function setupScale(host){
  new ResizeObserver(redraw).observe(plot)
  return async()=>{
     if(!ready){
-      plot.innerHTML='<p>Preparing elevations…</p>'
+      plot.setAttribute('aria-busy','true')
+      plot.innerHTML='<p>Preparing drawings…</p>'
+      if(!firstImages.length){
+        for(const id of order){
+          const image=new Image()
+          image.src='./plates/'+id+'-front.webp'
+          firstImages.push(image)
+        }
+      }
       try{
         await Promise.all([...order,...order.map(id=>'person-'+id)].map(async id=>{
           const r=await fetch('./plates/'+id+'.json')
           meta[id]=await r.json()
         }))
-        ready=true
-      }catch{plot.innerHTML='<p>The scale data could not load. Check your connection and reopen the comparison.</p>';return}
+        ready=true;firstImages.length=0
+      }catch{plot.setAttribute('aria-busy','false');plot.innerHTML='<p>The scale data could not load. Check your connection and reopen the comparison.</p>';return}
     }
     redraw()
  }
