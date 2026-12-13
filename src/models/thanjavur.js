@@ -214,7 +214,12 @@ export function build({mat}){
   // changing through knees, waist, ribs and neck. The arms return to
   // the knee or rise to the shoulder. Some bays retain an empty seat.
   function seated(x,y,z,h,pose){
-    box(rose,x,y+.038*h,z+.093*h,.793*h,.072*h,.377*h,.745*h,.352*h)
+    // Step the front of each low seat back under the crossed legs.
+    // The lip reaches beneath the feet even in the deepest niche.
+    box(rose,x,y+.013*h,z+.121*h,.862*h,.034*h,.434*h,.823*h,.424*h)
+    box(umber,x,y+.034*h,z+.119*h,.805*h,.017*h,.411*h)
+    box(buff,x,y+.049*h,z+.119*h,.81*h,.016*h,.411*h,.848*h,.432*h)
+    box(light,x,y+.062*h,z+.119*h,.853*h,.017*h,.434*h,.834*h,.425*h)
     if(pose===4){
       for(let i=-2;i<=2;i++)leaf(buff,x,y+.099*h,z,.251*h,.577*h,.103*h,.448*i)
     }else{
@@ -225,7 +230,14 @@ export function build({mat}){
     const a=h*.52,f=z+.288*w
     box(randomStone(),x,y+a/2,z,w*.87,a,w*.556)
     const opening=Math.min(w*.484,a*.977)
+    // Deepen the reveal around the figure and return the surround
+    // through to the shadow at the back of the niche.
     rect(shade,x,y+a*.54,f,opening,a*.831)
+    for(const k of signs){
+      box(umber,x+.501*k*opening,y+.492*a,f+.016*w,.062*w,.824*a,.054*w)
+      box(buff,x+.493*k*opening,y+.49*a,f+.043*w,.028*w,.831*a,.018*w)
+    }
+    box(umber,x,y+.923*a,f+.017*w,opening,.057*a,.067*w)
     for(const k of signs){
       const u=x+k*(opening*.5+w*.067)
       pillar(u,y,f,a,w*.063)

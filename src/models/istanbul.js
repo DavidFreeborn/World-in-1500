@@ -7,12 +7,12 @@ import {fittings} from './fittings.js'
 export function build({mat,variant}){
  const first=variant==='istanbul-537',church=first||variant==='istanbul-562'
  const {material,grid,face,box,rect,lathe,local,around,orb,rod,rnd,flower,finish}=atelier(mat,562)
- const {pull,rosette}=fittings(grid,orb)
+ const {pull,chased}=fittings(grid,orb)
  const brick=material('stone',2.14),rock=material('ashlar',2.6),stone=material('marble',1.89)
- const sheet=material('bronze',2.17),wood=material('wood',2.27),gold=material('gold',1.12)(0xebbf72)
+ const sheet=material('bronze',2.17,{metalness:.24,roughness:.722}),wood=material('wood',2.27),gold=material('gold',1.12)(0xebbf72)
  const dark=material('plain',1)(0x202322),frame=stone(0xd5ba99),veal=stone(0x9c7e67)
  const red=brick(0xbf7560),pink=brick(0xd29b7d),burnt=brick(0xa5634d)
- const base=rock(0xbba58c),light=rock(0xddc4a0),lead=sheet(0x889198),seam=sheet(0x58666f)
+ const base=rock(0xbba58c),light=rock(0xddc4a0),lead=sheet(0x858885),seam=sheet(0x666962)
  const timber=wood(0x714732),bronze=sheet(0x947044)
  const warm=()=>brick(0xc68668,.84+.22*rnd())
  function arch(m,x,y,z,r,w,t,n=16){
@@ -28,7 +28,7 @@ export function build({mat,variant}){
        box(bronze,X,Y,z+.051,r*.838,H*.34,.048)
        box(timber,X,Y,z+.078,r*.749,H*.307,.061)
        for(const k of [-1,1])for(const l of [-1,1])orb(gold,X+k*.392*r,Y+l*H*.16,z+.083,.039,.038,.026,6,3)
-       rosette(bronze,gold,X,Y,z+.101,r*.28,8,PI/8)
+       chased(bronze,gold,X,Y,z+.109,r*.28,8,PI/8)
      }
      const X=x+s*.22
      pull(bronze,gold,X,1.93,z+.086,.125)
@@ -45,11 +45,13 @@ export function build({mat,variant}){
    const d=r*.19+.11,w=r*.171+.094
    rect(dark,x,(b+y)/2,z,r*2,y-b)
    arch(dark,x,y,z,0,r,0)
+   arch(veal,x,y,z-.108,r,0,.108)
    arch(veal,x,y,z,r,w*.62,d)
    arch(frame,x,y,z+d,r+w*.62,w*.308,-.037)
    arch(warm(),x,y,z+d-.037,r+w*.928,w*1.4,-d+.05)
+   arch(burnt,x,y,z+.013,r+w*2.328,0,-.143)
    for(const i of [-1,1]){
-     box(veal,x+i*(r+w*.331),(b+y)/2,z+d*.418,w*.644,y-b,d*1.08)
+     box(veal,x+i*(r+w*.321),(b+y)/2,z+d*.491-.051,w*.661,y-b,d*.994+.112)
      box(frame,x+i*(r+w*.743),(b+y)/2,z+d*.591,w*.323,y-b,d*.738)
      box(light,x+i*(r+w*.701),y,z+d*.62,w*1.69,.117,d*.99)
    }
@@ -63,9 +65,9 @@ export function build({mat,variant}){
    const bars=stone(0xac977b),t=r*2/n
    for(let i=1;i<n;i++){
      const X=t*i-r,H=y-b+sqrt(max(0,r*r-X*X))
-     rect(bars,x+X,b+H*.5,z+.027,.057,H)
+     box(bars,x+X,b+H*.5,z+.026,.044,H,.045)
    }
-   for(let Y=b+t;Y<y+r;Y+=t)rect(bars,x,Y,z+.023,2*sqrt(max(0,r*r-max(0,Y-y)**2)),.058)
+   for(let Y=b+t;Y<y+r;Y+=t)box(bars,x,Y,z+.022,2*sqrt(max(0,r*r-max(0,Y-y)**2)),.046,.042)
  }
  // Rolled ribs follow meridians of the roof. The folded edges of the
  // sheets lie on the same spherical surface and meet at the ribs.
@@ -76,29 +78,27 @@ export function build({mat,variant}){
      const d=(A+h)*sin(q)
      return [d*sin(t),y+H-A+(A+h)*cos(q),d*cos(t)*stretch,tone]
    }
+   const fold=[[0,.047,1.021],[.013,.042,.981],[.024,.017,.827],[.046,.003,.831],[.294,0,.998],[.656,.001,1.01],[.955,.003,.884],[.979,.017,.84],[.988,.041,.956],[1,.047,1.021]]
    for(let i=0;i<count;i++){
-     const start=i*arc-span*.5,shade=.935+rnd()*.092
+     const start=i*arc-span*.5,shade=.927+rnd()*.112
      for(let row=0;row<rows;row++){
        const value=shade*(.934+rnd()*.111)
-       grid(sheet(0x959ba0,value),4,6,(u,v,j,k)=>{
-         const q=(1-(row+(k===5?.985:v))/rows)*a
-         const h=k===0||k===6?.016:k===5?.004:.005+.0016*sin((i+row+j)*2.04)
-         return point(start+u*arc,q,h,(k===5?.81:k===0?1.057:1)-.057*abs(2*u-1))
+       // Uniform-width rolls on each meridian. Both panels share the
+       // entire edge, including a gradual return into the crown.
+       grid(sheet(0x91918b,value),fold.length-1,6,(u,v,j,k)=>{
+         const [t,d,patina]=fold[j]
+         const q=(1-(row+(k===5?.982:v))/rows)*a
+         const width=A*sin(q)*arc,scale=min(1,width/.18)
+         const f=t<.05||t>.95?.783/max(.783,width):1
+         const dx=(t>.5?1-(1-t)*f:t*f)
+         const ripple=j===4||j===5?.0042*sin((i+row+j)*2.04+v*3.2)*sin(PI*v):0
+         const h=(k===0||k===6?.014:k===5?.004:.005)+d*scale+ripple
+         return point(start+dx*arc,q,h,patina*(k===5?.852:k===0?1.042:1))
        },arc*A*sin((1-(row+.5)/rows)*a),length/rows,i*.873,row*length/rows)
      }
-     // Stop the rolls just before the crown, where a continuous lead
-     // flashing takes over. Reduce their size as the sheets narrow.
-     const cut=half?.276:.536
-     grid(sheet(0x78848b,shade),6,rows*4,(u,v)=>{
-       const q=mix(a+.004/A,cut/A,v)
-       const d=A*sin(q)
-       const scale=min(1,d*arc/.173)
-       const t=PI*u
-       return point(start-.036*cos(t)*scale/d,q,.012+.042*sin(t)*scale,.824+.281*sin(t))
-     },.13,length)
    }
    const stop=half?.319:.591
-   grid(lead,count,5,(u,v)=>point((u-.5)*span,(1-v)*stop/A,.058),stop*span,stop)
+   grid(lead,count,6,(u,v)=>point((u-.5)*span,(1-v)*stop/A,.057-.064*(1-v)**11),stop*span,stop)
    grid(seam,count*3,4,(u,v)=>point((u-.5)*span,a+.045*cos(PI*v)/A,.061*sin(PI*v)),span*R,.134)
  }
  function cross(y){
@@ -146,8 +146,8 @@ export function build({mat,variant}){
  function eaves(x,z,y,w,d,t=1){
    box(light,x,y-.41,z,w+.18,.32,d+.18)
    box(burnt,x,y-.176,z,w+.51,.135,d+.51)
-   box(seam,x,y-.02,z,w+.645,.182,d+.645)
-   box(lead,x,y+.061,z,w+.736,.063,d+.736)
+   box(seam,x,y-.046,z,w+.572,.138,d+.572,w+.657,d+.657)
+   box(lead,x,y+.053,z,w+.673,.08,d+.673,w+.736,d+.736)
    const W=w/2+.362,D=d/2+.362,H=min(W,D)
    const L=Math.hypot(H,t),pitch=t/H
    local(0,x,y+.091,z,()=>{
@@ -155,11 +155,11 @@ export function build({mat,variant}){
        const A=i%2?D:W,B=i%2?W:D
        const end=X=>min(H,A-abs(X))
        const point=(X,s,h=0,k=1)=>[X,s*pitch+h,B-s,k]
-       const n=Math.max(1,Math.round(2*A/.839))
+       const n=Math.max(1,Math.round(2*A/.783))
        const rails=Array.from({length:n+1},(_,j)=>mix(-A,A,j/n))
        const rows=Math.ceil(L/1.425)
        for(let j=0;j<n;j++){
-         const a=rails[j],b=rails[j+1],shade=.958+.091*rnd()
+         const a=rails[j],b=rails[j+1],shade=.94+.108*rnd()
          const cuts=[a,...new Set([H-A,A-H].filter(X=>X>a+.001&&X<b-.001)),b]
          for(let k=1;k<cuts.length;k++){
            const u=cuts[k-1],v=cuts[k]
@@ -169,23 +169,31 @@ export function build({mat,variant}){
              if(X>=Y-.0004)continue
              // Where the head also meets the hip, cut the sheet there.
              const breaks=[X,...[head-A,A-head].filter((p,j)=>p>X+.001&&p<Y-.001&&(!j||head!==A)),Y]
-             const pan=sheet(0x959ba0,shade*(.948+.091*rnd()))
+             const pan=sheet(0x8c8d88,shade*(.895+.196*rnd()))
              for(let k=1;k<breaks.length;k++){
                const p=breaks[k-1],q=breaks[k]
                if(q-p<.0001)continue
                const r=min(head,end(p)),s=min(head,end(q))
-               const left=point(p,foot,.005),right=point(q,foot,.005)
-               const high=(X,S)=>point(X,S,.005,S>=head-.0001?.932:1)
-               face(pan,left,right,high(q,s),high(p,r),p,foot)
-               if(l&&min(r,s)>foot+.016)face(seam,point(p,foot,.006),point(q,foot,.006),point(q,foot+.014,.009),point(p,foot+.014,.009),p,foot)
+               // Fold the lower lip under the sheet and splay the lap
+               // in the direction of drainage. It ends at the mitre.
+               const lap=min(r,s)-foot>.064&&l
+               const height=lap?[0,.013,.03,null,null]:[0,null,null]
+               grid(pan,2,height.length-1,(U,V,j,t)=>{
+                 const X=mix(p,q,U),length=mix(r,s,U)-foot
+                 const mid=t===height.length-2
+                 const span=mid?length*.52:t===height.length-1?length:height[t]
+                 const wave=mid&&j===1?.009*sin(1.84*X+.992*foot):0
+                 const rise=lap&&t===1?.013:lap&&t===2?.009:.005
+                 return point(X,foot+span,rise+wave,(mid?1.023:t===0&&lap?.793:t===1?1.034:.972)*(j===0||j===2?.932:1))
+               },q-p,(r+s)*.5-foot,p,foot)
              }
            }
          }
-         if(j)rod(sheet(0x758189,shade),point(a,0,.017),point(a,end(a),.017),.029,.029,7)
+         if(j)rod(sheet(0x80807a,shade),point(a,0,.013),point(a,end(a),.013),.021,.022,10)
        }
-       rod(sheet(0x899298),point(-A,0,.004),point(A,0,.004),.031,.031,7)
-       rod(sheet(0x818c94),point(A,0,.006),point(A-H,H,.006),.064,.058,10)
-       if(i<2&&A-H>.001)rod(sheet(0x818c94),point(H-A,H,.003),point(A-H,H,.003),.071,.071,10)
+       rod(sheet(0x777872),point(-A,0,.001),point(A,0,.001),.022,.022,10)
+       rod(sheet(0x868783),point(A,0,.006),point(A-H,H,.006),.041,.043,12)
+       if(i<2&&A-H>.001)rod(sheet(0x868783),point(H-A,H,.003),point(A-H,H,.003),.048,.048,12)
      })
    })
  }
@@ -223,10 +231,10 @@ export function build({mat,variant}){
      const a=mix(-g,g,i/count),b=mix(-g,g,(i+1)/count)
      for(let j=0;j<rows;j++){
        const r=j/rows,t=(j+1)/rows
-       face(sheet(0x949ca1,.917+.134*rnd()),p(a,r,.043),p(b,r,.043),p(b,t,.043),p(a,t,.043),a,r*run)
-       if(j)rod(sheet(0x7f8a91),p(a,r,.048),p(b,r,.048),.009,.009,5)
+       face(sheet(0x90928c,.917+.134*rnd()),p(a,r,.043),p(b,r,.043),p(b,t,.043),p(a,t,.043),a,r*run)
+       if(j)rod(sheet(0x737674),p(a,r,.048),p(b,r,.048),.009,.009,5)
      }
-     if(i)rod(sheet(0x7b868d),p(a,0,.05),p(a,1,.05),.034,.034,7)
+     if(i)rod(sheet(0x80817e),p(a,0,.05),p(a,1,.05),.034,.034,7)
    }
    for(const s of [-1,1]){
      face(seam,p(s*g,0,-.108),p(s*g,1,-.108),p(s*g,1,.046),p(s*g,0,.046))
@@ -260,9 +268,34 @@ export function build({mat,variant}){
      for(let k=-1;k<=1;k++)box(base,k*1.711,42.959,3.144,.352,.691,.61)
    }))
  }
+ // The pink mortar contains crushed brick and its beds can be thicker
+ // than the bricks. Keep all these faces in a single wall plane, with
+ // colour breaks along the joints, even when seen from directly below.
+ function brickwork(a,b,bottom,top,z){
+   const n=Math.round((top-bottom)/.096)
+   const quad=(m,p,q,y,t)=>face(m,[p,y,z,.954],[q,y,z,.97],[q,t,z,1.027],[p,t,z],p,y)
+   for(let j=0;j<n;j++){
+     const y=mix(bottom,top,j/n),t=mix(bottom,top,(j+1)/n),h=y+.036+.006*rnd()
+     const mortar=brick(0xbd8a72,.949+.095*rnd())
+     quad(mortar,a,b,h,t)
+     for(let p=a;p<b-.0001;){
+       const q=min(b,p+((p===a&&j%2)?.171:.322)+.042*rnd())
+       const e=q<b?min(b,q+.017+.015*rnd()):b
+       quad(brick(0xb57458,.819+.296*rnd()),p,q,y,h)
+       if(q<e)quad(mortar,q,e,y,h)
+       p=e
+     }
+   }
+ }
  // The great lateral tympana stand between pairs of massive pier buttresses.
  function flank(){
-   box(warm(),0,10.95,26.217,73.5,21.9,17.066)
+   box(warm(),0,6.601,26.217,73.5,13.202,17.066)
+   // Recess the backing by a mortar bed behind the gallery face.
+   box(burnt,0,17.551,26.217,73.48,8.698,17.046)
+   // Continue the gallery wall round the corner to the narthex.
+   brickwork(-36.75,36.75,13.202,21.9,34.75)
+   for(const side of [-1,1])local(side*PI/2,side*36.75,0,26.217,()=>brickwork(-8.533,8.533,13.202,21.9,0))
+   local(PI,0,0,17.684,()=>rect(warm(),0,17.551,0,73.5,8.698))
    eaves(0,26.217,21.93,73.5,17.066,2.04)
    box(warm(),0,12.476,15.6,34,24.95,3)
    arch(pink,0,24.94,17.1,0,16.97,0,64)
@@ -283,8 +316,10 @@ export function build({mat,variant}){
          lightBay(j*2.085,13.545,17.667,.039,.723)
        }
        for(const y of [6.137,17.684]){
-         arch(red,0,y,.052,3.121,.408,.202,26)
-         arch(light,0,y,.254,3.529,.111,-.119,26)
+         arch(burnt,0,y,-.012,3.121,0,.083,42)
+         arch(red,0,y,.071,3.121,.408,.068,42)
+         arch(light,0,y,.139,3.529,.111,-.031,42)
+         arch(veal,0,y,.108,3.64,0,-.124,42)
        }
        for(const k of [-1,1])box(base,k*3.761,10.836,.214,.493,21.675,.54)
      })
@@ -329,8 +364,8 @@ export function build({mat,variant}){
        box(red,0,(y+19.372)/2,-extension*.5,R*2,y-19.372,extension)
        for(let i=0;i<n;i++){
          const a=angle*(2*i/n-1),b=angle*(2*(i+1)/n-1)
-         grid(sheet(0x959ba0,.906+.153*rnd()),4,3,(u,v)=>vault(mix(a,b,u),-extension*v),radius*(b-a),extension,i*.741,0)
-         rod(sheet(0x7c898f),vault(a,.03,.024),vault(a,-extension,.024),.03,.03,7)
+         grid(sheet(0x92928c,.906+.153*rnd()),4,3,(u,v)=>vault(mix(a,b,u),-extension*v),radius*(b-a),extension,i*.741,0)
+         rod(sheet(0x7d807c),vault(a,.03,.024),vault(a,-extension,.024),.03,.03,7)
        }
        for(let j=1;j<extension/1.261;j++)
          grid(seam,104,1,(u,v)=>vault((2*u-1)*angle,-1.261*j-.028*v,.006),2*radius*angle,.028)
@@ -348,6 +383,10 @@ export function build({mat,variant}){
  function end(front){
    const D=front?43.95:36.75
    box(warm(),0,11.5,(16+D)/2,40.71,23,D-16)
+   if(front){
+     for(const side of [-1,1])local(side*PI/2,side*20.355,0,40.35,()=>brickwork(-3.604,3.604,10.1,22.981,.009))
+     brickwork(-20.364,20.364,10.1,22.981,D+.009)
+   }
    eaves(0,(16+D)/2,23,40.68,D-16,.756)
    halfDome(0,16.804,28.86,16.733,12.656,false)
    for(const k of [-1,1]){
@@ -355,7 +394,9 @@ export function build({mat,variant}){
      for(let i=0;i<2;i++){
        const X=k*(25.183+i*7.203)
        for(const y of [1.841,13.94])for(let j=-1;j<=1;j++)lightBay(X+j*1.959,y,y+4.431,36.808,.617)
-       arch(pink,X,18.37,36.86,2.899,.446,.072,28)
+       arch(veal,X,18.37,36.741,2.899,0,.079,42)
+       arch(pink,X,18.37,36.82,2.899,.446,.036,42)
+       arch(burnt,X,18.37,36.856,3.345,0,-.117,42)
      }
    }
    if(front){

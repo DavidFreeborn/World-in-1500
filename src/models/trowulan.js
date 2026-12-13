@@ -4,9 +4,34 @@ import {relief} from './stonework.js'
 
 export function build({mat}){
   const shop=atelier(mat,1340),{leaf,ribbon}=relief(shop)
-  const {rnd,material,box,rect,orb,flower,grid,local,around,finish}=shop
-  const stone=material('stone',1.75), brick=()=>stone([0xbb7750,0xa55439,0xa4543b,0xa55f47,0xad6847,0xc47348,0x98553b,0xb17558][Math.floor(rnd()*8)],.9+rnd()*.14)
+  const {rnd,material,box,rect,orb,grid,local,around,finish}=shop
+  const stone=material('stone',1.75), brick=()=>stone([0xaf7357,0xad6248,0xa8634c,0xa6654b,0xad6847,0xb16f4b,0xa75f49,0xb17558][Math.floor(rnd()*8)],.9+rnd()*.14)
   const edge=stone(0xb66a45),earth=stone(0x864430),deep=stone(0x5c3429),ash=stone(0x605753),rust=stone(0x98472e),carve=stone(0xc67950)
+  // Relief in the brick itself. A shallow, scalloped bed carries the
+  // folded petals, the rolled collar and the stippled heart together.
+  function flower(m,x,y,z,r,n=8,angle=0){
+    const cut=r>.126
+    const lobes=2*PI/n
+    const base=z-.006
+    const polar=(a,d,h,k=1)=>[x+r*d*cos(a),y+r*d*sin(a),base+r*h,k]
+    grid(m,n*6,3,(u,v)=>{
+      const a=angle+2*PI*u
+      return polar(a,(.981+.053*cos(n*(a-angle)))*(1-v),-.052+.14*Math.min(1,3*v),.69+.28*Math.min(1,v*3))
+    },6.2*r,r)
+    for(let j=0;j<n;j++){
+      const a=angle+j*lobes
+      grid(m,cut?8:6,cut?10:6,(u,v)=>{
+        const t=1-u*2,w=sin(PI*v)**.59
+        const d=.135+.859*v-.083*t*t*w
+        const b=a+lobes*(.44*t*w+.065*sin(PI*v))
+        const vein=Math.exp(-t*t*38)
+        const roll=.37*sin(PI*u)+.15*sin(PI*3*u)**2
+        return polar(b,d,.053+w*(.111+.28*roll-.071*vein)*sin(PI*u)**.47,.73+.33*w+.16*roll-.117*vein)
+      },lobes*r*.69,.88*r)
+    }
+    const knots=[[.24,.067],[.23,.169],[.188,.194],[.161,.153],[.113,.229],[0,.251]]
+    grid(m,24,5,(u,v,i,j)=>polar(u*2*PI,...knots[j]),r*1.48,r*.332)
+  }
   // Bonding varies from courses of headers to alternating stretchers.
   function bond(w,y,h,z){
     const rows=Math.max(1,round(h/.081))
@@ -258,19 +283,19 @@ export function build({mat}){
             const x=l*.137*j
             box(earth,x,y+h*.355,z,.43*h,.43*h,.093,.27*h,.101)
             box(edge,x,y+h*.532,z,.532*h,.089*h,.124)
-            flower(carve,x,y+.307*h,z+.053,.139*h,5)
+            flower(carve,x,y+.307*h,z+.05,.139*h,5)
           }
         }else{
-          for(let j=-1;j<=1;j++)flower(carve,l*.092*j,y+.291*h,z+.01,h*(j===0?.29:.14),j===0?12:5)
+          for(let j=-1;j<=1;j++)flower(carve,l*.092*j,y+.291*h,z+.007,h*(j===0?.29:.14),j===0?12:5)
         }
         for(const k of [-1,1]){
           const a=l*.365
           box(rust,k*a,y+.331*h,z,l*.145,h*.532,.15)
           box(edge,k*a,y+.616*h,z,l*.167,h*.083,.192)
-          flower(carve,k*a,y+.333*h,z+.08,h*.209)
-          for(let j=0;j<3;j++)box(brick(),k*l*(.184+j*.026),y+.345*h,z+.062,.039,.228*h,.064)
+          flower(carve,k*a,y+.333*h,z+.076,h*.209)
+          for(let j=0;j<3;j++)box(brick(),k*l*(.184+j*.026),y+.345*h,z+.026,.039,.228*h,.081)
         }
-      }else for(let j=0;j<5;j++)flower(edge,l*(j-2)*.167,y+.319*h,z+.01,.096)
+      }else for(let j=0;j<5;j++)flower(edge,l*(j-2)*.167,y+.319*h,z+.006,.096)
     })
   }
   masonry(0,15.728,0,1.584,.772,1.466)

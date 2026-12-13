@@ -8,6 +8,8 @@ The [1963 report in Revista Peruana de Cultura, printed pp. 108–109](https://c
 
 The detailed dimensions follow the [plan and roof studies by Carazas Aedo and Rivero Olmos, reproduced by Chalco Quispe and Gutiérrez Quispe, pp. 61–62](https://repositorio.unsaac.edu.pe/server/api/core/bitstreams/066f8eff-8332-47ee-8877-a2124ac61026/content#page=70). Figure 100 gives 92.20 by 25.40 m across the exterior walls, close to the rounded dimensions of 92 by 25 m in the text. The stone base of the central wall rises approximately 2.8 m. The wall narrows from about 1.7 m across at the foot to 1.2 m at the top, about 12.5 m above ground. The model uses two rows of eleven columns with a basal diameter of 1.7 m.
 
+[Bill Sillar, pp. 40–41](https://discovery.ucl.ac.uk/id/eprint/1311915/1/Journal_of_Material_Culture-2013-Sillar-27-51.pdf#page=15), describes the close joints between stones at the base of the central wall and identifies the local source as Kinsich’ata. The model extends this treatment to the lower courses of the outer walls. The precise pattern of joints and the shape of each stone are estimates. The model shows the roof timbers resting within the walls. The evidence for projecting wooden pegs on the exterior is unclear, so the model omits them.
+
 ## The lost roof
 
 [Bill Sillar, p. 41](https://discovery.ucl.ac.uk/id/eprint/1311915/1/Journal_of_Material_Culture-2013-Sillar-27-51.pdf#page=16), estimates that the thatchers needed native grasses for about 2,500 square metres of roofing. In the model the grass lies down the slope, with loose tips extending past the rafters. The rolled ridge and the thickness and colour of the thatch are conjectural.

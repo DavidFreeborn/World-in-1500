@@ -1,14 +1,50 @@
 import * as T from 'three'
 import {workshop,tau} from './workshop.js'
 export function build({mat}){
- const {root,box,frame,cylinder,group,panel,rock,rand}=workshop(mat,1906)
+ const {root,box,frame,cylinder,group,mesh,rock}=workshop(mat,1906)
  const face=0xb9a58d,lit=0xcbb7a3,shade=0x716055
  // A continuous core under low-relief carving. Scale every point of the
  // relief with its height at the end so that the edges taper together.
  box(root,0,9.555,0,2.49,19.11,1.032,face)
- const curve=[[1.245,0]]
- for(let j=0;j<=64;j++)curve.push([1.245*Math.cos(Math.PI*j/64),.5+.96*Math.sin(Math.PI*j/64)])
- panel(root,0,19.09,-.516,[...curve,[-1.245,0]],1.032,face,.014)
+ // Carry the rounded outline through the full thickness of the stone.
+ // A single bored blank takes both shallow recessed fields, keeping
+ // their rims and sockets integral with the face of the crown.
+ const crown=new T.Shape()
+ crown.moveTo(-1.232,0)
+ crown.lineTo(1.232,0)
+ crown.lineTo(1.232,.511)
+ for(let j=1;j<=96;j++){
+   const a=Math.PI*j/96
+   crown.lineTo(1.232*Math.cos(a),.511+.956*Math.sin(a))
+ }
+ crown.closePath()
+ const yc=19.795,scale=1/(1-.224*yc/20.57)
+ const opening=new T.Path()
+ opening.absellipse(0,yc-19.09,.414*scale,.414,0,tau,true)
+ crown.holes.push(opening)
+ mesh(root,new T.ExtrudeGeometry(crown,{steps:1,depth:1.006,curveSegments:48,
+   bevelSize:.013,bevelThickness:.013,bevelSegments:4}),rock(face),0,19.09,-.503)
+ for(const side of [-1,1]){
+   const back=side<0
+   const g=group(root,back?tau*.5:0)
+   const ring=(x,y,section,c,n=96)=>{
+     const points=section.map(p=>new T.Vector2(...p))
+     const b=mesh(g,new T.LatheGeometry(points,n),rock(c),x,y,0)
+     b.scale.x=scale
+     b.rotation.x=tau/4
+   }
+   ring(0,yc,[[.433,.503],[.411,.505],[.397,.498],[.389,.485],[.374,.476],[.361,.466]],0xbba891)
+   const field=new T.Shape()
+   field.absellipse(0,0,.37*scale,.37,0,tau,false)
+   if(!back)for(let i=0;i<7;i++){
+     const x=.274*scale*Math.sin(tau*i/7),y=.274*Math.cos(tau*i/7)
+     const hole=new T.Path()
+     hole.absellipse(x,y,.031*scale,.031,0,tau,true)
+     field.holes.push(hole)
+     ring(x,y+yc,[[.033,.475],[.027,.462],[.023,.448],[.021,.419],[0,.414]],0x5d5046,20)
+   }
+   mesh(g,new T.ShapeGeometry(field,48),rock(back?0xb7a590:0xa1907b),0,yc,.471)
+ }
  function boss(g,x,y,z,r,d,c=lit){
    const b=cylinder(g,x,y,z,r,d,rock(c),32,r*.92)
    b.rotation.x=tau/4
@@ -51,9 +87,6 @@ export function build({mat}){
    }
    lintel(19.027,.194)
  }
- boss(root,0,19.77,-.524,.46,.028,face)
- boss(root,0,19.77,.53,.394,.04,shade)
- for(let i=0;i<7;i++)boss(root,.27*Math.sin(tau*i/7),19.77+.27*Math.cos(tau*i/7),.554,.032,.014,0x312725)
  root.updateMatrixWorld(true)
  root.traverse(m=>{
    if(!m.isMesh)return

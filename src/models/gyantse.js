@@ -1,3 +1,4 @@
+import {ShapeUtils,Vector2,BufferGeometry,Float32BufferAttribute,Mesh} from 'three'
 import {fittings} from './fittings.js'
 // Pelkhor Chode, Gyantse. +z faces the principal approach.
 // First-storey plan after Ricca and Lo Bue, reproduced by Shengnan Dong.
@@ -261,33 +262,69 @@ export function build({mat}){
     if(i%3===0)flower(gilt,0,4.876,.817,.098,6)
   }))
   y+=5.91
-  // Painted eyes on all four sides of the harmika. Curved ribbons keep
-  // the profiles crisp even when the camera approaches the cornice.
-  const H=y
-  box(white,0,H+1.83,0,10.61,3.66,10.61)
-  around(4,()=>{
-    local(0,0,H,5.331,()=>{
-      box(red,0,.266,0,10.76,.456,.141)
-      box(ochre,0,.508,.076,10.86,.068,.166)
-      for(const k of signs){
-        const ribbon=(m,t1,t2,z)=>grid(m,48,1,(u,v)=>{
-          const q=k===1?u:1-u
-          return [k*(.436+4.137*q),mix(t1(q),t2(q),v),z]
-        },4.137,.556)
-        const upper=q=>1.58+.642*sin(q*PI)+.244*q
-        const lower=q=>1.56-.367*sin(q*PI)+.244*q
-        ribbon(soot,q=>lower(q)-.048,q=>upper(q)+.075,.142)
-        ribbon(white,q=>lower(q)+.061,q=>upper(q)-.025,.161)
-        ribbon(soot,q=>2.417+.529*sin(q*PI)-.091*q,q=>2.451+.73*sin(q*PI)-.076*q,.172)
-        ribbon(red,q=>lower(q)-.126,q=>lower(q)-.078,.155)
-        orb(earth,k*2.19,1.807,.174,.44,.433,.02,28,12)
-        orb(soot,k*2.19,1.838,.191,.295,.324,.019,28,10)
-        orb(white,k*2.09,1.975,.207,.069,.067,.013,14,6)
-      }
-      orb(red,0,2.534,.199,.219,.224,.04,24,8)
-      for(let i=-11;i<=11;i++)box(earth,i*.451,3.304,.185,.267,.203,.511)
-    })
+  // Divide one flat plaster face into adjoining regions of colour. Every
+  // outline is shared by the pigment inside it and the field around it.
+  // No overlapping decals or raised discs, even at grazing angles.
+  const H=y,half=5.305
+  const paint=new BufferGeometry(),pos=[],uv=[],col=[],idx=[]
+  function area(m,path,holes=[]){
+    const offset=pos.length/3
+    for(const [x,v] of [path,...holes].flat()){
+      pos.push(x,v,0)
+      uv.push(x,v)
+      col.push(m.c.r,m.c.g,m.c.b)
+    }
+    const vectors=loop=>loop.map(([x,y])=>new Vector2(x,y))
+    for(const tri of ShapeUtils.triangulateShape(vectors(path),holes.map(vectors)))
+      for(const i of tri)idx.push(i+offset)
+  }
+  const oval=(x,y,w,h,n=72)=>Array.from({length:n},(_,i)=>{
+    const a=tau*i/n
+    return [x+w*cos(a),y+h*sin(a)]
   })
+  const mark=oval(0,2.534,.205,.213),outlines=[mark]
+  area(red,mark)
+  for(const k of signs){
+    const ribbon=(a,b,u=0,v=1)=>{
+      const points=[]
+      for(let i=0;i<=72;i++){
+        const q=mix(u,v,i/72)
+        points.push([k*(.436+4.137*q),a(q)])
+      }
+      for(let i=72;i>=0;i--){
+        const q=mix(u,v,i/72)
+        points.push([k*(.436+4.137*q),b(q)])
+      }
+      return points
+    }
+    const upper=q=>1.58+.642*sin(q*PI)+.244*q
+    const lower=q=>1.56-.367*sin(q*PI)+.244*q
+    const border=ribbon(q=>lower(q)-.048,q=>upper(q)+.075)
+    const eye=ribbon(q=>lower(q)+.061,q=>upper(q)-.025,.024,.976)
+    const brow=ribbon(q=>2.417+.529*sin(q*PI)-.091*q,q=>2.451+.73*sin(q*PI)-.076*q)
+    const stripe=ribbon(q=>lower(q)-.126,q=>lower(q)-.078)
+    const iris=oval(k*2.19,1.808,.432,.427)
+    const pupil=oval(k*2.19,1.839,.302,.32)
+    const dot=oval(k*2.09,1.975,.069,.067,36)
+    outlines.push(border,brow,stripe)
+    area(soot,border,[eye])
+    area(soot,brow)
+    area(red,stripe)
+    area(white,eye,[iris])
+    area(earth,iris,[pupil])
+    area(soot,pupil,[dot])
+    area(white,dot)
+  }
+  area(white,[[-half,0],[half,0],[half,3.66],[-half,3.66]],outlines)
+  for(const [name,data,size] of [['position',pos,3],['uv',uv,2],['color',col,3]])
+    paint.setAttribute(name,new Float32BufferAttribute(data,size))
+  paint.setIndex(idx)
+  paint.computeVertexNormals()
+  around(4,()=>local(0,0,H,half,()=>{
+    box(red,0,.266,0,10.76,.456,.141)
+    box(ochre,0,.508,.076,10.86,.068,.166)
+    for(let i=-11;i<=11;i++)box(earth,i*.451,3.304,.185,.267,.203,.511)
+  }))
   for(const [h,w,m] of [[3.37,10.99,red],[3.498,11.426,black],[3.632,11.751,ochre],[3.769,11.94,clay]])box(m,0,H+h,0,w,.144,w)
   box(red,0,H+3.972,0,11.901,.295,11.901,10.054,10.054)
   y=H+4.116
@@ -309,5 +346,12 @@ export function build({mat}){
     rod(patina,[0,32.424,2.636],[0,31.981,2.65],.013,.013,5)
     lathe(gilt,0,2.65,[[.093,31.91],[.069,31.99],[.053,32.087],[0,32.126]],8)
   })
-  return finish()
+  const root=finish()
+  for(let i=0;i<4;i++){
+    const wall=new Mesh(paint,white.data.mat)
+    wall.rotation.y=i*PI/2
+    wall.position.set(half*sin(wall.rotation.y),H,half*cos(wall.rotation.y))
+    root.add(wall)
+  }
+  return root
 }

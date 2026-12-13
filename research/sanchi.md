@@ -12,6 +12,8 @@ The 10.35 m northern gateway supplies a scale for all four. The [south gateway p
 
 An [oblique view of the southern gateway’s eastern pillar](https://commons.wikimedia.org/wiki/File:Four_Lions_-_East_Pillar_Top_-_South_Gateway_-_Stupa_1_-_Sanchi_Hill_2013-02-21_4356.JPG) shows the deep curves above the eyes, the open mouths and the rows of locks merging into a single carved mass. These details guide the modelled lions. The two groups share the same design in the model. Damage to individual paws, teeth and ears is uncertain.
 
+[Marshall, p. 35](https://wiswo.org/books/_resources/book-reference-pdfs/Marshall-1983-The%20Monuments%20of%20S%C4%81%C3%B1ch%C4%AB-Vol1.pdf#page=69), describes individual slabs spanning the lower path from the terrace wall to the railing. Inscriptions suggest that separate donors gave many of them. He found a long stretch of pavement intact in the north-east and only patches elsewhere. The model completes the circuit. The spacing of the joints and the amount of wear are estimates. The two flights meet on a single landing beside the upper path.
+
 ## Sources
 
 - [Archaeological Survey of India](https://asi.nic.in/pages/WorldHeritageBuddhistMonumentsatSanchi)

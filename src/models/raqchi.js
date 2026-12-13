@@ -9,7 +9,7 @@ export function build({mat}){
  const q=quarry(root,mat('stone',0xffffff,2.26))
  const mud=quarry(root,mat('plaster',0xffffff,1.88))
  const art=atelier(mat,3854),grass=art.material('wood',1.92,{side:2})
- const volcanic=[0x756660,0x92847b,0x80726a,0x837975,0x887d76,0x877468,0x746960]
+ const volcanic=[0x807571,0x827e79,0x767579,0x7a7471,0x766d67,0x80726a,0x777779]
  const stalks=[0x725737,0xdcc59d,0x725d3f,0x9b8665,0xf0dcaf,0xc7ad7d,0x877259]
  const pick=a=>a[Math.floor(rand()*a.length)]
  const earth=0xc08553,ash=0x72645b,brick=0xad4e32,clay=0xd39563
@@ -19,11 +19,24 @@ export function build({mat}){
    return o
  }
  const box=(x,y,z,w,h,d,c=ash,k='stone')=>mesh(new T.BoxGeometry(w,h,d),x,y,z,k,c)
- function beam(a,b,r,c=0x926039,n=9){
+ const split=random(384)
+ function beam(a,b,r,c=0x916d4d){
    const A=new T.Vector3(...a),B=new T.Vector3(...b),mid=A.clone().lerp(B,.5)
-   const g=new T.CylinderGeometry(r*.94,r,A.distanceTo(B),n)
-   const uv=g.attributes.uv
-   for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*6.245*r,uv.getY(i)*A.distanceTo(B))
+   const height=A.distanceTo(B),n=28,steps=Math.max(8,Math.min(17,Math.round(height*.51)))
+   const g=new T.CylinderGeometry(r*.923,r,height,n,steps)
+   const {uv,position}=g.attributes
+   const phase=split()*6.28
+   for(let i=0;i<uv.count;i++){
+     const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+     const a=Math.atan2(z,x),t=y/height,tip=Math.abs(t)*2
+     const cut=.029*Math.sin(5*a+phase)+.047*Math.cos(2*a-.85+phase)
+     const size=1+cut+.021*Math.sin(12*a+2.73*t+phase)+.014*Math.cos(29*a+18*t)
+     const h=y+.083*(x+z)*tip**6+r*.028*Math.sin(a*9+phase)*tip**4
+     position.setXYZ(i,x*size+r*.077*Math.cos(t*8+phase),h,z*size+r*.112*Math.sin(9*t+phase))
+     if(i<(steps+1)*(n+1))uv.setXY(i,uv.getX(i)*6.245*r,h+phase)
+     else uv.setXY(i,x*1.7,z*1.7)
+   }
+   g.computeVertexNormals()
    mesh(g,...mid.toArray(),'wood',c).quaternion.setFromUnitVectors(new T.Vector3(0,1,0),B.sub(A).normalize())
  }
  // Cross-sections for tapering jambs, the gable and the spine. The same
@@ -38,31 +51,58 @@ export function build({mat}){
      p.face(b[i],b[j],a[j],a[i],i===2?1:.79)
    }
  }
+ let turn=0
+ const ashlar=art.material('stone',1.59),set=random(437)
  function masonry(l,r,L,R,y,Y,z,n){
    if(r-l<.2)return
    const mix=(a,b,t)=>a+t*(b-a)
-   let low=y
+   const c=Math.cos(turn),s=Math.sin(turn)
+   // Bed widths vary as the jamb narrows. Both stones on a bed use the
+   // same low undulation. Cut ends run all the way back to the reveal.
+   const course=(u,j)=>{
+     if(j===0||j===n)return j?Y:y
+     const height=(Y-y)/n
+     const level=j/n+.186*j/n*(1-j/n)
+     return mix(y,Y,level)+height*(.064*Math.sin(u*1.028+j*3)+.027*Math.sin(u*2.814-j*5.73))
+   }
    for(let j=0;j<n;j++){
-     const high=j===n-1?Y:y+(j+1+.175*(rand()-.5))*(Y-y)/n
-     const a=(low-y)/(Y-y),b=(high-y)/(Y-y)
-     const u=mix(l,L,a),U=mix(l,L,b),v=mix(r,R,a),V=mix(r,R,b)
-     const count=Math.max(1,Math.round((v-u)/(.68+.34*rand())))
-     let x=u,X=U
+     const a=(course(l,j)-y)/(Y-y),b=(course(l,j+1)-y)/(Y-y)
+     const left=mix(l,L,a),top=mix(l,L,b),right=mix(r,R,a),tip=mix(r,R,b)
+     const count=Math.max(1,Math.round((right-left)/(.761+.51*set()-.174*a)))
+     let x=left,X=top
      for(let i=0;i<count;i++){
-       const f=i===count-1?1:(i+1+.52*(rand()-.5))/count
-       const s=mix(u,v,f),S=mix(U,V,i===count-1?f:f+.21*(rand()-.5)/count)
-       const d=.022+.016*rand(),t=z+.049+.022*rand()
-       const back=[[x,low,z],[s,low,z],[S,high,z],[X,high,z]]
-       const front=[[x+d,low+d,t],[s-d,low+d,t],[S-d,high-d,t],[X+d,high-d,t]]
-       q.tint(pick(volcanic),.95+.115*rand(),3*rand(),3*rand())
-       q.face(...front)
-       for(let k=0;k<4;k++){
-         const k1=(k+1)%4
-         q.face(back[k],back[k1],front[k1],front[k],k===2?.944:.745)
+       const f=i===count-1?1:(i+1+.586*(set()-.5))/count
+       const x1=mix(left,right,f),X1=mix(top,tip,i===count-1?f:f+.219*(set()-.5)/count)
+       const w=(x1-x+X1-X)*.5,h=(Y-y)/n
+       const col=ashlar(pick(volcanic),.879+.128*set())
+       const {p,colour,uv,indices}=col.data,start=p.length/3
+       const face=.047+.012*set(),u0=.986*set(),v0=.922*set()
+       const trace=(u,v,d,shade)=>{
+         const px=mix(mix(x,x1,u),mix(X,X1,u),v),pz=z+d
+         const py=mix(course(px,j),course(px,j+1),v)
+         p.push(c*px+s*pz,py,c*pz-s*px)
+         uv.push(u0+px,v0+py)
+         colour.push(col.c.r*shade,col.c.g*shade,col.c.b*shade)
        }
-       x=s;X=S
+       const edge=()=>Math.min(w*.177,h*.243,.007+.053*set()**2)
+       const bl=edge(),tl=edge(),br=edge(),tr=edge()
+       const corners=[[0,bl/h],[bl/w,0],[.417+.142*set(),0],[1-br/w,0],[1,br/h],[1,.39+.234*set()],
+         [1,1-tr/h],[1-tr/w,1],[.389+.238*set(),1],[tl/w,1],[0,1-tl/h],[0,.36+.254*set()]]
+       const bevel=corners.map(()=>.008+set()*.019)
+       for(let ring=0;ring<3;ring++)for(let k=0;k<corners.length;k++){
+         const [u,v]=corners[k]
+         const lip=ring===0?.0009:ring===1?.0019+.163*bevel[k]:bevel[k]
+         const depth=ring===0?-.013:ring===1?face-.008-.005*set():face+.006*set()
+         trace(u+lip/w*(1-2*u),v+lip/h*(1-2*v),depth,(ring===0?.752:ring===1?.886:.975)+.084*set())
+       }
+       trace(.39+.22*set(),.372+.279*set(),face+.012*set(),1.014)
+       for(let k=0;k<12;k++){
+         const a=start+k,b=start+(k+1)%12
+         for(const t of [0,12])indices.push(a+t,b+t,b+t+12,a+t,b+t+12,a+t+12)
+         indices.push(a+24,b+24,start+36)
+       }
+       x=x1;X=X1
      }
-     low=high
    }
  }
  function faced(l,r,L,R,y,Y,z,Z,n){
@@ -74,7 +114,7 @@ export function build({mat}){
  // open fully through the adobe.
  for(const side of [0,2]){
    q.turn(side);mud.turn(side)
-   const sign=side===0?1:-1
+   turn=side*Math.PI/2
    for(const s of [-1,1]){
      const x=6.21*s
      const left=s===1?0:-12.68,right=s===1?12.68:0
@@ -112,9 +152,6 @@ export function build({mat}){
        const a=s*(w-.98),b=s*w
        prism(mud,Math.min(a,b),Math.max(a,b),Math.min(a,b),Math.max(a,b),h,h+.433,46.078,46.022,brick)
      }
-     for(const x of [2.931,9.371,10.814]){
-       beam([s*x,2.813,45.986*sign],[s*x,2.813,46.279*sign],.099,0x886046)
-     }
    }
    prism(mud,-12.413,12.413,-8.91,8.91,2.999,5.672,46.046,44.31,earth)
    prism(mud,-6.37,6.37,-.14,.14,7.619,12.544,46.046,44.31,earth)
@@ -123,6 +160,7 @@ export function build({mat}){
  }
  for(const side of [1,3]){
    q.turn(side)
+   turn=side*Math.PI/2
    masonry(-44.334,44.334,-44.334,44.334,0,3,12.618,7)
    // The central wall faces each row of columns. Openings are centred
    // between them, with small windows in the broad piers.

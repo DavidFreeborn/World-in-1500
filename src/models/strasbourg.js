@@ -19,13 +19,13 @@ export function build({mat}){
  // A circular two-centred arch. 'offset' pulls a second edge away
  // from the glass, 'depth' carries the rebate through the screen.
  function arch(m,x,b,h,z,r,H,offset,depth,n=10){
-   const curve=(t,v)=>{
-     const s=2*t-1,a=abs(s)
-     const q=s<0?-1:1
+   // Keep the two springing points distinct at u=0. Inferring the
+   // side from the sign there sends one edge across the entire bay.
+   const curve=(a,v,q)=>{
      return [x+q*(r+v*offset)*(sqrt(4-3*a*a)-1),h+(H+offset*v*1.21)*a,z+depth*v]
    }
    for(const k of signs){
-     grid(m,n,1,(u,v)=>curve(.5+k*u*.5,k===1?1-v:v),H*1.35,Math.hypot(offset,depth))
+     grid(m,n,1,(u,v)=>curve(u,k===1?1-v:v,k),H*1.35,Math.hypot(offset,depth))
      if(b<h){
        const X=x+k*r,X1=x+k*(r+offset)
        const p=[X,b,z],q=[X1,b,z+depth],a=[X,h,z],c=[X1,h,z+depth]
@@ -60,12 +60,79 @@ export function build({mat}){
    if(lites>2)for(const s of signs)circle(pale,x+s*r*.596,h+H*.317,z+.145,r*.177,.066,10)
    box(edge,x,b-.073,z+.157,2*r+.613,.152,.381)
  }
+ // The pierced panels are worked from both sides of a single slab.
+ // Return the recess through the stone at the narrow cusps of each foil.
+ function parapet(y,z,half,rise,count,large){
+   const step=2*half/count
+   const n=large?64:40
+   const section=large?[[1,.128],[.879,.135],[.789,.168],[.738,.181],[.693,.164],
+     [.642,.125],[.596,.145],[.553,.153],[.519,.123],[.498,.067],[.498,-.114],[.553,-.154],[1,-.154]]:
+     [[1,.118],[.865,.132],[.791,.165],[.71,.148],[.661,.101],[.58,.136],[.537,.114],[.503,-.117],[1,-.117]]
+   for(let j=0;j<count;j++){
+     const x=-half+(j+.5)*step
+     const centre=y+rise*.5
+     const point=(u,i)=>{
+       const [r,d]=section[i],a=u*tau
+       const sx=cos(a),sy=sin(a)
+       const edge=1/max(abs(sx),abs(sy))
+       const foil=.725+.42*sqrt(abs(cos(2*a)))
+       const radius=r===1?edge:r*mix(1,foil,Math.min(1,Math.max(0,(.891-r)/.22)))
+       return [x+step*.5*radius*sx,centre+rise*.5*radius*sy,z+d,1-.131*abs(sin(4*a))]
+     }
+     for(let i=1;i<section.length;i++){
+       const tone=i===1?rose:i===4?edge:i===5?grey:i===8?rose:i===10?shade:pale
+       grid(tone,n,1,(u,v)=>point(u,i-1+v),2.79,.071)
+     }
+   }
+   for(const s of signs){
+     const t=s>0?y+rise:y
+     const W=2*half
+     box(rose,0,t,z,W,.128,.388,W,.424)
+     box(pale,0,t+s*.092,z,W+.069,.081,.497,W+.037,.477)
+     box(red(),0,t+s*.161,z,W+.047,.058,.402)
+   }
+ }
+ // At the octagon the dark panel belongs to a blind stone arcade.
+ // A lowered sill and a series of rolls turn the corner of its hood.
+ function panel(R,H){
+   const r=.291*R,Y=H*.131,B=H*.256,L=H*.088,D=.6032*R
+   const s=R*.067
+   const bands=[[0,0],[.21,.45],[.36,.49],[.47,.41],[.61,.18],
+     [.73,.22],[.82,.48],[.91,.56],[1,.574],[1.13,.49],[1.27,.18],[1.39,0]]
+   const profile=t=>[r+t*R*.161,L+t*R*.191,D+s*.16]
+   archGlass(shade,0,Y,B,D+s*.16,r,L,19)
+   for(let i=1;i<bands.length;i++){
+     const [a,za]=bands[i-1],[b,zb]=bands[i]
+     const [w,h,d]=profile(a)
+     arch(i===4?grey:i===3||i===9?edge:i===5?rose:pale,0,Y,B,d+za*R*.19,w,h,(b-a)*R*.161,(zb-za)*R*.19,17)
+   }
+   for(const k of signs){
+     const a=k*r*.56
+     arch(pale,a,Y+.021*R,B-.039*H,D+s*.26,r*.412,L*.49,s*.842,s*.676,11)
+     arch(rose,a,Y+.021*R,B-.039*H,D+s*.936,r*.412+s*.842,L*.49+s*1.019,s*.363,-s*.696,11)
+   }
+   circle(pale,0,B+L*.257,D+s*.782,R*.171,R*.036,22)
+   for(const [q,w,d] of [[-.016,.59,.08],[-.007,.562,.127],[.002,.578,.17],[.009,.54,.102]]){
+     box(q<0?rose:pale,0,Y+H*q,D,R*w*2,.0095*H,R*d*2)
+   }
+ }
  function pinnacle(x,b,z,R,H,rich=false){
    const p=(r,h)=>[R*r,b+H*h]
    lathe(red(),x,z,[p(1.19,0),p(1.19,.047),p(.853,.097),p(.853,.37),p(1.157,.404),p(.896,.456),p(.111,.941),p(.317,.96),p(.018,1)],4,PI/4,PI/4+tau)
    if(rich){
-     local(0,x,b,z,()=>around(4,()=>{
-       lancet(0,H*.109,H*.26,R*.606,R*.344,H*.094,R*.098)
+     local(0,x,b,z,()=>around(4,side=>{
+       // The handrails meet the side faces. Keep those returns solid
+       // and carve only the unbroken, outward-facing panel.
+       if(rich==='gallery'&&side!==0)return
+       if(rich==='gallery')panel(R,H)
+       else{
+         // The shaft is square. A stone recess on each face is set
+         // inside the arrises, clear of the two splayed mouldings.
+         archGlass(shade,0,.122*H,.248*H,R*.622,R*.315,H*.084)
+         arch(rose,0,.122*H,.248*H,R*.621,R*.315,H*.084,R*.119,R*.081)
+         arch(pale,0,.122*H,.248*H,R*.702,R*.434,H*.084+R*.144,R*.083,-R*.109)
+         box(pale,0,.12*H,R*.591,R*1.079,.019*H,R*.245)
+       }
        for(let k=0;k<4;k++){
          const y=.502+k*.099
          const a=R*(.67-k*.111)
@@ -377,13 +444,7 @@ export function build({mat}){
        lathe(pale,k*2.308,D+.436,[[.299,68.104],[.299,68.571],[.332,68.622],[.227,68.831],[.171,69],[.171,83.39],[.228,83.541],[.198,83.663],[.325,83.894],[.331,84.043],[.019,84.147]],10)
        for(let j=0;j<13;j++)box(j%2?grey:shade,k*2.391,69.17+j*1.113,D+.031,.915,.038,.092)
      }
-     const baseY=68.644
-     box(red(),0,baseY,D,4.707,.357,.711)
-     box(pale,0,69.703,D,4.663,.183,.651)
-     for(let i=-3;i<=3;i++){
-       circle(edge,i*.549,69.224,D+.183,.233,.062,14)
-       box(rose,(i+.461)*.549,69.173,D,.093,.967,.315)
-     }
+     parapet(68.626,D,1.998,.965,6,false)
      // Deep clustered piers support the upper octagon, with crockets
      // outlining the ogee canopies below the projecting gallery.
      for(let j=-1;j<=1;j++){
@@ -404,12 +465,7 @@ export function build({mat}){
        orb(rose,0,85.692+5.097*sin(a),5.702*cos(a),.219,.298,.212,10,5)
      }
      // Balustrade of the short storey between the tower and the spire.
-     for(let j=-4;j<=4;j++){
-       box(red(),j*.65,93.151,7.426,.13,1.362,.298)
-       if(j<4)circle(edge,(j+.5)*.65,93.128,7.458,.258,.062,14)
-     }
-     box(pale,0,93.836,7.423,6.175,.206,.473)
-     box(rose,0,93.989,7.423,6.15,.106,.382)
+     parapet(92.632,7.409,2.841,1.188,7,true)
      for(let k=-1;k<=1;k++)tracery(k*1.505,94.017,97.465,6.199,.509,1.367,2)
      gable(0,97.225,6.822,2.372,3.327)
      pinnacle(X*.881,97.154,6.32,.481,6.048,true)
@@ -418,7 +474,9 @@ export function build({mat}){
      lathe(red(),0,6.527,[[1.628,67.146],[1.548,68.604],[1.28,69.224],[1.28,89.218],[1.504,90.698],[1.578,91.336]],8)
      for(const k of signs)lathe(rose,k*.386,7.649,[[.339,67.179],[.329,68.63],[.22,68.836],[.219,83.9],[.354,84.219],[.341,84.369]],8)
      pinnacle(0,82.69,7.841,.487,8.748,true)
-     pinnacle(0,91.65,7.973,.459,5.341,true)
+     // The former plinth ran through the lower end of this recess.
+     // Spring the arcading above the upper surface of the gallery.
+     pinnacle(0,92.07,8.075,.478,5.003,'gallery')
    },A)
    ring(dry,[[6.701,92.391],[6.701,99.384],[6.947,99.626],[7.032,99.976],[7.469,100.163],[7.452,100.474],[7.282,100.547],[7.361,100.762],[0,100.762]])
    // Freestanding stair turrets. Radial wedge treads and a spiral stone

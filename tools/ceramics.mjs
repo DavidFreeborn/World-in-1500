@@ -1,5 +1,6 @@
 // Original relief studies for the Song facing bricks and the Timurid dome.
 // Height, colour and normal are evaluated from the same die or tessera.
+import {votive} from '../src/models/votive.js'
 import sharp from 'sharp'
 import {random} from '../src/models/masonry.js'
 const rand=random(3938)
@@ -56,33 +57,112 @@ function song(u,v,dust,salt){
  const base=[[152,103,65],[105,104,70],[121,80,53],[146,96,56]][id]
  return [base.map((k,i)=>k*(ink+.22*dust+.096*salt)+[23,32,17][i]*relief),.012*relief+.001*dust+.00035*salt]
 }
+// Relief in the Kaifeng niche. The mesh carries the deep section.
+ // The normal map only needs the shorter wavelength cuts.
+function niche(u,v,dust,salt){
+ const z=votive(u,1-v),hm=votive(u-.006,1-v)+votive(u+.006,1-v)+votive(u,1-v-.003)+votive(u,1-v+.003)
+ const wear=(z-.25*hm)
+ const x=abs(u-.5),y=1-v
+ const green=hypot(x*.436,(y-.587)*.49)<.146&&z<.032
+ const ochre=green?[94,99,68]:[155,100,52]
+ const t=.028+y*.799,X=x*.436
+ const skin=((t>.53&&t<.638&&z>.046)||(X<.024&&t>.39&&t<.452&&z>.082))
+ const lids=t-.587-3*(X-.018)**2-.055*(X-.018)
+ const lips=t-.551-9*X*X
+ const lines=skin?(.32*bell(lids/.0017)+.2*bell((lids-.012)/.002))*bell((X-.02)/.013)+.33*bell(lips/.002)*bell(X/.012):0
+ const s=.746+.298*smooth(z/.047)+.145*dust+.06*salt+.132*smooth((wear+.002)*217)+(skin?.119:0)-lines
+ return [ochre.map((c,i)=>c*s+z*[269,306,199][i]),.108*z+.32*wear+.00023*dust+.000088*salt]
+}
+const chalk=[209,204,173],teal=[55,138,143],blue=[39,68,101],ink=[32,49,74],saffron=[182,132,71]
+function tessera(u,v,dust,salt,cols,rows,rgb,joint=1){
+ const a=u*cols,b=v*rows,i=floor(a),j=floor(b)
+ const x=abs(a-i-.5),y=abs(b-j-.5)
+ const gap=min(.5-max(x,y),joint)+.015*dust+.02*salt
+ const glass=value(i,j),lip=smooth((gap+.005)/.042)
+ const crown=(1-4*x*x)*(1-4*y*y)
+ const glaze=.986+.245*glass+.16*dust+.1*salt+.069*crown-.08*bell((gap-.062)*26)
+ const chip=smooth((.097-gap)*19)*smooth((dust+.49*salt-.28)*19)
+ const h=lip*(.0024+.0011*crown+.00154*glass-.0021*chip)+.00037*dust+.00011*salt
+ return [rgb.map((c,k)=>lerp([111,101,84][k]*(1+.25*salt),c*glaze,lip*(1-chip))),h]
+}
+// Cut mosaic on the entrance jambs. Two rotated sets of squares
+// cross at the points of the stars. Returns interlock at the corners.
+function girih(u,v,dust,salt){
+ const x=abs(u*2-1+.004*dust),y=abs(v*2-1+.003*salt)
+ const a=max(x,y),b=min(x,y),A=(a+b)*Math.SQRT1_2,B=(a-b)*Math.SQRT1_2
+ const s=min(a,A),t=max(a,A)
+ const rosette=(r,theta)=>{
+   const z=theta*8
+   const l=r-.316-.106*cos(z)
+   let c=abs(l)<.021?chalk:l<0?teal:blue
+   if(r<.129)c=r<.082?saffron:ink
+   else if(r<.2)c=abs(sin(z))<.28?chalk:blue
+   else if(r<.356+.076*cos(z)&&cos(z)>.42)c=cos(z)>.93?chalk:ink
+   return c
+ }
+ let c=ink
+ const X=1-b,Y=1-a
+ const spoke=min(abs(b-.31),abs(B-.31))
+ const stripe=min(abs(t-.766),abs(s-.531),abs(a-b-.427))
+ if(s<.533)c=rosette(hypot(a,b),atan2(b,a))
+ else if(t<.759)c=spoke<.038?saffron:teal
+ else if(spoke<.038)c=teal
+ if(X+Y<.641)c=rosette(1.38*hypot(X,Y),atan2(Y,X)+PI/8)
+ if(s>.456&&X+Y>.537){
+    if(stripe<.063)c=ink
+    if(stripe<.044)c=chalk
+    if(stripe<.017)c=teal
+ }
+ const rim=abs(X+Y-.607)
+ if(rim<.047)c=rim>.031?ink:chalk
+ if(abs(s-.475)<.034)c=abs(s-.475)<.017?chalk:ink
+ if(Y<.033)c=Y<.012?chalk:teal
+ return tessera(u,v,dust,salt,9,9,c,11*min(abs(stripe-.043)+.001,abs(rim-.047),abs(s-.475)))
+}
+// Small rectangular glazed bricks run through the ornament rather
+// than stopping at the edge of an applied lozenge.
+function banai(u,v,dust,salt){
+ const x=abs(2*u-1+.003*dust),y=abs(2*v-1+.004*salt)
+ const d=x+y,r=min(d,2-d),m=min(x,y,1-x,1-y)
+ const belt=min(abs(r-.68),abs(r-.41))
+ let c=d<1?blue:teal
+ if(r<.333)c=(m<.059)?chalk:saffron
+ if(belt<.121)c=ink
+ if(belt<.079)c=teal
+ if(belt<.028)c=chalk
+ if(r>.815)c=m<.103?blue:ink
+ if(r>.904)c=m<.103?teal:chalk
+ if(r<.16)c=blue
+ return tessera(u,v,dust,salt,13,13,c)
+}
 function timurid(u,v,dust,salt){
  const x=2*u-1,y=2*v-1
- const col=floor(u*11),row=floor(v*17)
+ const col=floor(u*13),row=floor(v*21)
  const offset=.0035*dust+.0012*salt
  const A=abs(x+offset),B=abs(y+offset)
  const d=A+.95*B
  const glass=value(col,row)
- const dx=abs(u*11-col-.5),dy=abs(v*17-row-.5)
+ const dx=abs(u*13-col-.5),dy=abs(v*21-row-.5)
  const grout=.5-max(dx,dy)+.023*dust+.015*salt
  const strip=abs(d-.619),vein=abs(d-.302)
  const flower=hypot(A,1.35*B)-.174-.043*cos(8*atan2(B*1.35,A))
  const beads=hypot(A-.562,1.35*B)
  const pearl=hypot(A,1.35*(B-.59))
  const star=abs(A-B*1.35)<.037&&d<.49
- let rgb=[54,155,165]
- if(strip<.154||vein<.053||flower<.044||A>.915)rgb=[29,66,103]
- if(strip<.039||vein<.018||flower<.011||star)rgb=[132,188,180]
- if(beads<.076||pearl<.06||d<.097)rgb=[184,137,67]
+ let rgb=[57,146,154]
+ if(strip<.154||vein<.053||flower<.044||A>.915)rgb=[41,76,108]
+ if(strip<.039||vein<.018||flower<.011||star)rgb=[116,178,174]
+ if(beads<.076||pearl<.06||d<.097)rgb=[172,180,145]
  if(beads<.036||pearl<.03||d<.059)rgb=[37,74,97]
  const lip=smooth((grout-.008)/.046)
  const pad=(1-4*dx**2)*(1-4*dy**2)
- const glaze=1+glass*.19+dust*.23+salt*.08+.078*pad-.13*bell((grout-.065)*29)
+ const glaze=1+glass*.31+dust*.183+salt*.109+.078*pad-.13*bell((grout-.065)*29)
  const chip=smooth((.128-grout)*14)*smooth((dust+.31*salt-.356)*14)
  const h=lip*(.003+.00086*pad+.0018*glass-.0018*chip)+.00045*dust+.00012*salt
  return [rgb.map((k,i)=>lerp([108,99,82][i]*(1+.34*salt),k*glaze,lip*(1-chip))),h]
 }
-for(const [name,fn,w,h,W,H] of [['song',song,1536,768,.94,.46],['timurid',timurid,768,1152,1.05,1.49]]){
+for(const [name,fn,w,h,W,H] of [['votive',niche,576,1056,.436,.799],['girih',girih,1024,1024,.789,.789],['banai',banai,896,896,.724,.724],['song',song,1536,768,.94,.46],['timurid',timurid,768,1152,1.05,1.49]]){
+ if(process.argv.length>2&&!process.argv.includes(name))continue
  const albedo=Buffer.alloc(w*h*3),normal=Buffer.alloc(w*h*3),height=new Float32Array(w*h)
  const byte=x=>max(0,min(255,Math.round(x)))
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){

@@ -169,9 +169,11 @@ export function build({mat}){
   }
   stonework(.001,B,y=>F-.2*y,false)
   stonework(B,H,dome,true)
-  // Both edges overlap the backing surface. The terrace is paved in
-  // radial bays to stop light leaking around the foot of the dome.
-  lathe(pink,0,0,[[T-.039,B-.092],[T+.005,B],[dome(B)-.092,B],[dome(B)-.092,B-.081]],296)
+  // One exposed surface between the dome and the rail. The landing
+  // and first tread of each flight occupy additional radial bays below.
+  // Keep the narrow skirt inside the vertical facing of the revetment.
+  const lip=T-.015
+  lathe(pink,0,0,[[lip-.032,B-.065],[lip-.023,B-.012],[lip,B],[dome(B)-.095,B],[dome(B)-.095,B-.071]],362)
   lathe(grey,0,0,[[topR+.005,H-.041],[topR+.002,H],[0,H]],192)
   function segment(a,b,work){
     const dx=b[0]-a[0],dz=b[2]-a[2],len=hypot(dx,dz)
@@ -197,7 +199,10 @@ export function build({mat}){
       const m=small?buff:dressed(),x=-len/2,y=-dy/2
       if(post){
         const w=small?.237:.443*s,d=small?.205:.405*s
-        shaft(m,x,y,0,w,bar,d)
+        // Seat each terrace post in its mortise. Its hidden underside
+        // must not coincide with a face of the paving.
+        const embed=small&&!slope?.047:0
+        shaft(m,x,y-embed,0,w,bar+embed,d)
         if(small)flower(pink,x,y+bar*.5,.11,.099,8)
       }
       const count=slope?2:3
@@ -233,22 +238,60 @@ export function build({mat}){
       box(dressed(),0,2.864,0,.475,.672,.46)
     })
   }
-  for(let j=0;j<132;j++){
-    const a=tau*j/132,b=tau*(j+.996)/132
-    face(dressed(),ground(a,.015),ground(b,.015),polar(b,.015,F-.025),polar(a,.015,F-.025))
-  }
   const land=.071,length=25*.4318/(F+1.112),outer=F+2.254
+  // Marshall describes individual flags spanning the whole lower path.
+  // Divide them along shared radial joints. The full edge and the raised
+  // shoulders leave clear separation from the surrounding ground, even
+  // when the shrine is viewed from high above.
+  const stair=land+length
+  function pave(a,b,count,seed){
+    const angle=j=>mix(a,b,(j+(j===0||j===count?0:.194*hash(j,seed)))/count)
+    // The southern edge bows out. Continue the joints beneath the
+    // stair to keep adjacent flag ends on exactly the same line.
+    const r=F-.082
+    for(let j=0;j<count;j++){
+      const A=angle(j),B=angle(j+1)
+      const tint=.977+.092*hash(j,seed+45),shift=.0052*hash(j,seed+113)
+      const paving=stone(j%5?0xb69c87:0xb39b85,tint)
+      const coords=(v,i)=>{
+        const theta=mix(A,B,i),base=polar(theta,0,r),edge=ground(theta)
+        return [mix(base[0],edge[0],v),mix(base[2],edge[2],v)]
+      }
+      const slab=(s,t)=>{
+        const [x,z]=coords(t,s)
+        const d=clamp(Math.min(s,1-s)*28)
+        const wear=.006*field(x*2.77,z*2.37)-.008*sin(PI*t)
+        const y=.045+d*(.024+wear+shift)
+        return [x,y,z,(.741+d*.279)*(.964+.074*field(x*1.3,z*1.13))]
+      }
+      const joints=[0,.024,.254,.523,.819,.976,1]
+      grid(paving,6,8,(u,v,i)=>slab(joints[i],1-v),G*(B-A),G-r,.37*j,.94*seed)
+      grid(paving,6,1,(u,v,i)=>{
+        const [x,y,z]=slab(joints[i],1)
+        return [x,v?y:-.022,z,v?.847:.511]
+      },G*(B-A),.092)
+    }
+  }
+  pave(-stair,stair,24,354)
+  pave(stair,tau-stair,115,682)
   for(let i=0;i<138;i++){
     const a=mix(land,tau-land,i/138),b=mix(land,tau-land,(i+1)/138)
     rail(polar(a,B,T-.129),polar(b,B,T-.129),.393)
   }
-  lathe(grey,0,0,[[outer,0],[outer,B],[T-.042,B]],12,-land,land)
+  // rail() builds the post at the start of each span. The last span
+  // terminates at an opening instead of meeting a following span.
+  local(-land,...polar(-land,B,T-.129),()=>{
+    shaft(buff,0,-.047,0,.237,.768,.205)
+    flower(pink,0,.36,.11,.099,8)
+    box(buff,0,.853,0,.237,.266,.216)
+  })
+  lathe(grey,0,0,[[outer,.002],[outer,B],[lip,B]],12,-land,land)
   for(let j=0;j<4;j++)rail(polar(mix(-land,land,j/4),B,outer),polar(mix(-land,land,(j+1)/4),B,outer),.393)
   for(const k of [-1,1]){
     for(let j=0;j<25;j++){
       const a=k*(land+j*length/25),b=a+k*length/25
       const h=B*(25-j)/25
-      lathe(rubble(),0,0,[[outer,0],[outer,h-.112,pink],[outer,h,dressed()],[T-.004,h],[T-.004,h-.066]],4,Math.min(a,b),Math.max(a,b))
+      lathe(rubble(),0,0,[[outer,0],[outer,h-.112,pink],[outer,h,dressed()],[lip,h],[lip,h-.066]],4,Math.min(a,b),Math.max(a,b))
       const low=Math.min(a,b),high=Math.max(a,b)
       const end=k>0?high:low
       const p=(r,y)=>polar(end,y,r)

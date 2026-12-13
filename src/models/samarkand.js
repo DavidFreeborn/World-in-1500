@@ -3,22 +3,23 @@
 import {atelier,PI,tau,mix,sin,cos,sqrt,abs,polar,round} from './carving.js'
 
 export function build({mat}){
-  const {material,rnd,around,local,lathe,grid,box,rect,orb,boss,face,flower,finish}=atelier(mat,1404)
+  const {material,rnd,around,local,lathe,grid,box,rect,orb,rod,boss,face,flower,finish}=atelier(mat,1404)
   const tile=material('tile',1.05,{roughness:.39,metalness:.12})
   const stone=material('stone',2),brick=material('ashlar',1.83),wood=material('wood',2)
-  const cobalt=tile(0x203e68),blue=tile(0x226086),lapis=tile(0x142840),sky=tile(0x65c8c0),ivory=tile(0xeee5c9),jade=tile(0x298f92)
-  const amber=tile(0xd9a258),lime=stone(0xe4ceb0),earth=brick(0xd2a876),terra=stone(0xc38f5d)
+  const cobalt=tile(0x203e68),blue=tile(0x226086),sky=tile(0x65c8c0),ivory=tile(0xeee5c9),jade=tile(0x298f92)
+  const lime=stone(0xe4ceb0),earth=brick(0xd2a876),terra=stone(0xc38f5d)
   const screen=stone(0xe4d7ba),black=stone(0x181c20),gold=material('bronze',1,{metalness:.52})(0xdca346)
   const ring=(m,r,h,y)=>lathe(m,0,0,[[r-.166,y],[r,y],[r,y+h],[r-.166,y+h]],192)
   const diamond=(m,x,y,z,a,b,h=.003)=>boss(m,[[x+a,y],[x,y+b],[x-a,y],[x,y-b]],z,h)
+  // Fit the complete repeat to the masonry. Grout, bands and small
+  // pieces of glaze share a continuous surface and a single normal map.
+  const mosaic=material('girih',1,{roughness:.56})(0xfffdf9)
+  const patterned=material('banai',1,{roughness:.52})(0xfffcf3)
+  function panel(m,x,y,z,w,h,n=1,r=1){
+    grid(m,1,1,(u,v)=>[x+w*(u-.5),y+h*(v-.5),z],n,r)
+  }
   function rosette(x,y,z,r){
-    for(let j=0;j<8;j++){
-      const a=j*PI/4
-      const at=(s,t)=>[x+r*(s*cos(a)-t*sin(a)),y+r*(s*sin(a)+t*cos(a))]
-      boss(j%2?jade:sky,[at(.29,0),at(.62,-.156),at(1,0),at(.62,.156)],z,.006)
-      boss(ivory,[at(.438,0),at(.628,-.061),at(.893,0),at(.628,.061)],z+.009)
-    }
-    flower(amber,x,y,z+.006,r*.371,8)
+    panel(mosaic,x,y,z,2*r,2*r)
   }
   // Diagonal bands in the facing brickwork of the octagon.
   function weave(x,w,y,h,z){
@@ -41,16 +42,32 @@ export function build({mat}){
     rect(cobalt,x,y+h*.5,z,2.14*w,h+.16)
     const at=(u,v,R,d)=>[x+u*R,mix(y,spring+point(u*R,R,R*1.087),v),z+d]
     for(const [i,m] of [jade,ivory,cobalt,screen,black].entries())grid(m,30,1,(a,b)=>at(2*a-1,b,r*(1.08-.057*i),.012*i+.005),w,h)
-    // Diagonal perforations in a stone screen.
+    // Intersect the diagonal members with the pointed boundary.
+    // Each short interval shares the exact endpoint of its neighbour.
     const R=r*.813
-    for(let row=0;row<round(h/.166);row++){
-      const cy=y+.13+row*.168
-      for(let j=-4;j<=4;j++){
-        const cx=(j+.5*(row%2))*R*.231
-        if(abs(cx)<R*.945&&cy+.113<spring+point(cx,R,R*1.073))diamond(screen,x+cx,cy,z+.069,R*.125,.094,.018)
+    const pointed=x=>spring+point(x,R,R*1.069)
+    const valid=(x,h)=>abs(x)<R&&h>y&&h<pointed(x)
+    for(const sign of [-1,1])for(let row=-11;row<h/.187+12;row++){
+      const h0=y+row*.187
+      let lo=-R,hi=R,inside=null
+      for(let i=0;i<=48;i++){
+        const a=R*(i/24-1)
+        if(valid(a,h0+sign*a)){inside=a;break}
       }
+      if(inside===null)continue
+      for(const k of [-1,1]){
+        let a=inside,b=k*R
+        for(let j=0;j<16;j++){
+          const m=(a+b)/2
+          if(valid(m,h0+sign*m))a=m
+          else b=m
+        }
+        if(k===1)hi=a;else lo=a
+      }
+      if(hi-lo<.023)continue
+      rod(screen,[lo,h0+sign*lo,z+.059],[hi,h0+sign*hi,z+.059],sign>0?.017:.015,sign>0?.017:.015,4,true)
     }
-    for(let k=0;k<2;k++)rosette(x+(k-.5)*1.487*w,y+h-.187*w,z+.025,w*.159)
+    for(let k=0;k<2;k++)rosette(x+(k-.5)*1.5*w,y+h-.159*w,z+.009,w*.136)
     box(lime,x,y+.018,z+.032,2.21*w,.143,.161)
   }
   const R=8.49,S=R*Math.tan(PI/8)
@@ -82,13 +99,15 @@ export function build({mat}){
     box(earth,dx,6.668,8.412,5.37-w,13.337,4.062)
     box(terra,dx,6.723,7,5.36-w,13.45,1.225)
     box(lime,dx,.793,portal,5.369-w,1.586,.162)
-    box(cobalt,dx,7.319,portal,5.374-w,11.578,.039)
-    for(let i=0;i<6;i++){
-      const x=5.177-i*.287
-      rect([ivory,blue,sky,cobalt,jade,ivory][i],k*x,7.243,portal+.024,.079,11.17)
-      for(let j=0;j<38;j++)diamond(i%2===0?sky:ivory,k*(x-.151),1.84+j*.289,portal+.036,.103,.123)
+    const jamb=5.37-w
+    box(blue,dx,7.319,portal-.003,jamb,11.578,.025)
+    for(const sign of [-1,1]){
+      const c=dx+sign*(jamb-.269)*.5
+      panel(patterned,c,6.767,portal+.016,.269,10.418,1,32)
+      box(ivory,dx+sign*(jamb*.5-.281),6.767,portal+.019,.024,10.418,.018)
     }
-    for(let j=0;j<14;j++)rosette(k*4.393,2.037+j*.769,portal+.051,.373)
+    panel(mosaic,dx,6.767,portal+.017,jamb-.585,10.418,1,8)
+    panel(mosaic,dx,12.481,portal+.017,jamb,.962,2,1)
     for(const x of [w+.117,5.27]){
       lathe(blue,k*x,portal,[[.131,1.51],[.121,1.711],[.091,12.937],[.127,12.997]],12)
     }
@@ -97,7 +116,7 @@ export function build({mat}){
   grid(blue,56,4,(u,v)=>[(2*u-1)*w,crown((2*u-1)*w),mix(R,portal,v)],w*2,portal-R)
   box(earth,0,12.734,(R+portal)*.5,2*w,1.149,portal-R)
   for(const k of [-1,1]){
-    rosette(k*2.651,10.983,portal+.049,.735)
+    rosette(k*2.651,10.956,portal+.025,.671)
     for(let i=0;i<4;i++){
       const at=(u,t)=>{
         const x=(2*u-1)*w
@@ -105,20 +124,15 @@ export function build({mat}){
       }
       if(k===1)grid([ivory,blue,sky,ivory][i],48,1,at,2*w,.114)
     }
-    for(let j=0;j<24;j++){
-      const y=1.747+j*.451
-      if(y>spring)break
-      local(-k*PI/2,k*(w-.011),y,(portal+R)*.5,()=>{
-        rect(cobalt,0,0,0,portal-R,.449)
-        for(let a=-1;a<=1;a++)rosette(a*.614,0,.01,.213)
-      })
-    }
+    local(-k*PI/2,k*(w-.006),4.552,(portal+R)*.5,()=>{
+      panel(mosaic,0,0,0,portal-R,5.946,3,9)
+    })
   }
-  for(let j=0;j<35;j++)rosette((j-17)*.286,12.49,portal+.034,.137)
+  panel(mosaic,0,12.411,portal+.025,2*w,.878,8,1)
   for(const y of [11.98,12.857,13.029])box(y===12.857?sky:ivory,0,y,portal+.029,10.628,.073,.032)
   box(lime,0,13.36,8.41,10.873,.203,4.213)
   rect(blue,0,6.385,R+.016,2*w,12.658)
-  for(const k of [-1,1])for(let j=0;j<17;j++)rosette(k*2.41,1.782+j*.463,R+.036,.218)
+  for(const k of [-1,1])panel(mosaic,k*2.786,6.078,R+.027,1.194,9.121,2,15)
   window(0,4.747,R+.045,1.872,5.47)
   box(black,0,2.056,R+.024,3.078,4.111,.1)
   for(const k of [-1,1]){
@@ -132,58 +146,45 @@ export function build({mat}){
   box(terra,0,.078,9.386,2*w,.156,2.342)
   // Richly patterned borders frame an unlettered inscription field.
   lathe(earth,0,0,[[6.827,12.621],[6.827,21.574]],192)
-  for(const [y,h,m] of [[12.811,.184,ivory],[13.024,.498,cobalt],[13.536,.118,sky],[17.352,.039,cobalt],[17.409,.443,lime],[17.868,.039,cobalt],[18.971,.04,cobalt],[19.063,1.278,jade],[20.361,.063,ivory],[20.451,.568,jade],[21.057,.498,cobalt]])ring(m,6.884,h,y)
-  around(96,i=>{
-    diamond(ivory,0,13.27,6.895,.212,.148)
-    diamond(i%2?sky:cobalt,0,13.27,6.907,.151,.094)
-    if(i%2===0){
-      rect(cobalt,0,17.632,6.894,.39,.199)
-      rect(lime,0,17.632,6.903,.333,.149)
-      rect(jade,0,17.632,6.915,.211,.038)
-    }else{
-      diamond(cobalt,0,17.632,6.894,.124,.127)
-      diamond(lime,0,17.632,6.907,.088,.091)
-    }
-    // Dotted brick lozenges in two colours, followed by a strip of
-    // turquoise panels separated by narrow pale vertical joints.
-    for(let j=0;j<9;j++){
-      const y=18.426+j*.119-.476,x=(4-abs(j-4))*.047
-      const m=i%2?jade:cobalt
-      rect(m,x,y,6.834,.036,.09)
-      if(x)rect(m,-x,y,6.834,.036,.09)
-      if(j===4)rect(i%2?cobalt:jade,0,y,6.834,.036,.109)
-    }
-    rect(lime,-.222,19.706,6.893,.023,1.294)
-    for(let j=0;j<3;j++){
-      const y=19.268+.427*j
-      rect(cobalt,0,y,6.899,.274,.116)
-      rect(cobalt,0,y,6.905,.109,.256)
-      rect(amber,0,y,6.913,.077,.081)
-      for(const sign of [-1,1])rect(blue,sign*.174,y+.173,6.896,.044,.048)
-    }
+  for(const [y,h,m] of [[12.811,.184,ivory],[13.024,.498,cobalt],[13.536,.118,sky],[17.352,.039,cobalt],[17.409,.443,lime],[17.868,.039,cobalt],[18.971,.04,cobalt],[19.063,1.278,jade],[20.361,.063,ivory]])ring(m,6.884,h,y)
+  // Joints follow the curved drum. Keep the field reserved for the
+  // monumental inscription clear rather than fabricating Kufic letters.
+  const band=(m,r,y,h,n,k=1)=>{
+    grid(m,384,2,(u,v)=>polar(u*tau,y+h*v,r),n,k)
+  }
+  band(patterned,6.899,13.036,.493,84)
+  band(mosaic,6.898,17.409,.443,96)
+  band(patterned,6.852,17.91,1.059,40)
+  band(mosaic,6.897,19.063,1.279,32)
+  around(96,()=>{
     for(let j=0;j<27;j++){
       const y=13.725+j*.134
-      const x=round(y*33)+11*i
-      rect(stone(0xdbc095,.92+.113*rnd()),0,y,6.834,.444,.131)
-      if(j===0||j===26)diamond(x%2===0?ivory:blue,0,y,6.846,.123,.056)
+      rect(stone(0xd3b486,.935+.129*rnd()),0,y,6.834,.444,.131)
     }
   })
-  // Each rib starts above a faceted pendant with a dark recessed face.
-  around(64,()=>{
-    box(jade,0,20.705,6.923,.433,.491,.231,.594,.494)
-    diamond(cobalt,0,20.699,7.127,.169,.203)
-    diamond(amber,0,20.699,7.136,.063,.079)
-    box(blue,0,21.176,6.989,.486,.488,.397,.634,.513)
-    for(const sign of [-1,1]){
-      const x=sign*.219
-      const facet=(material,...points)=>face(material,...(sign===1?points:points.reverse()))
-      facet(jade,[0,20.919,7.258],[x,21.029,7.275],[x,21.356,7.275],[0,21.48,7.258])
-      facet(blue,[x,21.029,7.275],[sign*.29,21.094,7.169],[sign*.29,21.32,7.169],[x,21.356,7.275])
-      rect(ivory,x,21.193,7.287,.032,.319)
-    }
-    diamond(lapis,0,21.197,7.284,.184,.249)
-    diamond(amber,0,21.197,7.294,.054,.078)
-  })
+  // Two tiers of small vaulted cells carry the foot of every rib.
+  // Adjacent cells meet along the same meridian. Change the angle of
+  // the bottom tier by half a bay to offset the two rows of niches.
+  function cells(start,top,r0,r1,count,twist,m,depth){
+    const angle=tau/count
+    around(count,()=>{
+      const at=(u,v)=>{
+        const a=(u-.5)*angle
+        const shell=sin(PI*u)**.77
+        const vault=shell*sin(v*PI)**.79
+        const y=mix(start,top,v)+.155*(top-start)*vault
+        const r=mix(r0,r1,v)+depth*(.25-.97*v)*vault
+        return polar(a,y,r)
+      }
+      grid(m,20,17,at,1,1)
+    },twist)
+  }
+  // The thin ledges return to the brick core and close both shoulders.
+  lathe(blue,0,0,[[6.81,20.392],[6.922,20.416],[6.922,20.472]],1280)
+  cells(20.472,20.946,6.922,7.004,64,PI/64,patterned,.28)
+  lathe(ivory,0,0,[[7.004,20.946],[7.043,20.966],[7.043,20.993]],1280)
+  cells(20.993,21.404,7.043,7.197,64,0,mosaic,.25)
+  lathe(blue,0,0,[[7.197,21.404],[7.204,21.446],[6.83,21.446]],1280)
   // The section rounds out below the equator and then curves up to the finial.
   const profile=t=>{
     const a=Math.max(0,(t-.265)/.735)*PI*.5
@@ -194,11 +195,11 @@ export function build({mat}){
   // continues to the valley without being stretched by the steep sides.
   const azure=material('timurid',1,{roughness:.34,metalness:.016})
   around(64,()=>{
-    const shade=azure(0xfffefa,.965+rnd()*.072)
+    const shade=azure(0xfffefa,.959+rnd()*.088)
     grid(shade,24,114,(u,v)=>{
       const [r,y]=profile(v),phi=PI*(u-.5)
-      return polar(tau*.5*sin(phi)/64,y,r*(1-.043*(1-cos(phi))))
-    },1,11)
+      return polar(tau*.5*sin(phi)/64,y,r*(1-.043*(1-cos(phi))*Math.min(1,v*26)))
+    },1,9)
   })
   lathe(gold,0,0,[[.25,33.283],[.299,33.351],[.096,33.439],[.161,33.572],[.057,33.727],[.042,33.91],[0,34]],24)
   return finish()

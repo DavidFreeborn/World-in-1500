@@ -73,21 +73,29 @@ export function build({mat}){
     const reveal=(x,y)=>outer?sqrt((R*shrink(y))**2-x*x):depth
     const reach=outer?r*sin(ang):1.111
     for(const k of [-1,1]){
-      const top=x=>outer?6.32:4.688+1.007*sqrt(Math.max(0,1-abs(x/1.111)**1.42))
-      const wall=(a,b,low,high)=>{
-        grid(earth,8,22,(u,v,ix,iy)=>{
-          const x=k*mix(a,b,k>0?u:1-u),y=mix(low(x),high(x),v)
-          return [x,y,reveal(x,y),.99-.08*(iy%2)]
-        },b-a,4)
-      }
-      wall(w,reach,()=>.002,top)
-      wall(0,w,apex,top)
-      const front=(x,y)=>[k*x,y,reveal(x,y)+.009]
+      // Ruled spandrel. Both edges use the same stations as the
+      // corresponding soffits, including the vertical tangent at the jamb.
+      // The back arch used to approximate the outer one with eight chords.
+      const n=32,across=14
+      grid(earth,n,across,(u,v)=>{
+        const t=k>0?u:1-u
+        const a=t*PI/2,lo=w*sin(a),hi=reach*sin(a)
+        const top=outer?6.32:4.688+1.008*sqrt(Math.max(0,1-sin(a)**1.42))
+        const x=mix(lo,hi,v),y=mix(apex(lo),top,v)
+        return [k*x,y,reveal(x,y)]
+      },reach,1.43)
+      // Share the diagonal edge vertex for vertex, including after quantisation.
+      grid(earth,across,10,(u,v)=>{
+        const x=mix(w,reach,k>0?u:1-u)
+        const y=mix(-.01,mix(h-rise,outer?6.32:4.688,(x-w)/(reach-w)),v)
+        return [k*x,y,reveal(x,y)]
+      },reach-w,h-rise)
+      const front=(x,y)=>[k*x,y,reveal(x,y)]
       const ys=h-rise
       const quad=(m,a,b,c,d)=>k>0?face(m,a,b,c,d):face(m,d,c,b,a)
       quad(arch,front(w,.01),front(w,ys),[k*w,ys,rear],[k*w,.01,rear])
-      for(let j=0;j<15;j++){
-        const a=j*PI/30,b=(j+1)*PI/30
+      for(let j=0;j<n;j++){
+        const a=j*PI/(2*n),b=(j+1)*PI/(2*n)
         const xa=w*sin(a),xb=w*sin(b),ya=apex(xa),yb=apex(xb)
         quad(arch,[k*xa,ya,rear],[k*xb,yb,rear],front(xb,yb),front(xa,ya))
         const pt=(v,t)=>{
@@ -98,7 +106,8 @@ export function build({mat}){
       }
       for(let i=0;i<36;i++){
         const h0=i*ys/36,h1=(i+1)*ys/36-.006
-        quad(brick(h0),front(w,h0),front(w+.14,h0),front(w+.14,h1),front(w,h1))
+        const trim=(x,y)=>[k*x,y,reveal(x,y)+.016]
+        quad(brick(h0),trim(w,h0),trim(w+.14,h0),trim(w+.14,h1),trim(w,h1))
       }
     }
   }
@@ -112,7 +121,7 @@ export function build({mat}){
       face(arch,p((i+1)*PI/9),p(i*PI/9),[cx,y+.507,6.429])
     }
   }
-  box(shadow,0,2.27,5.854,1.615,4.39,.058)
+  box(shadow,0,2.265,5.828,1.639,4.47,.104)
   for(let j=0;j<12;j++){
     const x=(j-5.5)*.128,h=3.268+.82*sqrt(1-abs(x/.785)**1.42)
     box(plank(0x77462a,.79+rnd()*.24),x,.31+h*.5,5.891,.125,h,.045)

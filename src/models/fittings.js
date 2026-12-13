@@ -37,5 +37,25 @@ export function fittings(grid,orb){
     }
     orb(heart,x,y,z+r*.077,r*.201,r*.201,r*.145,fine?20:10,fine?10:4)
   }
-  return {ring,pull,rosette}
+  // Shallow chased petals on a continuous gilt panel. Turn both edges
+  // down into the plate and ease the centre line into a narrow groove.
+  function chased(m,heart,x,y,z,r,n,angle=0,fine=false){
+    const length=[0,.16,.32,.53,.71,.844,.933,.981,1]
+    const profile=fine?[0,.48,.66,.71,.9,.52,.9,.71,.66,.48,0]:[0,.64,.9,.49,.9,.64,0]
+    for(let i=0;i<n;i++){
+      const a=angle+tau*i/n
+      grid(m,length.length-1,profile.length-1,(u,v,j,k)=>{
+        const t=length[j],b=sin(t*PI)**.54
+        const s=.123+.867*t
+        const w=(2*v-1)*b*(.48+.812*t)*2.218/n
+        const height=.128*b*profile[k]-.009
+        return [x+r*(s*cos(a)-w*sin(a)),y+r*(s*sin(a)+w*cos(a)),z+r*height,
+           .876+.138*profile[k]+.054*b]
+      },r,r*3.5/n)
+    }
+    const q=fine?28:16
+    ring(heart,x,y,z+.029*r,.185*r,.046*r,q,6)
+    orb(m,x,y,z+.028*r,.155*r,.155*r,.08*r,q,6)
+  }
+  return {ring,pull,rosette,chased}
 }

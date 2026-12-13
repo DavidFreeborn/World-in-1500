@@ -1,14 +1,15 @@
 // Octagonal Kaibao Temple pagoda. Door and bay dimensions of the first
 // twelve levels follow the 1923 survey in the 1932 Yingzao Xueshe journal.
+import {votive} from './votive.js'
 import {atelier,PI,abs,sin,cos,round} from './carving.js'
 
 export function build({mat}){
-  const {material,rnd,around,local,box,rod,orb,face,grid,lathe,rect,boss,finish}=atelier(mat,1049)
-  const glaze=material('tile',1.375,{roughness:.32,metalness:.04})
-  const moulded=material('song',1,{roughness:.434,metalness:.012})
+  const {material,rnd,around,local,box,rod,orb,face,grid,lathe,rect,finish}=atelier(mat,1049)
+  const glaze=material('tile',1.375,{roughness:.56,metalness:.04})
+  const moulded=material('song',1,{roughness:.536,metalness:.012})
   const bronze=material('bronze',2,{roughness:.43,metalness:.52})
-  const dark=glaze(0x3e3030),brown=glaze(0x784d3b),green=glaze(0x46695b),black=glaze(0x1c1718)
-  const umber=glaze(0x5e4032),ochre=glaze(0xc48d46),edge=glaze(0x9d6547),gold=glaze(0xe4ad57)
+  const dark=glaze(0x3e3030),brown=glaze(0x784d3b),green=glaze(0x536153),black=glaze(0x1c1718)
+  const umber=glaze(0x5e4032),ochre=glaze(0x986c42),edge=glaze(0x8b6145)
   const brass=bronze(0xa26a3d),bell=bronze(0x544032)
   const kiln=()=>glaze([0x6c453b,0x77513f,0x64443c,0x715448,0x735044,0x49645c,0x896549,0x4d514b,0x65413b][Math.floor(rnd()*9)],1.04+.282*rnd())
   const t=Math.tan(PI/8)
@@ -23,86 +24,58 @@ export function build({mat}){
     const point=(s,r,y)=>[s*r*t,y,r]
     face(m,point(-1,r,y),point(1,r,y),point(1,top,y+h),point(-1,top,y+h))
   }
+  const image=material('votive',1,{roughness:.55})
   function bracket(x,y,r){
     local(0,x,y,r,()=>{
-      box(umber,0,.084,.094,.242,.171,.259,.31,.273)
-      box(edge,0,.194,.127,.463,.081,.194)
-      box(green,0,.248,.182,.127,.165,.499,.193,.482)
-      for(const k of [-1,1]){
-        box(brown,k*.168,.282,.143,.119,.128,.167,.181,.21)
-        box(edge,k*.133,.46,.436,.086,.091,.121,.147,.164)
+      // The ceramic corbels imitate cut wood. Taper stepped ends into
+      // the crosspiece and seat each bearing block on the course below.
+      function arm(m,z,y,w,d,h){
+        const p=[[.58,0],[.58,.19],[.67,.21],[.74,.29],[.77,.46],[.86,.46],[.88,.62],[.99,.65],[1,1]]
+        for(const sign of [-1,1])for(let i=1;i<p.length;i++){
+          const at=(j,a,b)=>[sign*w*p[j][0]*a,y+h*p[j][1],z+b*d]
+          const j=i-1
+          for(const k of [1,-1]){
+            const pts=[at(j,0,k),at(j,1,k),at(i,1,k),at(i,0,k)]
+            face(m,...(sign===k?pts:pts.reverse()))
+          }
+          const pts=[at(j,1,1),at(j,1,-1),at(i,1,-1),at(i,1,1)]
+          face(m,...(sign>0?pts:pts.reverse()))
+        }
+        face(m,[-w,y+h,z+d],[w,y+h,z+d],[w,y+h,z-d],[-w,y+h,z-d])
       }
-      box(umber,0,.369,.396,.42,.096,.199)
-      box(green,0,.418,.267,.154,.134,.615)
-      box(brown,0,.51,.502,.539,.085,.161)
+      box(umber,0,.075,.113,.193,.15,.254,.315,.287)
+      box(edge,0,.151,.13,.318,.026,.289)
+      arm(brown,.135,.164,.259,.094,.109)
+      box(green,0,.245,.205,.126,.153,.513,.162,.534)
+      for(const sign of [-1,1]){
+        box(umber,sign*.172,.304,.128,.095,.07,.134,.142,.207)
+        box(ochre,sign*.172,.34,.138,.141,.012,.196)
+      }
+      arm(edge,.394,.315,.251,.105,.106)
+      box(green,0,.398,.256,.125,.103,.638)
+      box(brown,0,.496,.499,.404,.095,.188,.504,.211)
+      box(umber,0,.563,.504,.513,.047,.22)
     })
   }
   function niche(y,z,h,detail){
     local(0,0,y,z,()=>{
-      // The panel steps in under the glazed hood. Its sill clears the
-      // projecting ledge, which hides the first courses of every upper floor.
-      const r=.29*h
-      const arch=(m,w,base,spring,depth,rise)=>{
-        grid(m,12,1,(u,v)=>{
-          const a=PI*u
-          return [-w*h*cos(a),h*(base+v*(spring-base+rise*sin(a))),depth]
-        },w*h*2,h)
-      }
-      box(edge,0,.367*h,.01,2*r,.733*h,.093)
+      box(edge,0,.426*h,.009,.526*h,.846*h,.089)
+      // The stepped hood runs back into the tower. A single integral
+      // die replaces overlapping spheres, rods and a conical body.
       for(let j=0;j<4;j++){
-        const width=r*(1-j*.202)
-        box(ochre,0,h*(.758+j*.059),.011,2*width,h*.062,.091)
-        box(umber,0,h*(.792+j*.059),.051,2*width,h*.014,.063)
+        const width=.273*h*(1-j*.197)
+        box(brown,0,h*(.843+j*.039),.028,2*width,.041*h,.136)
+        box(edge,0,h*(.859+j*.039),.047,2*width+.017,h*.009,.119)
       }
-      for(const s of [-1,1]){
-        box(ochre,s*.238*h,.376*h,.068,h*.058,h*.711,.049)
-        box(gold,s*.243*h,.38*h,.092,h*.016,h*.637,.017)
+      for(const sign of [-1,1]){
+        box(umber,sign*.239*h,.436*h,.057,h*.043,h*.801,.046)
+        box(ochre,sign*.241*h,.435*h,.079,h*.011,h*.787,.014)
       }
-      arch(ochre,.222,.032,.585,.071,.221)
-      arch(gold,.184,.074,.573,.078,.196)
-      arch(umber,.165,.078,.573,.088,.172)
-      const body=detail?24:15
-      orb(ochre,0,.578*h,.092,.129*h,.137*h,.024*h,body,9)
-      orb(edge,0,.578*h,.105,.114*h,.122*h,.019*h,body,4)
-      // Standing figure. The profile widens again towards the hem.
-      lathe(ochre,0,.126,[[.111*h,.126*h],[.109*h,.161*h],[.075*h,.323*h],[.107*h,.439*h],[.059*h,.488*h],[.045*h,.519*h]],body)
-      orb(umber,0,.607*h,.143,.063*h,.058*h,.061*h,body,4)
-      orb(umber,0,.657*h,.148,.029*h,.025*h,.031*h,7,3)
-      orb(gold,0,.565*h,.166,.055*h,.067*h,.055*h,body,detail?14:8)
-      for(const s of [-1,1]){
-        const arm=[s*.117*h,.302*h,.189]
-        rod(ochre,[s*.084*h,.434*h,.143],arm,.039*h,.044*h,6)
-        rod(gold,arm,[s*.022*h,.37*h,.126+.106*h],.028*h,.016*h,6)
-        if(detail){
-          orb(gold,s*.054*h,.551*h,.163,.011*h,.029*h,.013*h,11,6)
-          rod(umber,[s*.009*h,.571*h,.166+.054*h],[s*.034*h,.566*h,.166+.043*h],.004,.003,4)
-          orb(gold,s*.02*h,.373*h,.126+.112*h,.018*h,.022*h,.019*h,6,3)
-          for(let i=0;i<2;i++){
-            const k=i*.038
-            rod(gold,[s*(.09-k)*h,.145*h,.126+(.065+k)*h],[s*(.055-k)*h,.313*h,.126+(.056+k*.6)*h],.009,.004,5)
-          }
-        }
-      }
-      if(detail){
-        for(let i=0;i<5;i++){
-          const height=(.404+.026*i)*h
-          grid(ochre,24,4,(u,v)=>{
-            const theta=PI*(u-.5),d=.080*h*sin(theta),b=.008*h*sin(v*PI)
-            return [d,height-.081*h*cos(theta)+.018*h*v,.126+(.068*h+b)*cos(theta)]
-          },.15*h,.026*h)
-        }
-        orb(ochre,0,.552*h,.166+.054*h,.009*h,.017*h,.009*h,12,7)
-        rod(edge,[-.014*h,.532*h,.166+.046*h],[.014*h,.532*h,.166+.046*h],.003,.003,5)
-        for(let i=-4;i<=4;i++){
-          const a=i*PI/8
-          orb(gold,.137*h*sin(a),(.575+.147*cos(a))*h,.106,.011*h,.011*h,.012*h,5,3)
-        }
-      }
-      box(ochre,0,.089*h,.131,.329*h,.077*h,.221,.232*h,.181)
-      for(let i=-2;i<=2;i++){
-        const x=i*h*.061
-        boss(gold,[[x+.03*h,.09*h],[x,.133*h],[x-.03*h,.09*h],[x,.064*h]],.239,.016)
-      }
+      const die=image(0xfff6e3,.965+.067*rnd())
+      grid(die,detail?90:38,detail?168:72,(u,v)=>[
+         (u-.5)*.436*h,(.028+.799*v)*h,.052+h*votive(u,v)
+      ],1,1)
+      box(ochre,0,.026*h,.053,.557*h,.049*h,.16,.534*h,.127)
     })
   }
   function opening(y,z,w,h,open){
@@ -163,7 +136,7 @@ export function build({mat}){
         const x=(a+.5-n*.5)*w/n,cy=y+(h+shelf)*(b+.5)/m
         const l=w/n-.008,k=(h+shelf)/m-.007
         const die=abs(x)<.51?0:Math.floor(rnd()*4)
-        const panel=moulded([0xe5d5c1,0xe6e8d2,0xffe8cf,0xb3d9d4,0xe6dece][Math.floor(rnd()*5)],.91+rnd()*.27)
+        const panel=moulded([0xe5d5c1,0xd5cebc,0xe6d7c9,0xbfc9bb,0xe6dece][Math.floor(rnd()*5)],.91+rnd()*.27)
         const u=(die%2)*.5+.001,v=Math.floor(die/2)*.5+.001
         // Sloped arrises carry the glaze back to the joint. The moulded
         // face clears the rear wall and sits behind the aperture frames.

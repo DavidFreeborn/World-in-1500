@@ -215,14 +215,14 @@ export function build({mat}) {
       const at=point((i+(high?0:.5))*PI/4+twist)
       const length=(high?1.76:1.04)+.06*noise()
       const reach=(high?1.646:1.402)+.047*noise()
-      surface(major?12:high?10:8,major?10:high?8:6,(u,v)=>{
+      surface(major?14:high?10:8,major?17:high?12:10,(u,v)=>{
         const a=u*TAU, w=sin(a), c=cos(a)
         const t=Math.max(0,(v-.72)/.28), fan=Math.sin(PI*v)
         const lobe=(.16+.89*fan**.68)*(1+.174*sin(5.5*PI*v))
-        const x=(high?.392:.353)*w*lobe*(1-t**5)
+        const x=(high?.392:.353)*w*lobe*Math.sqrt(Math.max(0,1-t**3))
         const y=-2.306+length*(v-.184*t*t)-.157*w*w*fan
         const spine=(.145*Math.max(0,c)**14+.062*Math.sin(a)**12)*fan
-        const d=.916+(reach-.916)*(.64*v+.227*v*v+.13*sin(PI*.72*t))+(.027+.088*fan)*c*(1-t**6)+spine
+        const d=.916+(reach-.916)*(.64*v+.227*v*v+.13*sin(PI*.72*t))+(.027+.088*fan)*c*Math.sqrt(Math.max(0,1-t**4))+spine
         return at(x,y,d)
       },high?edge:ivory,.94*r,length*r)
     }

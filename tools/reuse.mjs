@@ -30,7 +30,7 @@ try{
  await ready('aksum')
  assert.equal(await p.evaluate(()=>window.initial===document.querySelector('.stage canvas')),true)
  assert.equal(await p.locator('.stage .measuring').count(),0)
- for(const file of ['models/aksum.bin','models/person-aksum.bin','textures/clouds.webp','textures/stone.webp','textures/patina.webp']){
+ for(const file of ['models/aksum.bin','models/person-aksum.bin','textures/clouds.webp','textures/granite.webp','textures/granite-n.webp','textures/patina.webp']){
    assert.equal(requests.filter(x=>x===file).length,1,file)
  }
  // A deliberate hover warms just the neighbouring visit. The current

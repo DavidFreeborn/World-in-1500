@@ -73,8 +73,9 @@ test('The two Byzantine domes use different profiles and share the masonry palet
  }
 })
 
-test('The two glazes have matching colour and relief at full resolution',async()=>{
- for(const [id,kind,w,h] of [['kaifeng','song',1536,768],['samarkand','timurid',768,1152]]){
+test('The five glazed finishes have matching colour and relief at full resolution',async()=>{
+ for(const [id,kind,w,h] of [['kaifeng','song',1536,768],['samarkand','timurid',768,1152],
+   ['samarkand','girih',1024,1024],['samarkand','banai',896,896],['kaifeng','votive',576,1056]]){
    assert.ok(header(id).parts.some(p=>p.kind===kind))
    for(const suffix of ['','-n']){
      const {width,height}=await sharp('public/textures/'+kind+suffix+'.webp').metadata()

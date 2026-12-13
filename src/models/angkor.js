@@ -208,7 +208,11 @@ export function build({mat}){
   // The ridged, curling border of a pediment projects in front of its
   // relief field. Small pointed antefixes follow both sloping edges.
   function pediment(w,y,z,h,rich,spire=false){
-    const n=rich?16:8
+    const ornament=rich&&!spire
+    const n=ornament?28:rich?16:8
+    // The field is shared at several pitches. Its placement records
+    // the ratio of the base to the rise for the carved close view.
+    const study=ornament?place('tympanum',Math.round(100*w/h),0,y,z,h,0xa69c89,w):null
     const P=(k,t,d)=>[k*w*.5*(1-t**1.424)*(1-.226*t),y+h*(t-.107*sin(t*PI*1.824)),z+d]
     const base=spire?.023*h:.119
     for(const k of both){
@@ -221,15 +225,18 @@ export function build({mat}){
         face(dull,q,p,back(p),back(q))
         const t=j/n,[x,v]=P(k,t,0)
         crest.push([x,v,z,h*(.082-.039*t)])
-        if(j%2===0){
-          leaf(grey,x,v,z+base*.07,h*.139,h*(.219-.08*t),base*.99,k*(.951-.786*t),rich?4:2,rich?4:3,k*.053*h)
+        if(j%(ornament?4:2)===0){
+          leaf(grey,x,v,z+base*.07,h*.139,h*(.219-.08*t),base*.99,k*(.951-.786*t),ornament?8:rich?4:2,ornament?8:rich?4:3,k*.053*h)
         }
       }
       crest.push([0,y+1.06*h,z,h*.025])
       ribbon(dull,crest,1.041,rich?6:3)
       ribbon(cream,crest.map(([x,y,z,r])=>[x,y,z+.81*r,r*.401]),1.218,3)
-      scroll(tan,k*w*.474,y+h*.083,z+h*.066,h*.115,k,.169,rich?12:6)
-      if(rich){
+      if(ornament){
+        scroll(study,k*w*.474,y+h*.083,z+h*.066,h*.115,k,.169,10)
+        scroll(study,k*.229*w,y+.283*h,z+.041,.133*h,k,-.811,10)
+      }else scroll(tan,k*w*.474,y+h*.083,z+h*.066,h*.115,k,.169,rich?16:10)
+      if(rich&&!ornament){
         for(let j=0;j<4;j++){
           const t=j/4
           const x=w*(.163+.073*t)*k
@@ -259,8 +266,8 @@ export function build({mat}){
           ribbon(grey,pts,1.369,5)
         }
       }
-      for(let j=0;j<9;j++)leaf(grey,0,y+h*.433,z+.011,h*.171,h*.307,.166,j*2*PI/9,spire?8:4,spire?8:5)
-      orb(tan,0,y+h*.433,z+.046,h*.083,h*.078,.121,9,4)
+      for(let j=0;j<9;j++)leaf(study||grey,0,y+h*.421,z+.011,h*.171,h*.301,.136,j*2*PI/9,spire?8:4,spire?8:5)
+      orb(study||tan,0,y+h*.421,z+.046,h*.083,h*.078,.121,9,4)
       for(let k=-4;k<=4;k++)leaf(cream,k*w*.107,y-.168*b,z+.052*w,.098*w,b*.847,.048,PI,4,3)
     }else flower(grey,0,y+h*.414,z+.003,h*.273,7)
   }

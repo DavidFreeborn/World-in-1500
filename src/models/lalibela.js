@@ -473,7 +473,7 @@ function court(mat){
       for(const [x,h,w,l,d] of cavities[k]){
         if(abs(s-x)>w*1.57||abs(y-h)>l*1.58)continue
         const t=(abs((s-x)/w)**3.7+abs((y-h)/l)**3.7)**(1/3.7)
-        depth=max(depth,d*smooth(clamp((1.173-t+.098*noise(s*3.2,y*2.88))/.438)))
+        depth=max(depth,d*smooth(clamp((1.173-t+.075*noise(s*3.2,y*2.88))/.293)))
       }
       return depth
     }
@@ -482,17 +482,20 @@ function court(mat){
       const chip=noise(q*3.275,y*2.7),crack=noise(q*2.06,y*.362)
       const irregular=noise(q*.583,y*.438),strata=noise(q*.311,y*1.716)
       const c=recess(s,y)
-      const d=.223*irregular+.068*chip+.067*crack+.078*strata+.141*sin(2.9*v)+.082*sin(q*2.649+noise(q*.34,y*.22))
+      const split=abs(noise(q*1.23+.07*y,y*.315)+.086*chip)
+      const bedding=noise(q*.41,y*3.39+.19*crack)
+      const d=.157*irregular+.061*chip+.101*crack+.064*strata+.141*sin(2.9*v)
+        +.055*bedding+.057*smooth(clamp((.105-split)/.094))+.029*noise(q*4.2,y*5.23)
       const shore=smooth(clamp((edge-abs(s))/1.796))
       const r=edge+shore*(c+d)
-      const tone=(1+.122*chip+.169*crack+.119*strata+.164*irregular)*(.67+.33*v)
-      return world(s,y,r,tone/(1+4.512*c))
+      const tone=(1+.122*chip+.169*crack+.119*strata+.164*irregular)*(.881+.17*v)
+      return world(s,y,r,tone/(1+1.762*c))
     }
-    W.grid(138,76,(u,v)=>{
+    W.grid(276,152,(u,v)=>{
       const s=mix(edge,-edge,u),y=mix(-.06,lip(s),v)
       return bank(s,y,v)
-    },cliff,k%2?0:2,k===0?(i,j)=>i>63&&i<=75&&j<=17:null)
-    W.grid(138,18,(u,v)=>{
+    },cliff,k%2?0:2,k===0?(i,j)=>i>126&&i<=150&&j<=34:null)
+    W.grid(276,18,(u,v)=>{
       const s=mix(edge,-edge,u)
       const a=bank(s,lip(s),1)
       const t=v**1.8
@@ -502,7 +505,7 @@ function court(mat){
       const h=smooth(clamp((dist-12.94)/2.751))
       return [x,mix(top(x,z),12.05,h)+mix(a[1]-top(a[0],a[2]),0,smooth(clamp(v*3))),z,
         .913+.221*noise(.415*x,.396*z)+.131*noise(x*3.76,z*3.22)]
-    },rim,k===0?(i,j)=>i>65&&i<=73&&j>=16:null)
+    },rim,k===0?(i,j)=>i>130&&i<=146&&j>=16:null)
   }
   // The west approach is documented. The length, grade and section
   // of the trench and its covered passage in 1500 are estimates.

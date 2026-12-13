@@ -31,7 +31,7 @@ The 3D view shows the two columns at the temple entrance with their heads, tongu
 
 The spiral on the cheek of the displaced head matches a carving on the eastern column. The model restores this detail on both columns. The date when the fragments broke away is unknown.
 
-The two heads at the foot of the stair are separate sculptures. The lower jaws, heavy brows and broad coils on the cheeks follow a [photograph taken beside the stairs](https://commons.wikimedia.org/wiki/File:Head_of_serpent_column.jpg). The shape of the lips, the worn edges of the teeth and the depth of the eye sockets are estimates.
+The two heads at the foot of the stair are separate sculptures. The lower jaws, heavy brows and broad coils on the cheeks follow a [photograph taken beside the stairs](https://commons.wikimedia.org/wiki/File:Head_of_serpent_column.jpg). A [side view from 1986](https://commons.wikimedia.org/wiki/File:Chich%C3%A9n_Itz%C3%A1_1986_15.jpg) shows rows of overlapping scales and an oval eye. The model gives the lower heads shorter tongues and the upper pair a longer projecting slab. The precise outlines, depth of the cuts and extent of wear on each head are uncertain.
 
 ## Plaster and colour
 

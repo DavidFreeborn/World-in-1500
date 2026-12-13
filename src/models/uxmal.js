@@ -133,39 +133,61 @@ export function build({mat}){
  let direction=0
  function mask(x,y,z,k=1){
    art.local(direction*Math.PI/2,0,0,0,()=>art.local(0,x,y,z,()=>{
-     const detail=direction===0,seed=age()*30
-     const {line,boss,ring,carve}=relief(art.grid,stonework(stone()),0,0,0,.758*k,.741*k,
-       detail?39:18,detail?36:17,.143,seed)
-     for(const s of [-1,1]){
-       boss(s*.165,.092,.166,.214,.144,.022,0,3.4)
-       boss(.369*s,.26,.089,.168,.151,.04,0,4.8)
-       line([[s*.061,.27],[s*.165,.294],[s*.236,.259],[s*.297,.18]],.035,.183,.044)
-       ring(.153*s,.117,.108,.077,.184,.038,.027)
-       boss(s*.163,.101,.052,.046,.172,.033)
-       line([[s*.29,.32],[s*.407,.32],[s*.402,.232],[s*.364,.226]],.027,.188,.03)
-       line([[s*.086,-.064],[s*.222,-.104],[s*.267,-.201],[s*.269,-.255]],.038,.158,.053)
-       boss(s*.335,-.156,.109,.193,.123,.054,0,4.7)
-       ring(s*.337,-.135,.068,.091,.169,.03,.026)
-       boss(s*.342,-.128,.03,.041,.162,.026)
-       line([[s*.426,-.294],[s*.346,-.298],[s*.331,-.364],[s*.383,-.369]],.022,.156,.047)
-       line([[s*.28,-.245],[s*.157,-.287],[0,-.251]],.041,.164,.046)
-       for(let i=0;i<3;i++)boss(s*(.042+i*.069),-.307,.03,.058,.154,.037,0,3.6)
-       line([[0,-.377],[s*.112,-.364],[s*.264,-.396]],.038,.131,.042)
+     const detail=direction===0&&(Math.abs(x)<16.84||Math.abs(x)>47.16),seed=age()*30,shade=stonework(stone())
+     const depth=.107+.013*age()
+     const {line,stamp,carve}=relief(art.grid,shade,0,0,0,.742*k,.701*k,
+       detail?32:19,18,depth,seed)
+     carve(.0057,-.14)
+     // Pieces are set in vertical strips, with separate tenoned stone
+     // blocks framing the circular ear openings and each hooded eye.
+     const slab=(x,y,w,h,z,e=6,a=0)=>stamp(x,y,w,h,
+       detail?[[1,.074,.602],[.985,z-.02,.835],[.857,z],[0,z+.002]]:
+       [[1,.074,.602],[.894,z],[0,z+.002]],a,e,1,detail?11:6)
+     const hollow=(x,y,w,h,z,outer,inner)=>{
+       stamp(x,y,w,h,[[1,.104,.723],[.94,z-.012],[.87,z],[.56,z+.001],
+         [.475,z-.012,.859],[.43,inner,.397],[0,inner,.311]],0,outer,1,detail?15:7)
      }
-     boss(0,.257,.066,.14,.183,.047,0,3)
-     for(let j=-1;j<=1;j++)line([[j*.031,.374],[j*.035,.428]],.023,.189,.067)
-     carve(.0048,-.164)
-     // The projecting block turns out and up. Some tips are worn short.
-     const broken=age()>.81
-     const n=detail?15:9,h=detail?15:8
-     art.grid(stonework(age()>.34?0xd4c5ac:0xc4b79c),n,h,(u,t)=>{
-       const a=t*Math.PI*(broken?.763:1.186),f=2*Math.PI*u
-       const r=(.089-.014*t)*(1+.115*Math.sin(f*4+.76*a))*(1-t**18)
-       const x=r*Math.cos(f)*(1+.08*Math.sin(12*t+3*f)),dy=-.129*Math.sin(a)+.053
-       const z=.168+.12*(1-Math.cos(a))
-       return [x*k,dy*k+r*Math.sin(a)*Math.sin(f),z+r*Math.cos(a)*Math.sin(f),
-         .974+.071*Math.sin(5*a+seed)-.082*Math.sin(3*f)]
-     },.49,.52)
+     for(const s of [-1,1]){
+       const x=s*.351
+       slab(x,.219,.123,.238,.148)
+       slab(x,-.253,.126,.194,.135)
+       // A raised quadrangular boss with the characteristic dark socket.
+       hollow(x,-.045,.121,.151,.217,7.6,.142)
+       const eyeX=s*.137
+       slab(eyeX,-.062,.136,.292,.143,5)
+       slab(eyeX,.122,.123,.085,.193,2.44)
+       line([[s*.059,.176],[s*.081,.113],[s*.169,.099],[s*.213,.139],[s*.211,.179]],.021,.155,.056)
+       line([[s*.041,.197],[s*.116,.235],[s*.222,.208],[s*.263,.163]],.055,.186,.071)
+       slab(s*.169,.321,.167,.091,.208,5.5,.093*s)
+       if(detail){
+         // A band of layered, stepped scrolls abuts the projecting boss.
+         line([[s*.202,.147],[s*.235,.182],[s*.254,.241],[s*.318,.292],
+           [s*.371,.278],[s*.397,.233],[s*.389,.182],[s*.329,.169],[s*.324,.208],[s*.359,.215]],.017,.174,.032)
+         line([[s*.261,-.172],[s*.254,-.253],[s*.348,-.293],[s*.367,-.339],[s*.318,-.391],[s*.282,-.364]],.018,.159,.044)
+         for(let j=0;j<4;j++){
+           const x=s*(.069+.057*j)
+           line([[x,.302,.691],[x+s*.002,.361]],.012,.193,.042)
+         }
+         line([[s*.063,-.129],[s*.129,-.162],[s*.254,-.152]],.015,.153,.039)
+       }
+       slab(s*.131,-.272,.133,.101,.164,6.14,.091*s)
+       for(let i=0;i<(detail?3:1);i++)slab(s*(.053+.077*i),-.253,.029,.067,.187,4)
+       line([[0,-.391],[s*.14,-.396],[s*.234,-.379],[s*.289,-.338]],.042,.168,.041)
+     }
+     slab(0,.063,.079,.289,.202)
+     if(detail)for(let j=-1;j<=1;j++)slab(j*.042,.395,.02,.061,.241)
+     // A broad, sharply turned J-shaped nose, sometimes broken short.
+     const broken=age()>.797
+     const n=detail?19:9,h=detail?19:8
+     const power=(a,e)=>Math.sign(a)*Math.abs(a)**e
+     art.grid(stonework(age()>.34?0xcfc0a8:0xc1b395),n,h,(u,t)=>{
+       const a=-.036+t*Math.PI*(broken?.683:1.135),f=2*Math.PI*u
+       const wear=.0041*Math.sin(7*f+seed+59*t)+.0047*Math.cos(16*t-3*f)
+       const r=((.075-.014*t)*(1+.079*Math.cos(f*4+.76*a))+wear)*Math.min(1,12*(1-t))
+       const x=r*power(Math.cos(f),.59),q=r*power(Math.sin(f),.686)
+       const dz=.191+.153*(1-Math.cos(a)),dy=.029-.173*Math.sin(a)
+       return [x*k,dy*k+q*Math.sin(a),dz+q*Math.cos(a),.974+wear*9-.057*Math.sin(3*f)]
+     },.473,.591)
    }))
  }
  // The meanders alternate orientation on either side of the central line.
@@ -182,12 +204,20 @@ export function build({mat}){
  // above the central portal projects ahead of the masks and lattice.
  function lattice(l,r,z){
    const n=Math.round((r-l)/.493),w=(r-l)/n,h=.438
+   const mid=(l+r)*.5,half=(r-l)*.5
    art.local(direction*Math.PI/2,0,0,0,()=>{
      for(let j=0;j<15;j++){
        const count=n+(j%2)
        for(let i=0;i<count;i++){
          const x=l+(i+(j%2?0:.5))*w,y=10.971+j*3.058/14
          const front=.123+.026*age(),d=.274+.066*age()
+         // Skip lattice pieces entirely buried behind the stepped fret
+         // blocks and the central sculpture. Keep the visible perimeter.
+         const iBar=Math.round((Math.abs(x-mid)-2.16)/3.976)
+         const dx=Math.abs(x-mid)-2.16-iBar*3.976
+         const fret=iBar>=0&&iBar*3.976+2.827<half&&Math.abs(dx)<.521&&Math.abs(Math.abs(y-12.5)-.865)<.516
+         const panel=direction===0&&Math.abs(mid)<.01&&Math.abs(x)<1.837&&Math.abs(y-12.5)<1.461
+         if(fret||panel)continue
          // Pierced diamond blocks share an edge on the diagonal. The
          // upright faces of the openings recede to the backing stones.
          art.grid(stonework(stone(),.83+.143*age()),4,2,(u,v)=>{
@@ -203,14 +233,17 @@ export function build({mat}){
  function court(x,z){
    // A seated person, flanked by the two ends of the serpent throne.
    // Incised bands, stepped framing and superposed plumes share a backing.
-   const {line,boss,ring,carve}=relief(art.grid,stonework(0xdac39b),x,12.5,z+.167,4.37,3.49,238,212,.031,17)
+   const reliefStone=stonework(0xd1bb99),start=reliefStone.data.p.length
+   const {line,boss,ring,stamp,carve}=relief(art.grid,reliefStone,x,12.5,z+.167,4.37,3.49,238,212,.031,17)
    for(const s of [-1,1]){
-     for(let i=0;i<6;i++){
-       const y=i*.081-.258,w=.23+i*.039
+     for(let i=0;i<7;i++){
+       const y=i*.079-.323,w=.211+i*.04
        line([[s*.098,y],[s*w,y+.014]],.028,.075,.072)
        line([[s*.14,y+.011],[s*w,y+.023]],.009,.146,.046)
        boss(s*w,y,.044,.035,.101,.095,0,7)
        boss(s*w,y,.022,.015,.192,.043,0,6)
+       stamp(s*(w+.008),y+.005,.015,.013,[[1,.149],[.867,.224],[.712,.237],[.413,.239],[.311,.218,.59],[0,.213,.431]],0,3.6,1,14)
+       line([[s*(w-.015),y-.018],[s*(w+.024),y-.022],[s*(w+.036),y-.006]],.0033,.197,.022)
      }
      const arc=[]
      for(let i=0;i<=20;i++){
@@ -219,7 +252,7 @@ export function build({mat}){
      }
      line(arc,.047,.215,.132)
      line(arc,.013,.332,.054)
-     for(let j=0;j<5;j++)boss(s*(.029+j*.027),-.343,.012,.015,.387,.025)
+     for(let j=0;j<5;j++)boss(s*(.018+j*.027),-.343+j*j*.0013,.012,.015,.387,.025)
      boss(.217*s,-.225,.046,.063,.274,.143,.44*s,3.5)
      ring(.225*s,-.201,.018,.014,.394,.026,.008)
      line([[.211*s,-.24],[.273*s,-.239],[.29*s,-.208]],.013,.377,.041)
@@ -230,13 +263,15 @@ export function build({mat}){
      }
      // Plumes fan from the headdress, with rows of short coverts below.
      for(let j=0;j<12;j++){
-       const a=.075+.115*j
+       const a=.049+.107*j
        const p=(t,w)=>[s*t*.87*Math.sin(a),.113+t*Math.cos(a),w]
        line([p(.073,.48),p(.206,1),p(.308,.82),p(.353,.19)],.022,.182,.07)
        line([p(.079,.54),p(.196,.89),p(.327,.31)],.0064,.26,.043)
        line([p(.039,.68),p(.105,.96),p(.178,.23)],.018,.252,.094)
+       line([p(.066,.27),p(.168,.41)],.0055,.312,.043)
      }
    }
+   boss(0,-.263,.122,.063,.214,.147,0,3.82)
    boss(0,-.082,.104,.139,.281,.177,0,2.42)
    for(const s of [-1,1]){
      line([[s*.076,.006,.93],[s*.119,-.091,1],[s*.111,-.134,.815]],.032,.314,.139)
@@ -246,19 +281,89 @@ export function build({mat}){
      ring(.092*s,-.046,.012,.016,.457,.057,.006)
      for(let j=0;j<4;j++)line([[s*(.026+.01*j),-.163],[s*(.023+.009*j),-.178]],.004,.499,.022)
    }
-   for(let j=0;j<3;j++)line([[-.083,-.113+.022*j],[0,-.124+.022*j],[.083,-.113+.022*j]],.009,.426,.057)
-   ring(0,-.101,.019,.023,.481,.039,.009)
-   boss(0,.048,.049,.086,.433,.143,0,2.8)
-   for(const s of [-1,1]){
-     ring(s*.051,.024,.011,.02,.456,.054,.008)
-     line([[s*.009,.061],[s*.026,.065],[s*.044,.057]],.008,.554,.04)
-     line([[s*.012,.049],[s*.03,.043]],.005,.566,.02)
+      // The broad collar has parallel bands and a round medallion with
+   // interlacing strips. The surviving belt has a miniature inverted head.
+   for(let j=0;j<3;j++){
+     const y=-.101+.021*j
+     line([[-.105,y+.037,.39],[-.073,y+.008],[0,y-.009],[.073,y+.008],[.105,y+.037,.39]],.008,.431,.052)
    }
-   line([[0,.072,.51],[0,.039,1]],.011,.556,.052)
-   line([[-.014,.018],[0,.022],[.014,.018]],.005,.526,.049)
-   for(let i=0;i<3;i++)line([[-.075,.1+.021*i],[0,.104+.022*i],[.075,.1+.021*i]],.01,.533,.055)
-   ring(0,.145,.028,.035,.521,.052,.009)
-   carve(.011,-.15)
+   const medal=(y,scale,depth)=>{
+     stamp(0,y,.031*scale,.037*scale,[[1,.31],[.99,depth-.012],[.933,depth],[.739,depth],
+       [.669,depth-.027],[.56,depth-.023],[0,depth-.022]],0,2,1,30)
+     for(const k of [-2,-1,0,1,2]){
+       const v=k*.006*scale,d=Math.sqrt(.019**2*scale*scale-v*v)
+       line([[v,y-d],[v,y+d]],.00235*scale,depth-.015,.011)
+       for(let i=0;i<3;i++){
+         const x=d*(i-1)*.632
+         const bump=(k+i)%2?.006:.014
+         line([[x-.312*d,y+v],[x+.312*d,y+v]],.00243*scale,depth-.013,bump)
+       }
+     }
+   }
+   medal(-.082,1,.529)
+   for(const h of [-.134,-.141,-.152])line([[-.086,h+.006],[0,h],[.086,h+.006]],.0027,.452,.031)
+   stamp(0,-.151,.023,.027,[[1,.321],[.947,.488],[.726,.514],[0,.521]],0,3.12)
+   for(const s of [-1,1]){
+     line([[s*.003,-.155],[s*.011,-.16],[s*.016,-.155]],.0027,.502,.019)
+     ring(s*.053,.029,.012,.015,.433,.082,.0053)
+     ring(s*.052,.016,.006,.008,.454,.052,.0032)
+     for(let i=0;i<4;i++){
+       const dx=i*.009
+       line([[s*(.117-dx),-.093-.012*i,.52],[s*(.103-dx),-.106-.012*i]],.005,.442,.029,.99)
+     }
+   }
+   line([[0,-.158],[0,-.145]],.0035,.505,.029)
+   // The original head has gone. This profile is an interpretation. The
+   // cheeks, lower jaw, brow and plane of the forehead have distinct slopes.
+   const head=[
+     [-.026,.007,.447,.502],[-.021,.024,.432,.541],[-.014,.031,.426,.557],
+     [.008,.039,.424,.56],[.033,.047,.419,.567],[.048,.047,.424,.566],
+     [.059,.046,.426,.566],[.078,.044,.421,.582],[.093,.044,.42,.578],
+     [.113,.04,.42,.565],[.134,.039,.416,.541],[.161,.025,.405,.491]
+   ]
+   const power=(a,e)=>Math.sign(a)*Math.abs(a)**e
+   const half=stonework(0xd0bb9c)
+   art.grid(half,80,52,(u,v)=>{
+     const a=v*(head.length-1),i=Math.min(head.length-2,Math.floor(a))
+     const [y,w,d,front]=head[i].map((p,j)=>p+(head[i+1][j]-p)*(a-i))
+     const f=u*Math.PI*2,dx=w*power(Math.sin(f),.684)
+     const g=.5+.5*power(Math.cos(f),.68)
+     const arch=Math.exp(-(((Math.abs(dx)-.024)/.016)**2+((y-.051)/.011)**2))
+     const weather=.0025*Math.sin(dx*462+y*157)+.0017*Math.cos(dx*142-y*348)
+     return [x+dx*4.37,12.5+y*3.49,z+.167+d+(front-d)*g-g*arch*.019+weather,.972-.19*arch]
+   },1.03,.585)
+   for(const s of [-1,1]){
+     line([[s*.005,.067,.52],[s*.021,.072],[s*.038,.064,.59]],.0046,.549,.036)
+     stamp(s*.021,.051,.014,.0069,[[1,.517],[.972,.555],[.74,.564],[.687,.55,.67],[.492,.558],[0,.565,.87]],.109*s,1.56)
+     line([[.009*s,.047,.38],[.02*s,.043],[.034*s,.046,.31]],.0028,.53,.032)
+     line([[.006*s,.034,.74],[.011*s,.028]],.0039,.545,.042)
+     line([[.008*s,.009,.88],[.016*s,.006,.29]],.0033,.551,.021)
+   }
+   art.grid(half,21,23,(u,v)=>{
+     const k=u*2-1,t=1-v
+     const width=.0057+.0042*(1-t)**2+.0067*t**4
+     const y=.022+v*.068
+     const h=.028+.054*t-.019*t**6
+     return [x+k*4.37*width,12.5+(y+.008*k*k*t**3)*3.49,z+.706+h*(1-Math.abs(k)**2.5),.941+.045*v]
+   },.144,.232)
+   line([[-.016,.006,.14],[-.006,.011],[0,.009,.816],[.006,.011],[.016,.006,.14]],.0039,.548,.029)
+   line([[-.013,.004,.22],[0,.0006],[.013,.004,.22]],.004,.546,.034)
+   for(let i=0;i<3;i++)line([[-.072,.094+.017*i,.866],[0,.103+.018*i],[.072,.094+.017*i,.866]],.008,.527,.061)
+   medal(.139,.84,.604)
+   for(const s of [-1,1])for(let i=0;i<6;i++){
+     const k=.009+i*.009
+     line([[s*k,.102,.345],[s*k,.123-.026*k]],.0033,.568,.027)
+   }
+   carve(.009,-.15)
+   // Metric projection on both faces and cut sides avoids radial streaks
+   // across the large disc and the eyes of the sculpture.
+   for(let j=start;j<reliefStone.data.p.length;j+=3){
+     const {p,uv,colour}=reliefStone.data,u=p[j],v=p[j+1],d=p[j+2]-z
+     uv[2*j/3]=u+.416*d;uv[2*j/3+1]=v+.327*d
+     const wear=.236*Math.sin(12*u+3*v)+.131*Math.cos(48*u-34*v)+.134*Math.sin(121*u+63*v)
+     p[j+2]+=.013*wear-.016*Math.max(0,wear-.117)
+     for(const i of [0,1,2])colour[j+i]*=.984+.223*wear
+   }
  }
  function sculpt(l,r,z,centre=false,side=0){
    direction=side

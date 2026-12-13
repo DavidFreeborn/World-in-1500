@@ -3,7 +3,7 @@ import {figureId} from './sites.js'
 
 export const url=file=>import.meta.env.BASE_URL+file
 const rock={
- zimbabwe:'granite',aksum:'granite',nanmadol:'granite',thanjavur:'granite',
+ zimbabwe:'granite',raqchi:'granite',aksum:'granite',nanmadol:'granite',thanjavur:'granite',
  sanchi:'cutstone',uxmal:'cutstone',andria:'cutstone',borobudur:'granite',
  strasbourg:'cutstone',angkor:'cutstone',trowulan:'fired',gonbad:'fired',
  marrakesh:'fired',gao:'earthwork',moscow:'cutstone',istanbul:'fired'

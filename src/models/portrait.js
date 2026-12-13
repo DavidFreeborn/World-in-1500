@@ -4,6 +4,7 @@
 import {Vector3} from 'three'
 import {atelier,PI,tau,sin,cos,abs,mix,min,max} from './carving.js'
 import {relief} from './stonework.js'
+import {addHand} from './hand.js'
 const sides=[-1,1]
 const sq=x=>x*x
 function between(rows,t){
@@ -243,31 +244,11 @@ export function sculptureGeometry(type,variant,lod){
     })
   }
 
-  function fingers(wrist,k,gesture,scale){
-    // Each finger leaves the metacarpal plane on a different centre
-    // line. The last two joints curl back over the palm or the knee.
-    const [x,y,z]=wrist
-    const circle=gesture==='teach',reach=gesture==='raise'||circle
-    const join=gesture==='prayer',down=gesture==='drop'||gesture==='give'
-    const a=join?k*.18:reach?-k*.091:down?-k*.089:k*1.4
-    const D=[-sin(a),cos(a),0],L=[cos(a),sin(a),0]
-    if(down){D[1]*=-1;D[2]=.261}
-    if(gesture==='give'){L[0]*=-1;D[2]=.489;D[0]=-.25;D[1]=-.84}
-    if(!reach&&!join&&!down){D[2]=.302;L[2]=.114}
-    const p=(u,v,w,r,b=r)=>[x+scale*(u*L[0]+v*D[0]),y+scale*(u*L[1]+v*D[1]),z+scale*(u*L[2]+v*D[2]+w),scale*r,scale*b]
-    if(far){oval(stone,...p(0,.418,0,0).slice(0,3),scale*.34,scale*.39,scale*.251,6);return}
-    tube(stone,[p(0,-.141,-.02,.177,.143),p(0,.111,.008,.199,.124),p(0,.402,.032,.254,.107),p(0,.531,.01,.201,.072),p(0,.554,0,.061,.031)],high?15:7,high?3:1)
-    if(circle){
-      tube(marble,[p(-k*.145,.398,.039,.074),p(-k*.176,.569,.066,.066),
-        p(-k*.246,.67,.092,.058),p(-k*.342,.686,.156,.056),p(-k*.371,.568,.219,.048)],high?11:6,high?4:2)
-    }
-    for(let j=circle?1:0;j<4;j++){
-      const u=k*(j-1.5)*.112,t=[1.044,1.092,1.041,.926][j],q=reach?.123:.046
-      const c=join?0:.052*j,b=reach?.104:-.037
-      tube(marble,[p(u*.916,.396,.038,.071),p(u,.544,.039,.064),p(u*(1+q),.714,.061,.059),p(u*(1+2*q),t-.138,.065+b-c,.051),p(u*(1+2.1*q),t-.043,.084+b-c,.046),p(u*(1+2.1*q),t,.082+b-c,.012)],high?9:5,high?3:1)
-    }
-    tube(stone,[p(-k*.113,.129,.074,.091),p(-k*.219,.242,.086,.091),p(-k*.372,.357,.122,.076),
-      p(-k*.394,.461,.147,.066),p(-k*.387,.537,.202,.058),p(-k*.371,.569,.217,.006)],high?11:6,high?3:1)
+  function fingers(wrist,k,gesture,scale,path){
+    if(far){
+      if(path)tube(marble,[...path,[...wrist,.181*scale]],8,2)
+      oval(stone,wrist[0],wrist[1],wrist[2],scale*.279,scale*.299,scale*.237,6)
+    }else addHand(marble,wrist,k,gesture,scale,high,path,chola)
   }
   function seated(){
     const buddha=type==='buddha',Z=.102
@@ -278,9 +259,12 @@ export function sculptureGeometry(type,variant,lod){
     swell(marble,[[.027,.216,.144,Z+.022,0],[.082,.243,.182,Z+.018,0],[.164,.208,.146,Z+.011,0],
       [.238,.151,.116,Z,0],[.311,.145,.116,Z-.011,0],[.382,.171,.127,Z-.008,0],
       [.467,.199,.134,Z-.012,0],[.517,.213,.115,Z-.022,0],[.551,.167,.098,Z-.026,0],
-      [.581,.087,.08,Z-.023,0],[.657,.073,.08,Z-.009,0],[.703,.063,.071,Z-.012,0]],n,high?4:1,([x,y,z],a,v)=>{
-      const fold=Math.exp(-sq((y-.292)/.047)),t=.032*fold*sin(2*PI*v*4.116)
-      return [x*(1+t),y,z+.007*sin(a*5)*fold,.921+.076*cos(3*a)]
+      [.581,.097,.083,Z-.023,0],[.61,.084,.078,Z-.016,0],[.657,.077,.08,Z-.009,0],[.703,.063,.071,Z-.012,0]],high?56:n,high?6:1,([x,y,z],a,v)=>{
+      const fold=Math.exp(-sq((y-.292)/.047)),t=.022*fold*sin(2*PI*v*4.116)
+      const chest=.012*Math.exp(-sq((abs(x)-.102)/.066)-sq((y-.454)/.061))
+      const navel=.004*Math.exp(-sq(x/.015)-sq((y-.294)/.009))
+      const neck=buddha?.004*Math.exp(-sq((y-.598)/.021))*sin((y-.568)*286):0
+      return [x*(1+t)+neck*sin(a),y,z+.005*sin(a*5)*fold+(chest-navel+neck)*max(0,cos(a)),.953+.06*cos(3*a)]
     })
     for(const k of sides){
       const b=k>0?.019:0
@@ -288,11 +272,15 @@ export function sculptureGeometry(type,variant,lod){
         p(k*(X-.101),.087,.099,.088,.081),p(k*(X-.074),.099,.163,.069,.066),
         p(k*.195,.074+b,.208,.062,.055),p(k*.039,.081+b*2,.228,.043,.039),
         p(-k*.108,.089+b*2,.207,.029,.036)],n,high?5:2)
-      const foot=p(-k*.114,.116+b,.211,0)
-      oval(marble,foot[0],foot[1],foot[2],.091,.037,.043,high?17:7)
-      if(high)for(let i=0;i<5;i++){
-        const dx=(4-i)*.004
-        oval(marble,-k*(.182-dx),.121+b+.005*sin(i),Z+.236-.014*i,.021+dx,.011,.009,8)
+      // The instep crosses the opposite calf and the sole turns
+      // upward. Carry each toe out of the broad ball of the foot.
+      const sole=(x,y,z,r)=>p(-k*x,.102+b*1.82+y,.206+z,r)
+      tube(marble,[sole(.041,-.009,.012,.024),sole(.076,.007,.012,.034),sole(.123,.012,.009,.031),
+        sole(.159,.016,.014,.033),sole(.175,.012,.012,.029),sole(.19,.013,.012,.007)],high?22:9,high?5:1)
+      if(!far)for(let i=0;i<5;i++){
+        const d=.031-.016*i,L=.218-.008*i,r=.0116-.001*i
+        tube(marble,[sole(.141,.016,d,.015),sole(.167,.022,d,.014),sole(.186,.025,d,r),
+          sole(L-.006,.029,d-.002,r),sole(L,.028,d-.004,.003)],high?10:5,high?3:1)
       }
       if(!far)for(let i=0;i<(high?5:2);i++){
         const t=i*.011
@@ -303,19 +291,19 @@ export function sculptureGeometry(type,variant,lod){
       const up=buddha?(k<0&&variant>=3):variant===3||variant===(k<0?1:2)
       const front=buddha&&(variant===5||variant===2||k===1&&!up)
       const down=buddha&&k<0&&(variant===0||variant===1)
-      const hand=turn?p(k*(k<0?.059:.081),k<0?.361:.397,.203,0):
-        up?p(k*.232,.451,.232,0):front?p(k*.071,.19+(k>0?.018:0),.182,0):
-        down?p(k*.272,variant===1?.197:.154,.255,0):p(k*.244,.194,.19,0)
+      const hand=turn?p(k*(k<0?.062:.087),k<0?.361:.397,.211,0):
+        up?p(k*.234,.449,.228,0):front?p(k*.078,.19+(k>0?.024:0),.182,0):
+        down?p(k*.268,variant===1?.197:.174,.267,0):p(k*.239,.205,.201,0)
       const S=up?.312:.276
-      const path=[p(k*.153,.497,-.013,.042),p(k*.18,.488,.006,.064),p(k*.205,.432,.025,.058),
-        p(k*.232,.357,.041,.049),p(k*.248,.296,.071,.041),p(k*(S-.014),.272,.105,.042)]
+      const path=[p(k*.143,.492,-.013,.043),p(k*.181,.487,.006,.063),p(k*.201,.448,.021,.059),
+        p(k*.22,.395,.035,.055),p(k*.235,.343,.049,.046),p(k*.248,.296,.071,.042),p(k*(S-.014),.269,.103,.04)]
       if(turn)path.push(p(k*.223,.287,.147,.04),p(k*.144,.33,.19,.036))
       else if(up)path.push(p(k*.289,.286,.143,.04),p(k*.281,.366,.191,.039))
-      else path.push(p(k*(front?.181:.279),front&&variant===5?.304:.238,.147,.041))
-      path.push([...hand.slice(0,3),.026])
-      tube(marble,path,high?18:9,high?5:2)
-      const gesture=up?(buddha&&variant>=4?'teach':'raise'):down?(variant===1?'give':'drop'):'lap'
-      fingers(hand.slice(0,3),k,gesture,buddha?.128:.103)
+      else if(front)path.push(p(k*.224,.246,.129,.046),p(k*.175,.224,.153,.039))
+      else path.push(p(k*.273,.236,.154,.039))
+      const size=buddha?.139:.119
+      const gesture=up?(buddha&&variant>=4?'teach':'raise'):down?(variant===1?'give':'drop'):chola?'rest':'lap'
+      fingers(hand.slice(0,3),k,gesture,size,path)
       if(chola&&!far){
         for(const q of [.362,.376,.409]){
           const x=k*(.22+.346*(.409-q))
@@ -332,15 +320,16 @@ export function sculptureGeometry(type,variant,lod){
         const y=mix(.164+.023*u,top,t)
         const r=.165+.052*sq((y-.302)/.262)
         const z=.126*Math.sqrt(max(0,1-sq(x/r)))-.021*sq((y-.308)/.241)-.051*sq(max(0,(u-.808)*5.21))
-        const crease=.004*sin(31*t+5*u)
-        return [x,y,Z+z+crease,.926+crease*9]
+        const crease=.004*sin(29*t+5*u+.386*sin(6*t))
+        const tuck=-.044*Math.exp(-sq(t/.17))
+        return [x,y,Z+z+crease+tuck,.926+crease*9]
       },.277,.252)
       for(let i=0;i<(high?6:2);i++){
         const t=.006*i
         tube(i===0?raised:marble,[p(.061,.583-t,.025,.007),p(.081,.533-t,.089,.009),p(.057,.478-t,.119,.012),
           p(-.064,.382-t,.108,.009),p(-.149,.344-t,.026,.003)],high?9:5,high?4:1)
       }
-      for(const q of [.579,.604])band(warm,0,q,Z-.022,.079,.082,.007)
+      for(const q of [.581,.601])band(warm,0,q,Z-.018,.081,.077,.0045)
       portrait(0,.761,Z,.132,.014)
     }else{
       if(!far){
@@ -351,7 +340,19 @@ export function sculptureGeometry(type,variant,lod){
           if(high)chain(j===1?raised:stone,path,23+j*3,.0088)
           else tube(stone,path.map(p=>[...p,.009]),6,2)
         }
-        oval(raised,0,.383,Z+.126,.022,.032,.015)
+        oval(raised,0,.39,Z+.127,.023,.031,.015)
+        if(high){
+          oval(warm,0,.396,Z+.145,.013,.016,.007)
+          for(let j=0;j<11;j++){
+            const a=tau*j/11
+            oval(raised,.021*cos(a),.39+.03*sin(a),Z+.138,.005,.006,.005,9)
+          }
+          for(const k of sides){
+            tube(raised,[p(.027*k,.379,.132,.003),p(.064*k,.397,.129,.004),
+              p(.105*k,.431,.101,.004),p(.136*k,.479,.086,.003)],9,6)
+            oval(marble,.233*k,.384,Z+.087,.014,.026,.008)
+          }
+        }
         for(const q of [.207,.226,.243])band(marble,0,q,Z,.164,.12,.011,0)
         for(let j=-2;j<=2;j++)tube(warm,[p(j*.011,.226,.13,.008),p(j*.017,.19,.169,.008),p(j*.023,.153,.201,.003)],6,3)
       }
@@ -386,13 +387,13 @@ export function sculptureGeometry(type,variant,lod){
       band(raised,foot,.054,Z+.011,.023,.024,.005)
       const raisedHand=indian?k===sign:k<0
       const wrist=raisedHand?p(k*.166,.618,.129,0):p(k*.096,.46,.083,0)
-      tube(stone,[p(k*.088,.641,.002,.03),p(k*.114,.608,.012,.04),p(k*.134,.558,.027,.034),p(k*.158,.514,.038,.028),
-        p(k*.167,.495,.053,.026),raisedHand?p(k*.179,.52,.093,.029):p(k*.136,.477,.082,.028),[...wrist.slice(0,3),.019]],high?17:8,high?5:2)
-      fingers(wrist.slice(0,3),k,raisedHand?'raise':'lap',.084)
+      const limb=[p(k*.088,.641,.002,.03),p(k*.114,.608,.012,.04),p(k*.134,.558,.027,.034),p(k*.158,.514,.038,.028),
+        p(k*.167,.495,.053,.026),raisedHand?p(k*.179,.52,.093,.029):p(k*.136,.477,.082,.025)]
+      fingers(wrist.slice(0,3),k,raisedHand?'raise':'rest',.092,limb)
       if(indian&&variant>=2){
         const outer=p(k*.196,.694,.041,0)
-        tube(stone,[p(k*.103,.629,-.018,.033),p(k*.163,.607,-.017,.028),p(k*.203,.61,-.009,.029),p(k*.213,.658,.016,.021),[...outer.slice(0,3),.019]],high?16:8,high?4:2)
-        fingers(outer.slice(0,3),k,'raise',.079)
+        const second=[p(k*.103,.629,-.018,.033),p(k*.163,.607,-.017,.028),p(k*.203,.61,-.009,.029),p(k*.213,.658,.016,.021)]
+        fingers(outer.slice(0,3),k,'raise',.079,second)
       }
       if(!far){
         for(const y of [.548,.566,.578])band(raised,k*(.134+(.559-y)*.453),y,Z+.029,.036,.037,.004,k*.011)
@@ -458,7 +459,7 @@ export function sculptureGeometry(type,variant,lod){
     }
     for(const k of sides){
       const pray=variant%3===2,palm=k===lean
-      const hand=pray?[k*.023,.65,.167]:palm?[k*.043,.574,.178]:[k*.052,.669,.158]
+      const hand=pray?[k*.015,.65,.167]:palm?[k*.043,.574,.178]:[k*.052,.669,.158]
       const [x,y,z]=hand
       // A wide sleeve falls below the elbow. The smaller cuff opens
       // before the wrist, leaving a short length of exposed forearm.

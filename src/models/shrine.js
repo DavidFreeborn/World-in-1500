@@ -63,16 +63,31 @@ export function shrineGeometry(type,level){
     const bands=far?[[1.106,-.35,warm],[1.068,.169,body],[.824,.233,shade],[.648,.136,warm],[.595,-.084]]:
       [[1.104,-.406,warm],[1.102,.086,body],[1.095,.156,light],[1.069,.197,warm],[1.041,.204,body],[.999,.127,shade],
        [.97,.123,body],[.963,.149,warm],[.947,.168,body],[.91,.187,light],[.852,.184,warm],[.81,.117,shade],
-       [.786,.115,body],[.782,.165,warm],[.756,.231,light],[.719,.244,body],[.69,.241,warm],[.628,.186,shade],[.609,-.057]]
+       [.786,.115,body],[.782,.165,warm],[.756,.231,light],[.719,.244,body],[.69,.241,warm],[.628,.186,shade],[.609,.041]]
     for(let i=1;i<bands.length;i++){
       const [a,b,m]=bands[i-1],[c,d]=bands[i]
       grid(m,n,1,(u,v)=>point(u,mix(c,a,v),mix(d,b,v)),1.89,.079)
     }
-    for(let i=0;i<n;i++)face(deep,point((i+1)/n,.624,-.049),point(i/n,.624,-.049),[0,.3,-.043])
-    face(deep,point(1,.623,-.046),point(0,.623,-.046),[0,.3,-.044])
+    for(let i=0;i<n;i++)face(deep,point((i+1)/n,.624,.041),point(i/n,.624,.041),[0,.3,.021])
+    face(deep,point(1,.623,.041),point(0,.623,.041),[0,.3,.021])
     if(!far){
-      for(let j=0;j<8;j++)decorate(body,0,.308,-.034,.165,.289,.091,j*PI/4,.034)
-      orb(warm,0,.308,.037,.085,.085,.062,high?20:9,high?10:5)
+      for(let j=0;j<8;j++){
+        const a=j*PI/4
+        if(high)decorate(warm,0,.308,.016,.137,.278,.062,a+.369,-.014)
+        decorate(body,0,.308,.015,.164,.291,.086,a,.021)
+        if(high)decorate(light,.073*sin(a),.308+.073*cos(a),.076,.069,.163,.039,a,.016)
+      }
+      orb(warm,0,.308,.086,.085,.085,.062,high?28:9,high?16:5)
+      if(high){
+        grid(light,44,9,(u,v)=>{
+          const r=.084+.013*cos(v*tau)
+          return [r*cos(u*tau),.308+r*sin(u*tau),.112+.013*sin(v*tau)]
+        },.582,.079)
+        for(let i=0;i<12;i++){
+          const a=i*PI/6
+          orb(body,.061*sin(a),.308+.061*cos(a),.134,.014,.014,.015,10,6)
+        }
+      }
       decorate(light,0,.726,.076,.268,.286,.141,0)
       for(const k of [-1,1]){
         decorate(body,k*.052,.741,.086,.117,.189,.076,k*.819)

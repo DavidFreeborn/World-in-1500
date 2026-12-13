@@ -9,22 +9,26 @@ import {url,imageFor,readMesh,readImage,getFile,resident,cacheModel} from './ass
 // joint width in metres and fade the relief before it goes sub-pixel.
 const bedding=`
   vec2 wall=vec2(faceNormal.x>faceNormal.z?atMetres.z:atMetres.x,atMetres.y);
-  float noiseEdge=(pocket-.5)*.005+(reliefH-.5)*.003;
+  float noiseEdge=(pocket-.5)*.013+(reliefH-.5)*.009+(sediment-.47)*.028;
   float courseY=(wall.y+noiseEdge)/.267;
   float row=floor(courseY);
   vec2 coursing=slip(vec2(row,.2));
   float span=.46+.32*coursing.y;
-  float courseX=(wall.x+noiseEdge+.86*coursing.x)/span;
+  float courseX=(wall.x+noiseEdge+.86*coursing.x+.06*sin(4.1*wall.x+row*13.72))/span;
   float stone=floor(courseX);
   vec2 variationStone=slip(vec2(stone,row));
   float edge=min(abs(fract(courseX+.5)-.5)*span,abs(fract(courseY+.5)-.5)*.267);
   float filterWidth=max(.00065,footprint*.64);
-  float inside=1.-smoothstep(.004-filterWidth,.004+filterWidth,edge);
+  float jointW=.0027+.0017*pocket;
+  float bevelW=.005+.009*runoff;
+  float inside=1.-smoothstep(jointW-filterWidth,jointW+filterWidth,edge);
+  float bevel=1.-smoothstep(jointW,jointW+bevelW+filterWidth,edge);
   float onWall=(1.-smoothstep(.13,.65,faceNormal.y))*(1.-smoothstep(.014,.073,footprint));
   float joint=onWall*inside;
   diffuseColor.rgb*=1.+onWall*(variationStone.x-.5)*.1;
-  diffuseColor.rgb*=mix(vec3(1.),vec3(.67,.62,.55)*(.9+.24*grain),joint);
-  gritH-=joint*1.42;
+  diffuseColor.rgb*=mix(vec3(1.),vec3(.73,.7,.65)*(.87+.32*grain),joint);
+  diffuseColor.rgb*=1.-.11*onWall*bevel;
+  gritH-=onWall*bevel*1.35+joint*.47;
 `
 const ceramic=`
   // Grain in the glaze and a fine network of crazing in sheltered areas.
@@ -52,8 +56,8 @@ const ceramic=`
   diffuseColor.rgb*=1.-.63*oxide;
   gritH+=fine*(.42*(flecksGlass-.5)-.62*oxide)+.49*(sediment-.47);
 `
-const normalPower={timurid:.95,song:1.16,bark:1.22,granite:.84,cutstone:.77,fired:.94,enamel:.39,earthwork:1.01,jerusalem:.62,coral:.94,marble:.22,stone:.67,wood:.44,plaster:.38,ashlar:.96,delhi:.78,gold:.55}
-const styleFor=id=>['chichen','giza','tonga','lalibela','lalibela-court','gao','raqchi','gonbad','trowulan','nanmadol'].includes(id)?id:'base'
+const normalPower={timurid:.72,girih:.86,banai:.85,votive:.94,song:.91,bark:1.22,granite:.84,cutstone:.77,fired:.94,enamel:.19,earthwork:1.01,jerusalem:.62,coral:.94,marble:.22,stone:.67,wood:.44,plaster:.38,ashlar:.96,delhi:.78,gold:.23}
+const styleFor=id=>['chichen','marrakesh','zimbabwe','wudang','giza','tonga','lalibela','lalibela-court','gao','raqchi','gonbad','trowulan','nanmadol'].includes(id)?id:'base'
 // Fade accumulated dirt up from the ground. Mineral patina is continuous across
 // blocks and uses object metres, independent of the stone or carving UVs.
 function weather(m,map,micro,strength,frequency,id,kind,retention){
@@ -61,8 +65,8 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
  const coat=id==='chichen'&&['ashlar','stone','plaster'].includes(kind)
  const ornament=kind==='plaster'
  const rock=kind==='ashlar'
- const glazed=['tile','timurid','song'].includes(kind)
- const gloss=['timurid','song','tile','bronze','gold','marble'].includes(kind)
+ const glazed=['tile','timurid','song','girih','banai','votive'].includes(kind)
+ const gloss=glazed||['bronze','gold','marble'].includes(kind)
  const finish=glazed?'glazed':rock?'coursed':kind==='delhi'?'inscription':kind==='wood'?'wood':gloss?'polished':mineral?'mineral':'base'
  // Programs depend on shader source, not the colour or roughness of a site.
  m.customProgramCacheKey=()=> 'weather'+styleFor(id)+(rock?'ashlar':'')+(styleFor(id)!=='base'?kind:finish+(mineral?'stone':''))
@@ -143,6 +147,16 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
      `:''}
      ${mineral?`
        vec3 limestone=patchwork(map,stoneUV);
+       // Close range: sparse chipped grains, cross-bedding and iron
+       // inclusions. Hold the scale in metres across capitals and walls.
+       vec2 bedUV=mineralPlane*vec2(1.13,4.66)+vec2(.044*sediment,.16*erosion);
+       float veinDust=texture2D(patina,bedUV+.026*reliefH).r;
+       float saltsFine=texture2D(detailHeight,mineralPlane*3.91+.003*sediment).r;
+       float pock=(1.-smoothstep(.197,.356,saltsFine*.7+veinDust*.3))*fine;
+       float depositEdge=smoothstep(.54,.73,veinDust*.37+freckles*.3+grain*.33);
+       diffuseColor.rgb*=1.+fine*(.52*(saltsFine-.5)+.24*(veinDust-.49)-.32*pock);
+       diffuseColor.rgb*=mix(vec3(1.),vec3(1.16,1.11,1.02),depositEdge*rockAge);
+       gritH+=fine*(.36*(saltsFine-.5)+.21*(veinDust-.5)-.47*pock);
        float chipped=smoothstep(.2,.49,mottle+.12*freckles+.09*reliefH-.12);
        vec3 washes=mix(vec3(.52,.555,.46),vec3(1.22,1.16,1.09),smoothstep(.25,.68,.47*sediment+.28*grain+.25*runoff));
        diffuseColor.rgb*=limestone*mix(vec3(1.),washes,rockAge*.67);
@@ -192,6 +206,25 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
        diffuseColor.rgb*=vec3(1.43,1.64,1.31)*(1.11+.61*knots);
        gritH+=.37*(texture2D(map,vMapUv).r-.69)*fine;
      `:''}
+     ${id==='wudang'&&kind==='bronze'?`
+       // Small losses in the gilding expose a duller coppery surface.
+       // Concentrate the wear along runoff paths, not uniform dark spots.
+       float metalGrain=texture2D(detailHeight,mineralPlane*2.73+vec2(.012*grain)).r;
+       float oxidation=smoothstep(.564,.711,.29*sediment+.264*runoff+.203*metalGrain+.243*pocket);
+       float loss=smoothstep(.553,.68,.47*oxidation+.28*grain+.25*metalGrain);
+       diffuseColor.rgb*=mix(vec3(1.),vec3(.52,.379,.31),loss*.7);
+       diffuseColor.rgb*=.907+.16*erosion+fine*(.365*(metalGrain-.5));
+       gritH+=fine*(.26*(metalGrain-.5)-.48*loss);
+     `:''}
+     ${id==='raqchi'&&kind==='stone'?`
+       float scoria=texture2D(detailHeight,stoneUV*2.56+.008*freckles).r;
+       float vein=texture2D(patina,axisU*vec2(.84,2.46)+.19*pocket).r;
+       float pore=1.-smoothstep(.254,.37,.66*scoria+.34*vein);
+       float feldspar=smoothstep(.593,.714,vein*.52+scoria*.48);
+       diffuseColor.rgb*=1.+.14*runoff+.38*(vein-.5)-.46*fine*pore;
+       diffuseColor.rgb+=vec3(.048,.041,.032)*feldspar*fine;
+       gritH+=.8*fine*(scoria-.5-pore);
+     `:''}
      // Mineral inclusions in world units. Mip levels suppress the
      // finest detail as the camera pulls away from the surface.
      float grit=texture2D(patina,pair*6.32+.021*grain).r;
@@ -217,8 +250,9 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
        diffuseColor.rgb*=mix(vec3(1.),vec3(.94,1.,1.06)*(.37+1.16*husk),roof);
        gritH+=(split-.5)*roof*fine;
      `:''}
-     ${id==='gonbad'||id==='trowulan'?`
+     ${id==='gonbad'||id==='trowulan'||id==='marrakesh'?`
        // Fired faces show granular, mottled iron oxides along the bedding.
+       vec3 firedBase=diffuseColor.rgb;
        vec2 bed=vec2(atMetres.x+atMetres.z,atMetres.y*2.6);
        float kiln=texture2D(patina,bed*.62+.09*erosion).r;
        diffuseColor.rgb*=mix(vec3(.8,.72,.66),vec3(1.13,1.18,1.2),kiln);
@@ -232,6 +266,7 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.556,.445,.319),salts*.355);
        diffuseColor.rgb*=1.-.53*speckle;
        gritH+=fine*(.71*(mineralGrain-.5)-.55*speckle)+.17*(flake-.5);
+       diffuseColor.rgb=mix(firedBase,diffuseColor.rgb,${id==='marrakesh'?'.41':'.84'});
 
      `:''}
      ${id.startsWith('lalibela')&&kind==='stone'?lalibelaStone:''}
@@ -255,7 +290,10 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
      `)
      .replace('#include <roughnessmap_fragment>',`
        #include <roughnessmap_fragment>
-       roughnessFactor=clamp(roughnessFactor+wear*(erosion-.46)*.18-gritH*.41-.19*damp,.14,1.);
+       // Keep dielectric highlights broad, even on the crests of relief.
+       // Dirt breaks up specular reflections in the recesses.
+       roughnessFactor=clamp(roughnessFactor+.16*wear*(erosion-.46)
+          -.16*gritH+.08*damp+.047*deposit,${glazed?'.48':gloss?'.46':'.63'},1.);
      `)
  }
 }
@@ -292,10 +330,12 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity,prepared)
  async function surface(kind,opts,vertexColors=true,id){
    const k=imageFor(kind,id)
    const [map,normalMap]=k?await Promise.all([texture(k),texture(k,true)]):[null,null]
-   const n=normalPower[k]??.72
+   const n=kind==='bronze'?.094:normalPower[k]??.72
    return own(new T.MeshStandardMaterial({
      vertexColors,roughness:kind==='bronze'?.42:kind==='tile'?.29:kind==='marble'?.57:.81,metalness:kind==='bronze'?.47:0,
-     map,normalMap,normalScale:new T.Vector2(n,n),...opts
+     map,normalMap,normalScale:new T.Vector2(n,n),...opts,
+     ...(kind==='bronze'?{roughness:Math.max(.53,opts?.roughness??0)}:{}),
+     ...(kind==='tile'?{roughness:Math.max(.51,opts?.roughness??0),metalness:.012}:{})
    }))
  }
  async function finishBatch(id,part,small){

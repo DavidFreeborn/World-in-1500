@@ -185,7 +185,7 @@ export function build({mat}) {
           const pattern=extended&&half>=12?(tile==='a'?'f':'g'):tile
           // The ten scrolls in one image have centres on its endpoints.
           // End each fluted bay on the valley between two scrolls.
-          const leaves=k===0?(style==='round'?4:2):k===1?3:2
+          const leaves=k===0?4:k===1?3:2
           const s=tile==='leaf'&&k>=0&&k<3?(t*leaves+.5)/10:extended?((half%12)+t)/12
             :tile==='solid'?(j+t)/24*max(1,round(r0*.82))
             :((j+t-.5)/24+.5)*reps+(tile==='e'?.5:offset)

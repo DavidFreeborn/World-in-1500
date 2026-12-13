@@ -4,7 +4,7 @@ The Academy of Chinese Studies places the hall in the fourteenth year of the Yon
 
 The 4.4 × 3.15 m dimensions set the corner column centres. The 5.54 m height runs from the column bases to the ridge ornaments. Eave projections, column diameters, bay ratios and relief details follow photographic estimates, especially the view of the rear recorded on 26 May 2025. The individual bracket arms, cast tile rolls, lotus feet, winged corners and animals represent classes of detail. Their spacing and ornamental designs are approximate. The model assumes a substantial amount of gilding remained in 1500. It omits the summit platform, external screens and statues.
 
-Look at the two central door leaves. A small eye on each circular plate holds a metal ring. The model shows how these fittings could have worked. Their size, the shape of the eyes and the arrangement of the flower heads on the lower panels are conjectural.
+Look at the two central door leaves. A small eye on each circular plate holds a metal ring. On the lower panels, a narrow groove runs down each petal of the flowers in low relief. The depth of the relief, the shape of the eyes and the arrangement of the flowers are conjectural.
 
 ## Sources
 

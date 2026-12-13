@@ -5,11 +5,11 @@ import {atelier,PI,abs,sin,cos,round} from './carving.js'
 
 export function build({mat}){
   const {material,rnd,around,local,face,grid,box,rod,orb,lathe,flower,rect,finish}=atelier(mat,1416)
-  const {pull,rosette}=fittings(grid,orb)
-  const gilt=material('bronze',1,{metalness:.69,roughness:.32})
-  const tile=material('stone',.69,{metalness:.38,roughness:.48})
+  const {pull,chased}=fittings(grid,orb)
+  const gilt=material('bronze',1,{metalness:.56,roughness:.515})
+  const tile=material('bronze',.82,{metalness:.47,roughness:.64})
   const light=gilt(0xf4c466),leaf=gilt(0xe4a846),warm=gilt(0xb57832),copper=gilt(0x784622)
-  const shadow=gilt(0x412b1d),bronze=tile(0xb68b42)
+  const shadow=gilt(0x412b1d),bronze=tile(0xb68b42),relief=gilt(0xd4a353)
   const beam=(m,a,b,r)=>rod(m,a,b,r,r,4,true)
   function column(x,z){
     lathe(warm,x,z,[[.192,0],[.192,.043,light],[.156,.058],[.122,.107,leaf],[.125,.143],[.158,.181,light],[.158,.206],[.108,.224],[.096,2.643],[.139,2.654],[.132,2.683]],24)
@@ -31,7 +31,7 @@ export function build({mat}){
       for(const h of [.199,.972,1.142,2.149,2.224])box(leaf,0,h,.043,l-.036,.022,.021)
       for(const h of [.296,.589,.891]){
         const R=(l-.102)*(h===.589?.491:.256)
-        rosette(h===.589?light:leaf,warm,0,h,.038,R,h===.589?12:6,0,front)
+        chased(h===.589?light:leaf,warm,0,h,.036,R,h===.589?12:6,0,front)
       }
       if(front){
         for(let i=1;i<4;i++)box(warm,(l-.08)*(i-2)*.25,1.647,.046,.012,.941,.017)
@@ -44,7 +44,7 @@ export function build({mat}){
         }
       }else{
         rect(bronze,0,1.648,.037,l-.084,.859)
-        for(let i=0;i<3;i++)rosette(warm,light,0,1.36+.288*i,.041,.087,7)
+        for(let i=0;i<3;i++)chased(relief,warm,0,1.36+.288*i,.037,.087,7,PI/2)
       }
     })
   }

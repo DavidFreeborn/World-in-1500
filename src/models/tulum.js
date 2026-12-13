@@ -86,46 +86,123 @@ export function build({mat}){
  }
  box(0,1.684,2.342,6.42,.173,.62,ivory,.021)
  box(4.147,1.716,.02,.55,.24,4.86,chalk,.021)
- // Original shrine. Wall and cornice heights from Fernández et al.
- for(const s of [-1,1])box(1.53*s,1.05,-.48,1.82,1.31,3.49,ink)
- box(0,1.43,-2.02,4.86,2.07,.4,ink)
- box(0,.99,1.077,.232,1.18,.41,dust,.018)
- box(0,1.627,1.088,1.296,.197,.41,blue)
- box(0,1.997,-.48,4.875,.61,3.49,ink)
- box(0,1.774,-.48,4.97,.14,3.57,sky)
- box(0,2.219,-.48,4.97,.13,3.57,sky)
- // The two chevron bands are a recognisable part of the original mural.
- // Keep the field dark instead of substituting newly invented writing.
- for(const y of [1.776,2.221]){
-   for(let i=-18;i<=18;i++){
-     const x=i*.13
-     if(i%6===0){
-       oval(root,x,y,1.316,.107,.111,.018,blue)
-       oval(root,x,y,1.325,.066,.065,.011,chalk)
-     }else for(const s of [-1,1]){
-       box(x,y+s*.027,1.313,.09,.026,.013,ink).rotation.z=s*(x<0?1:-1)*.664
+ // The earlier shrine is hollow. Its piers turn around the corners
+ // behind the colonnade. The coloured surfaces belong to the plaster
+ // covering the masonry, including the long south gallery wall.
+ const art=atelier(mat,416),stucco=art.material('plaster',1.53)
+ for(const s of [-1,1]){
+   box(s*1.53,1.05,1.029,1.82,1.31,.433,dust,.024)
+   box(s*2.22,1.05,-.489,.438,1.31,3.425,dust,.023)
+   box(s*.639,1.017,1.055,.09,1.235,.465,chalk,.011)
+ }
+ box(0,1.25,-2.019,4.86,1.72,.405,dust,.017)
+ box(0,1.94,-.227,4.051,.055,2.846,dust,.015)
+ box(0,.99,1.077,.232,1.18,.41,0xd4d2b0,.018)
+ box(0,1.627,1.088,1.296,.197,.41,0xb5c5b0,.022)
+ box(0,1.997,-.48,4.875,.61,3.466,dust,.018)
+ for(const y of [1.774,2.219])box(0,y,-.48,4.97,.139,3.57,0xe3ddbc,.015)
+ // Pérez, Bíró and Boucher, figs 2 and 3. The drawing is continuous
+ // with the plaster. Nested bands of paint never sit on separate cards.
+ const {sin,cos,abs,hypot,atan2,PI,min,max}=Math
+ const edge=(x,w)=>Math.min(1,Math.max(0,(w+.005-abs(x))/.01))
+ const pigments=[0xfff3cd,0x50999e,0x9bc6ba,0x494640,0xe1c89e].map(c=>new T.Color(c))
+ const hash=(a,b)=>{
+   let h=(Math.imul(a,701311)^Math.imul(b,2158741))>>>0
+   h=Math.imul(h^(h>>>16),0x7feb352d)
+   return (h^(h>>>15))/2147483648
+ }
+ function noise(x,y){
+   const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j
+   return (1-v)*((1-u)*hash(i,j)+u*hash(i+1,j))+v*((1-u)*hash(i,j+1)+u*hash(i+1,j+1))
+ }
+ const tile=(x,p)=>x-p*Math.floor(x/p+.5)
+ const clamp=x=>min(1,max(0,x))
+ function paint(m,start,i,p,q,blueGrey,A){
+   const at=3*(start+i),a=m.data.colour
+   const wear=clamp((A+.492)*2.1)
+   for(const [j,k] of ['r','g','b'].entries()){
+     const pigment=blueGrey[k]*(1-p-q)+pigments[3][k]*p+pigments[0][k]*q
+     a[at+j]=pigment*(1-.947*wear)+pigments[4][k]*(.947*wear)
+   }
+ }
+ function bandWall(L,R,z,y,Y,border=false,side=false){
+   const w=R-L,h=Y-y,cols=Math.ceil(w*(side?123:162)),rows=Math.ceil(h*159)
+   const m=stucco(0xffffff),start=m.data.p.length/3
+   const unit=side?.735:.627
+   gridCoat()
+   function gridCoat(){
+     art.grid(m,cols,rows,(u,v)=>{
+       const x=L+w*u,t=y+h*v
+       const warp=.0036*sin(8.1*x+13.51*t)+.0016*sin(43.1*x+78.8*t)
+       const margin=Math.min(w*Math.min(u,1-u),h*Math.min(v,1-v))
+       return [x,t,z+warp-.032*max(0,1-margin/.02)**2]
+     },w,h)
+   }
+   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+     const u=i/cols,v=j/rows,x=L+u*w,t=y+v*h
+     const A=noise(4.83*x,5.327*t)*.53+.268*noise(15.77*x,16.73*t)
+     const B=.179*noise(47.54*x,59.781*t)+.115*noise(137.78*x+94.36*t,157.6*t)
+     const age=A+B+.023*Math.abs(x)-.365
+     const X=x+.002*A+.0034*B,Y=(v-.5)*h+.005*B
+     let black=0,white=0,blueGrey=pigments[border?2:1]
+     if(border){
+       const a=tile(X,.666),b=tile(a,.111)
+       const c=edge(b+Math.sign(a)*abs(Y)*.72,.017)
+       const r=hypot(a,Y),f=r+.009*cos(atan2(Y,a)*6)
+       white=abs(a)<.082?max(edge(f,.049),edge(r,.021)):edge(c-.43,.245)
+       black=abs(a)<.082?max(edge(f-.049,.008),edge(r-.023,.008)):c
+       if(abs(Y)>.051)black=edge(abs(Y)-.057,.006)
+     }else{
+       const size=h>.5?h/3:h
+       const u=tile(X,unit),v=tile(Y,size)
+       const distance=min(w*min(i/cols,1-i/cols),h*min(j/rows,1-j/rows))
+       const dx=tile(X-.035,.391),dy=tile(Y-size*.5,size)
+       const a=.023*sin(PI*dx/.098)
+       const rope=min(abs(dy-a),abs(dy+a))
+       const edgeBand=abs(distance-.053)
+       const motif=hypot(u*1.016,v)+.023*cos(atan2(v,u)*8)
+       const scroll=hypot(abs(u)-.216,v-.011)
+       if(abs(dy)<.06){
+         if(rope<.009)white=1
+         black=edge(rope-.012,.004)
+       }else if(!side||Math.abs(Y)<.291){
+         // Outlines and whorls in the registers suggest the surviving
+         // decoration without inventing figures or a sequence of texts.
+         const sweep=v-.045*cos(12.07*u)-.025*sin(32*u)
+         const edgeOfPetal=abs(motif-.091)
+         black=max(edge(scroll-.046,.007),edge(edgeOfPetal,.006),edge(hypot(u,v)-.037,.006))
+         white=max(edge(sweep,.011)*edge(abs(u)-.156,.073),edge(edgeOfPetal,.023),
+            edge(scroll-.044,.016),edge(hypot(u,v),.026))
+       }
+       if(edgeBand<.037){
+         black=max(edge(edgeBand-.022,.007),edge(edgeBand-.003,.006))
+         white=edge(edgeBand,.022)
+       }
+       if(distance<.018){white=0;black=0;blueGrey=pigments[2]}
      }
+     paint(m,start,j*(cols+1)+i,black,white*(1-black),blueGrey,age+(side?.091:0))
    }
  }
  for(const s of [-1,1]){
-   for(const y of [.49,.56,1.06,1.56,1.629,1.89,2.105])
-     box(s*1.529,y,1.274,1.758,.024,.018,sky)
-   for(const x of [.682,2.322,2.393])box(x*s,1.064,1.278,.022,1.22,.017,blue)
+   bandWall(s*1.531-.895,s*1.531+.895,1.257,.402,1.705)
+   art.local(s*PI/2,2.452*s,0,-.449,()=>bandWall(-1.694,1.694,0,.412,1.704,false,true))
    // Corbel the hidden ceilings over the passages.
    for(let i=0;i<5;i++){
      box(s*(4.09-i*.096),1.808+i*.145,0,.64,.158,4.55,dust)
      box(s*(2.385+i*.094),2.333+i*.093,-.454,.41,.12,3.5,base)
    }
  }
+ bandWall(-2.431,2.431,1.266,1.833,2.163)
+ for(const y of [1.774,2.219])bandWall(-2.482,2.482,1.317,y-.069,y+.069,true)
  box(0,2.315,2.065,7.91,.473,.78,dust)
  box(0,2.715,0,8.69,.551,5.124,dust,.01)
  // Divide both bands at each of the niches, leaving real recesses.
  function band(y,h,d,c,broken=true){
    const z=2.55+d
    if(!broken)box(0,y,z,8.83+2*d,h,.302,c,.021)
-   else for(const [l,r] of [[-4.385-d,-2.946],[-2.107,-.404],[.404,2.107],[2.946,4.385+d]])
+   else for(const [l,r] of [[-4.188,-2.946],[-2.107,-.404],[.404,2.107],[2.946,4.188]])
      box((l+r)*.5,y,z,r-l,h,.378,c,.016)
-   for(const s of [-1,1])box((4.188+d)*s,y,0,.404,h,5.157+.98*d,c,.016)
+   for(const s of [-1,1])box((4.188+d)*s,y,broken?-.156:0,.404,h,5.157+.98*d-(broken?.312:0),c,.016)
    box(.02,y,-2.477-d,8.73+2*d,h,.313,c,.017)
  }
  band(1.897,.278,-.024,dust,false)
@@ -168,7 +245,6 @@ export function build({mat}){
  box(.089,5.443,1.832,.783,1.029,.167,base,.019)
  for(const s of [-1,1])box(.089+s*.427,5.443,1.857,.117,1.061,.302,chalk,.02)
  box(.089,5.99,1.86,.948,.1,.312,chalk,.014)
- const art=atelier(mat,416),stucco=art.material('plaster',1.53)
  // Each rosette is modelled into the plaster. Its petals taper back
  // into the moulding, with slight losses around the raised centre.
  function rosette(x,y,z,s){
@@ -189,8 +265,8 @@ export function build({mat}){
  // The two eyes of a corner mask lie on perpendicular faces. Turn one
  // carved surface around the battered corner, following the mouldings.
  for(const side of [-1,1]){
-   const slab=stucco(0xdfc7a2)
-   const {line,boss,ring,carve}=relief(art.grid,slab,0,0,0,2.12,1.234,258,158,.027,6.23*side)
+   const slab=stucco(0xdec9aa),first=slab.data.p.length
+   const {line,boss,ring,carve}=relief(art.grid,slab,0,0,0,2.12,1.234,258,158,.083,6.23*side)
    for(const h of [-1,1]){
      const trail=(x,y,r,start,n,b,w)=>{
        const pts=[]
@@ -200,55 +276,62 @@ export function build({mat}){
        }
        line(pts,w,b,.047)
      }
-     boss(h*.235,.286,.214,.176,.061,.044,0,5)
+     boss(h*.235,.286,.214,.176,.109,.033,0,5)
      for(let i=0;i<6;i++){
        const p=.164+i*.031,x=.154+.071*i
-       line([[h*p,.203,.635],[h*(p*.33+x*.67),.371],[h*x,.405-.013*i,.93]],.027,.098,.053)
+       line([[h*p,.203,.67],[h*(p*.5+x*.5),.323,.84],[h*x,.394-.013*i,.962]],.025,.126,.045)
      }
      line([[h*.11,.181],[h*.138,.232],[h*.27,.213],[h*.312,.185]],.044,.12,.062)
-     trail(.104,.322,.057,-1.765,6.436,.108,.023)
-     trail(.39,.256,.071,-2.02,5.423,.102,.025)
+     trail(.104,.322,.057,-1.765,6.436,.121,.019)
+     trail(.39,.256,.071,-2.02,5.423,.117,.023)
      // Hooded lid and lower scroll. The shallow cuts pick up daylight
      // across the broken edge of the band.
-     boss(.214*h,.021,.108,.072,.071,.039,0,2)
-     ring(.212*h,.023,.068,.063,.111,.057,.013)
-     boss(.214*h,.025,.043,.037,.121,.048)
-     line([[.096*h,.047],[.141*h,.071],[.233*h,.073],[.301*h,.092]],.019,.126,.052)
-     trail(.128,-.031,.061,1.69,-5.7,.107,.015)
-     trail(.309,-.037,.058,1.676,5.338,.095,.018)
+     boss(.214*h,.021,.106,.092,.073,.048,0,2.27)
+     ring(.212*h,.023,.068,.063,.123,.027,.012)
+     boss(.214*h,.025,.041,.036,.127,.038)
+     line([[.096*h,.047,.33],[.141*h,.078],[.233*h,.077],[.301*h,.085,.49]],.015,.122,.039)
+     trail(.124,-.018,.045,1.69,-5.7,.111,.012)
+     trail(.305,-.016,.041,1.676,5.338,.115,.012)
      boss(.181*h,-.251,.18,.135,.087,.043,0,3.63)
      line([[.028*h,-.251],[.132*h,-.194],[.23*h,-.207],[.312*h,-.251]],.019,.119,.046)
      trail(.251,-.277,.076,-2.55,6.735,.121,.019)
      line([[.165*h,-.319],[.229*h,-.361],[.32*h,-.343]],.016,.116,.038)
    }
    for(const y of [-.135,.147])line([[-.476,y],[-.138,y],[0,y+.016],[.14,y],[.476,y]],.032,.133,.047)
-   boss(0,-.216,.111,.203,.122,.185,0,3.84)
-   line([[0,.168,.692],[0,.007,.677],[0,-.071,1]],.054,.175,.167)
-   boss(0,-.091,.094,.079,.231,.145,0,2.45)
-   for(const h of [-1,1])ring(h*.046,-.114,.021,.018,.293,.09,.011)
-   line([[-.097,-.272],[0,-.251],[.097,-.272]],.026,.263,.081)
-   line([[-.087,-.309],[0,-.321],[.087,-.309]],.027,.236,.072)
-   const first=slab.data.p.length
-   carve(.011,-.159)
+   // The central projection has lost its forward end. Keep the hard
+   // break between the two surviving halves, clear of the lower scroll.
+   boss(0,-.226,.106,.188,.109,.057,0,4.6)
+   boss(0,.018,.067,.279,.087,.093,0,4.96)
+   for(const h of [-1,1]){
+     boss(.036*h,-.049,.046,.082,.112,.119,.224*h,3.14)
+     line([[.007*h,-.099,.38],[.031*h,-.081],[.068*h,-.103,.38]],.011,.193,.037)
+     line([[.003*h,-.287],[.042*h,-.272],[.092*h,-.305,.51]],.012,.159,.032)
+   }
+   line([[-.067,-.328,.57],[0,-.34],[.066,-.328,.57]],.016,.149,.022)
+   carve(.0055,-.159)
    const {p,colour}=slab.data
    for(let i=first;i<p.length;i+=3){
-     const u=side*p[i],y=p[i+1],d=p[i+2]
+     const u=side*p[i],y=p[i+1],depth=p[i+2]
+     const stain=.29*sin(31*y+26*u)+.27*cos(183*y-64*u)+.31*sin(92*y-92*u+side)
+     const loss=max(0,.5*stain+.17*cos(32*u+18*y)+.35*sin(5*u+6*y+side)-.27)
+     const d=(depth>.074?.074+(depth-.074)*(.629-.315*loss):depth)+stain*.0054-loss*.031
      const edge=Math.hypot(u,.12)
      const wx=(1+u/edge)*.5,wz=1-wx
      p[i]=side*(4.431+(u-edge)*.5+d*wx)
      p[i+1]=2.338+y
      p[i+2]=2.768-(u+edge)*.5+d*wz
-     const band=Math.max(0,1-Math.abs(Math.abs(y)-.172)*37)
-     const paint=band*(.68+.25*Math.sin(19*u+7*y))+.236*Math.max(0,Math.sin(43*y+28*u))
-     colour[i+1]*=1-.54*paint;colour[i+2]*=1-.71*paint
+     const band=Math.max(0,1-Math.abs(Math.abs(y)-.172)*31)
+     const paint=band*(.68+.25*Math.sin(19*u+7*y))+.591*Math.max(0,stain+.362*Math.sin(43*y+28*u))
+     colour[i+1]*=1-.537*paint;colour[i+2]*=1-.72*paint
+     slab.data.uv[i*2/3]=u+depth*.34;slab.data.uv[1+i*2/3]=y+depth*.46
    }
  }
  // The west niches preserve only portions of the painted stucco.
  for(const x of [-2.53,0,2.53]){
    box(x,2.467,2.559,.827,.883,.076,0xb69b77)
    for(const s of [-1,1])box(x+s*.418,2.467,2.791,.064,.874,.337,dust,.016)
-   const slab=stucco(0xe4ceab)
-   const {line,boss,ring,carve}=relief(art.grid,slab,x,2.466,2.598,.784,.866,198,214,.015,5.373*x)
+   const slab=stucco(0xe4ceab),first=slab.data.p.length
+   const {line,boss,ring,stamp,carve}=relief(art.grid,slab,x,2.466,2.598,.784,.866,198,214,.015,5.373*x)
    if(x){
      const dir=x>0?1:-1
      // The wide feather fan is still discernible above one side figure.
@@ -266,7 +349,7 @@ export function build({mat}){
        for(let j=0;j<3;j++)line([[s*.063,-.141-.014*j],[s*.017,-.129-.016*j]],.006,.197,.017)
        ring(s*.104,.039,.031,.039,.123,.056,.013)
        line([[s*.125,.136,.7],[s*.149,.013,1.27],[s*.238,-.081,.521]],.022,.069,.067)
-       for(let j=0;j<4;j++)boss(s*(.232+.021*j),.128+j*.078,.063,.043,.018,.056,s*.334)
+       for(let j=0;j<4;j++)line([[s*.084,.112+j*.069,.65],[s*(.232+.017*j),.118+j*.076]],.035,.018,.047)
      }
      boss(0,-.086,.135,.189,.091,.1,0,2.44)
      for(let j=0;j<4;j++)line([[-.133,-.051-.021*j],[0,-.074-.021*j],[.133,-.051-.021*j]],.011,.173,.037)
@@ -276,13 +359,13 @@ export function build({mat}){
      boss(.005*dir,.062,.089,.115,.127,.102,0,2.74)
      for(let j=0;j<3;j++)line([[-.126,.159+.019*j],[0,.177+.016*j],[.126,.159+.019*j]],.011,.138,.059)
      for(const s of [-1,1]){
-       line([[s*.008,.081],[s*.042,.09],[s*.071,.081]],.008,.205,.025)
-       line([[s*.024,.068],[s*.058,.065]],.006,.219,.014)
+       line([[s*.009,.081],[s*.042,.092],[s*.072,.076]],.009,.218,.023)
+       stamp(s*.043,.064,.029,.015,[[1,.149],[.983,.226],[.76,.231],[.675,.227,.62],[.41,.23,.55],[0,.232]],s*.048,1.321)
        line([[s*.067,.052],[s*.056,.02]],.009,.178,.028)
      }
      line([[0,.092,.64],[.004*dir,.026,1]],.018,.213,.041)
-     line([[-.031,.007],[0,.01],[.035,.005]],.006,.202,.016)
-     line([[-.024,-.004],[0,-.001],[.022,-.005]],.006,.196,.015)
+     line([[-.031,.012],[0,.016],[.035,.011]],.007,.195,.032)
+     line([[-.024,.001],[0,.004],[.022,.001]],.006,.196,.027)
    }else{
      for(const s of [-1,1]){
        // Raised heels, bent knees and lateral wings. Only traces of
@@ -309,7 +392,7 @@ export function build({mat}){
      boss(0,-.177,.101,.127,.114,.11,0,2.84)
      for(const s of [-1,1]){
        line([[s*.017,-.203],[s*.058,-.21],[s*.078,-.191]],.01,.216,.031)
-       line([[s*.02,-.183],[s*.062,-.18]],.007,.213,.016)
+       stamp(s*.043,-.183,.029,.015,[[1,.149],[.983,.226],[.76,.231],[.675,.227,.62],[.41,.23,.55],[0,.232]],s*.048,1.321)
        for(let i=0;i<5;i++){
          const a=1.25*(.079+.157*i)
          line([[s*.073,-.216],[s*.273*Math.sin(a),-.22-.195*Math.cos(a)]],.018,.091,.072)
@@ -319,13 +402,14 @@ export function build({mat}){
      line([[-.029,-.134],[0,-.128],[.032,-.136]],.008,.208,.031)
      for(let i=0;i<3;i++)line([[-.13,-.243-i*.014],[0,-.263-i*.017],[.13,-.243-i*.014]],.009,.172,.052)
    }
-   const first=slab.data.p.length
    carve(.0048,-.012)
    // Traces of red remain across ridged plaster. Break up these washes
    // where the upper surface is lost, particularly at the lower corners.
    const {p,colour}=slab.data
    for(let j=first;j<p.length;j+=3){
      const u=(p[j]-x)/.784,v=(p[j+1]-2.466)/.866,d=p[j+2]-2.598
+     slab.data.uv[j*2/3]=u*.86+d*.49;slab.data.uv[1+j*2/3]=v*.856+d*.32
+     p[j+2]-=.045*Math.max(0,d-.043)
      const stroke=x?Math.min(Math.abs(v-.334),Math.abs(v-.167),Math.abs(v+.214)):
        Math.min(Math.abs(v-.136),Math.abs(v+.252),Math.abs(.21-Math.abs(u))*.533)
      const mottled=.65*Math.sin(p[j]*57+v*41)+.32*Math.sin(37*u-29*v)+.33*Math.sin(v*92-87*u)

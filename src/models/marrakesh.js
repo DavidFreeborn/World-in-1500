@@ -21,11 +21,25 @@ export function build({mat}){
  }
  function merlons(g,r,w,n,base,h){
    const step=w/n
+   const render=mat('plaster',0xd4ac88,1.12)
+   box(g,0,base+.142,r-.218,w-.006,.164,.478,render)
    for(let i=0;i<n;i++){
      const x=-w*.5+step*(i+.5)
      const q=(u,v)=>[u*step,h*v]
      const shape=[q(-.39,0),q(.39,0),q(.39,.28),q(.29,.28),q(.29,.56),q(.19,.56),q(.19,.79),q(.09,.79),q(.09,1)]
-     panel(g,x,base,r-.42,[...shape,...shape.slice(2).reverse().map(([a,b])=>[-a,b])],.43,cut,.015)
+     // Worn lime render rolls over the exposed corners. The foot is
+     // let into the coping, with no projecting apron on the wall.
+     const outline=[...shape,...shape.slice(2).reverse().map(([a,b])=>[-a,b])]
+     const path=new T.Shape(outline.map(([a,b])=>new T.Vector2(a*.945,b*.913)))
+     const relief=new T.ExtrudeGeometry(path,{depth:.352,steps:1,bevelSize:.034,bevelThickness:.033,bevelSegments:4})
+     const p=relief.attributes.position
+     for(let j=0;j<p.count;j++){
+       const a=p.getX(j),b=p.getY(j),c=p.getZ(j)
+       const chip=Math.sin(a*31+b*12+x)*Math.sin(27*b+13*c)
+       p.setXYZ(j,a+.007*chip+.008*b*Math.sin(5*x+b),b+.006*Math.sin(9*a+3*x+c)+.006*chip,c+.006*chip+.004*Math.sin(b*17+5*x))
+     }
+     relief.computeVertexNormals()
+     mesh(g,relief,render,x,base+.195,r-.388)
    }
  }
  function grille(g,x,y,r,h,z,open=true){

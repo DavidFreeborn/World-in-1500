@@ -324,17 +324,26 @@ export function build({mat}){
      }
    }
    if(k!==2)return
-   // The dossier describes a low passage that must be negotiated on
-   // one's knees. Both springings sit in earth, clear of the centreline.
-   const arch=(t,v,d)=>{
-     const u=mix(start,end,t)
-     const a=PI*v
-     return at(u,t,.339+cos(a)*(.467+d),.518+(.569+d)*sin(a),.252)
+   // A low opening on the final climb is recorded, but no measured
+   // section survives here. Carry an irregular earthen shoulder across
+   // the flight. Its outer edge beds into the crest, its back into the wall.
+   const sectionAt=(t,v,f)=>{
+     const x=2*v-1,side=Math.abs(x),q=smooth(clamp((side-.52)/.48))
+     const edge=.013*sin(11*v+3*f)+.009*cos(7*v-5*f)
+     const phase=.296+.338*t+edge+.021*(1-2*t)*sin(PI*f)
+     const inner=.29-.536*x
+     const shell=.227-.746*x-.078*v
+     const soffit=1.079-.051*side-.61*q+.022*cos(11*v+6*t)
+     const top=1.462+.034*x-.142*side-.683*q+.044*sin(14*t+9*v)
+     const d=mix(inner,shell,f)
+     const h=mix(soffit,top,f)+.046*sin(PI*f)+.019*sin(18*v+7*t)*sin(PI*f)
+     const p=at(mix(start,end,phase),phase,d,h,.37+.38*f)
+     p[3]*=.77+.23*f
+     return p
    }
-   const phase=t=>.239+.345*t
-   grid(clay,30,24,(x,u)=>arch(phase(x),u,.18),1.4,2.05)
-   grid(earth(0x83593c),30,24,(x,u)=>arch(phase(1-x),u,0),1.4,1.62)
-   for(const side of [0,1])grid(crown,24,5,(u,v)=>arch(phase(side),u,.18*(side?v:1-v)),1.83,.18)
+   grid(clay,34,32,(t,v)=>sectionAt(t,v,1),1.5,2.1)
+   grid(earth(0x9d7758),34,32,(t,v)=>sectionAt(1-t,v,0),1.5,1.61)
+   for(const end of [0,1])grid(crown,32,9,(v,f)=>sectionAt(end,v,end?f:1-f),1.85,.32)
  }
  for(let i=0;i<levels.length;i++){
    const L=levels[i]

@@ -16,6 +16,8 @@ The [guide to Angkor Wat](https://www.tourismcambodia.com/attractions/angkor/ang
 
 Suryavarman II built the twelfth-century temple for Vishnu. Fletcher and colleagues place the probable adoption of Buddhist worship in the fourteenth or fifteenth century. The dating of individual religious modifications remains less secure. The study leaves the central cella out of view. Two portions of the outer relief gallery were completed in the mid-sixteenth century. The model leaves the fields near the northeast corner plain. The other galleries use floral scrolls to indicate the extent of the reliefs. The serpent balustrade, the figures at the doors and the carved gables are interpretations. In particular the false doors, fluted mouldings, projecting buds and layered stone petals on each tower follow a common design here. Exact profiles and the survival of individual ornaments in 1500 are uncertain.
 
+The [photographic record of stone carving at Angkor Wat](https://www.khmer-heritage.de/sites/angkor_wat/galleries/angkor_wat_details/index.html) shows the variety of the reliefs, including lotus motifs on the base and scenes on the pediments. The model uses a new arrangement of overlapping petals, curling stems and beaded centres on the broad pediments to show how much of the stone surface carried carving. No particular scene is implied.
+
 ## Stone, paint and gold
 
 [Uchida and colleagues’ study of Angkor’s building stone](https://www.jstage.jst.go.jp/article/segj/60/3/60_3_223/_article/-char/en) describes the common sandstone as grey to yellowish brown. The model uses this range for the exposed masonry. The colouring varies across the courses and follows the depth of the carving.

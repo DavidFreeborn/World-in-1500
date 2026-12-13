@@ -2,14 +2,16 @@
 // visible at long distance and in the offline illustrations. Nearer
 // the camera, draw shared carved models at the size needed on screen.
 import {Frustum,Matrix4,InstancedMesh,Vector3,Sphere,Color,DynamicDrawUsage} from 'three'
-import {lotusGeometry} from './models/lotus.js'
+import {lotusGeometry,tympanumGeometry} from './models/lotus.js'
 import {shrineGeometry} from './models/shrine.js'
 import {sculptureGeometry} from './models/portrait.js'
+import {prepareHands} from './models/hand.js'
 
 export function sculpture(id,main){
   const proxy=main.children.find(mesh=>mesh.material?.name===id+'-reliefs')
   const plan=proxy?.material.userData.instances
   if(!plan?.length)return null
+  const cancelPreparation=prepareHands(id)
   const originalMask=proxy.layers.mask,originalShadow=proxy.castShadow,capacities=new Map()
   // A static shadow pass at the distant view must not leave a second
   // silhouette inside a recess when the full carving comes into view.
@@ -23,10 +25,11 @@ export function sculpture(id,main){
   })
   const layers=new Map(),frustum=new Frustum(),clip=new Matrix4(),tint=new Color()
   function get(type,variant,level){
-    const pose=level===0&&type!=='lotus'?0:variant
+    const pose=level===0&&type!=='lotus'&&type!=='tympanum'?0:variant
     const key=type+'/'+pose+'/'+level
     if(!layers.has(key)){
       const geometry=type==='lotus'?lotusGeometry(pose,level):
+        type==='tympanum'?tympanumGeometry(pose,level):
         (type==='kudu'||type==='colonnette')?shrineGeometry(type,level):sculptureGeometry(type,pose,level)
       const mesh=new InstancedMesh(geometry,proxy.material,capacities.get(type))
       mesh.userData.sculpture=true
@@ -79,6 +82,7 @@ export function sculpture(id,main){
     return changed
   }
   function dispose(){
+    cancelPreparation?.()
     proxy.castShadow=originalShadow
     proxy.visible=true
     proxy.layers.mask=originalMask

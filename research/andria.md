@@ -10,4 +10,6 @@ The [1934 drawing of the north window](https://www.andriarte.it/Biblioteca/Caste
 
 The [east entrance](https://www.andriarte.it/CastelDelMonte/portale-frontone.html) has fluted pilasters and a projecting pediment about 8.6 m wide. A [second arch](https://www.andriarte.it/CastelDelMonte/portale-lunettaleoni.html) frames the smaller doorway behind it. The reconstruction approximates the mouldings and the contrast between pale marble and reddish breccia. It omits the carved lions. The door leaves and fittings are conjectural.
 
+At the windows, separate shafts support the inner and outer arches. Each shaft opens into a fluted capital beneath a square slab. The profiles of these supports and the depth of the narrow openings in the tower walls are estimates.
+
 The [architectural account](https://www.casteldelmonte.net/full-width/architettura/) dates the present staircase to 1928. A simpler flight here indicates the rise to the east portal. Its arrangement, the roof finish and the condition of the stonework in 1500 are uncertain.

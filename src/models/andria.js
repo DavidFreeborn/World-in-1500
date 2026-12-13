@@ -1,13 +1,87 @@
 import * as T from 'three'
+import {quarry} from './masonry.js'
 import {workshop,tau} from './workshop.js'
 
 // The east portal faces the viewer. The north side has three lights.
 export function build({mat}){
- const {root,group,wall,rock,box,panel,cylinder,arch,frame,mesh}=workshop(mat,1240)
+ const {root,group,rand,rock,box,panel,cylinder,arch,frame,mesh}=workshop(mat,1240)
  const stone=0xeadac1,trim=0xd5b491,red=0xb67960
  const ivory=mat('marble',0xeedebe,2.4),dark=0x312923
  const outer=20.6,inside=8.93,tower=3.72
  const t=Math.tan(tau/16),rad=tower/Math.cos(tau/16)
+ // The tower lights have real returns. Keep the backing and every ashlar
+ // outside each cut, then line it from the exterior to the inner shadow.
+ function wall(g,width,high,base,z,c,course,unit,lights=[]){
+   const q=quarry(g,mat('stone',0xffffff,2.06,{vertexColors:true}))
+   const n=Math.round(high/course),L=width*.5,slot=.254,H=.784
+   function backing(l,r,b,t){
+     if(r>l&&t>b)box(g,(l+r)/2,(b+t)/2,z-.181,r-l,t-b,.331,0xa99782)
+   }
+   if(lights.length){
+     backing(-L,-slot,base,base+high)
+     backing(slot,L,base,base+high)
+     let b=base
+     for(const y of lights){
+       backing(-slot,slot,b,y-H)
+       b=y+H
+       const section=[[.261,H+.011,-.057],[.258,H+.004,-.008],[.248,H-.006,.005],[.224,.744,.009],
+         [.216,.737,.002],[.123,.641,.002],[.103,.622,-.015],[.089,.61,-.051],[.086,.609,-.271]]
+       let old
+       for(let j=0;j<section.length;j++){
+         const [w,h,d]=section[j]
+         const pts=[[-w,y-h,z+d],[w,y-h,z+d],[w,y+h,z+d],[-w,y+h,z+d]]
+         if(old)for(let k=0;k<4;k++){
+           const i=(k+1)%4
+           q.tint(j>6?0x9a856e:j===4?0xcbbba6:k%2?0xe0c6a8:0xd7bb97,.94+rand()*.097,rand()*4,rand()*3)
+           q.face(old[k],old[i],pts[i],pts[k])
+         }
+         old=pts
+       }
+       q.tint(0x241d18)
+       q.face(...old)
+     }
+     backing(-slot,slot,b,base+high)
+   }else backing(-L,L,base,base+high)
+   function block(x,end,a,b){
+     if(end-x<.013||b-a<.013)return
+     const pts=[]
+     const bevel=.003+rand()*.004
+     for(const [u,v] of [[x,a],[end,a],[end,b],[x,b]]){
+       const s=u===x?1:-1,t=v===a?1:-1
+       pts.push([u+s*(bevel*.55+.002*rand()),v+t*(bevel*.57+.0014*rand()),z-.006*rand()])
+     }
+     const patch=[],tint=[]
+     for(let j=0;j<3;j++)for(let i=0;i<3;i++){
+       const u=i/2,v=j/2
+       const p=pts[0].map((_,k)=>(pts[0][k]*(1-u)+pts[1][k]*u)*(1-v)+(pts[3][k]*(1-u)+pts[2][k]*u)*v)
+       if(i===1&&j===1)p[2]+=.002*(rand()-.3)
+       patch.push(p);tint.push(.063*(rand()-.5))
+     }
+     q.tint(c,.88+.219*rand(),rand()*5,rand()*5)
+     q.patch(patch,tint)
+     const raw=[[x,a,z-.019],[end,a,z-.019],[end,b,z-.019],[x,b,z-.019]]
+     for(let k=0;k<4;k++){const j=(k+1)%4;q.face(raw[k],raw[j],pts[j],pts[k],.956)}
+   }
+   const y=i=>base+high*i/n+(i&&i!==n?.024*Math.sin(i*8.713):0)
+   for(let i=0;i<n;i++){
+     const a=y(i),b=y(i+1),light=lights.find(Y=>a<Y+H&&b>Y-H)
+     let x=-L
+     while(x<L-.0001){
+       let end=x+unit*(.662+rand()*.681)*(x===-L&&i%2?.53:1)
+       if(end>L-.293*unit)end=L
+       if(light===undefined||x>=slot||end<=-slot)block(x,end,a,b)
+       else{
+         if(x<-slot)block(x,-slot,a,b)
+         if(end>slot)block(slot,end,a,b)
+         const U=Math.max(x,-slot),V=Math.min(end,slot)
+         if(a<light-H)block(U,V,a,light-H)
+         if(b>light+H)block(U,V,light+H,b)
+       }
+       x=end
+     }
+   }
+   q.finish()
+ }
  function band(g,r,y,d,w,c=trim){box(g,0,y,r-d*.41,2*t*(r+d*.19),d,d*1.34,c)}
  // Follow a sequence of mouldings along a pointed or cusped arch.
  // Widths run from outside to inside, depths from the face of the wall.
@@ -51,29 +125,32 @@ export function build({mat}){
    box(g,x,y+.019,z,3.169*r,.038,3.169*r,material)
    turned([[1.55,.036],[1.589,.049],[1.526,.074],[1.418,.087],[1.273,.093],[1.156,.115],
      [1.185,.128],[1.322,.131],[1.329,.146],[1.218,.158],[1.053,.171],[.982,h-2.41*r],
-     [1.089,h-2.326*r],[1.096,h-2.217*r],[.993,h-2.143*r],[1.069,h-1.724*r],
-     [1.246,h-.989*r],[1.387,h-.595*r],[1.465,h-.551*r],[1.463,h-.471*r],[0,h-.451*r]])
-   // Curl the leading edges of the leaves back below the square abacus.
-   const positions=[],uv=[],indices=[]
-   for(let i=0;i<9;i++){
-     const a=tau*i/9
-     for(let j=0;j<=6;j++)for(let q=0;q<=4;q++){
-       const u=q*.5-1,v=j/6,angle=a+.303*u*(.61+.39*Math.sin(Math.PI*v))
-       const d=(1.015+.417*v+.197*v*v+.107*Math.cos(Math.PI*u)*v)*r
-       const k=positions.length/3
-       positions.push(d*Math.sin(angle),r*(-2.123+1.971*v-.431*v**5-.301*v*u*u),d*Math.cos(angle))
-       uv.push(r*u*.43,r*1.718*v)
-       if(j&&q)indices.push(k-6,k-5,k,k-6,k,k-1)
-     }
+     [1.089,h-2.326*r],[1.096,h-2.217*r],[.993,h-2.143*r],[.971,h-2.101*r]])
+   // Flute the surface of the bell itself. Each rib curls under the
+   // abacus and merges back into the neck without a detached leaf.
+   const positions=[],uv=[],indices=[],n=72
+   const rings=[[-2.149,.994,0],[-1.979,1.016,.043],[-1.794,1.037,.078],
+     [-1.525,1.08,.126],[-1.27,1.136,.168],[-1.03,1.195,.19],
+     [-.851,1.264,.196],[-.743,1.331,.153],[-.683,1.362,.089],
+     [-.628,1.371,.014],[-.583,1.409,0],[-.523,1.419,0],[-.436,1.356,0]]
+   for(let j=0;j<rings.length;j++)for(let i=0;i<=n;i++){
+     const [v,radius,depth]=rings[j],a=tau*i/n,b=a*9
+     const d=r*(radius+depth*(.52+.378*Math.cos(b)+.141*Math.cos(3*b)))
+     const h0=r*(v-.619*depth*(1-Math.cos(b)))
+     const k=positions.length/3
+     positions.push(d*Math.sin(a),h0,d*Math.cos(a))
+     uv.push(a*r*1.21,h0)
+     if(j&&i)indices.push(k-n-2,k-n-1,k,k-n-2,k,k-1)
    }
-   const leaves=new T.BufferGeometry()
-   leaves.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-   leaves.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-   leaves.setIndex(indices)
-   leaves.computeVertexNormals()
-   mesh(g,leaves,material,x,y+h,z)
-   box(g,x,y+h-.348*r,z,2.894*r,.237*r,2.894*r,material)
-   box(g,x,y+h-.124*r,z,3.301*r,.249*r,3.301*r,material)
+   const bell=new T.BufferGeometry()
+   bell.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+   bell.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+   bell.setIndex(indices)
+   bell.computeVertexNormals()
+   mesh(g,bell,material,x,y+h,z)
+   box(g,x,y+h-.391*r,z,2.842*r,.172*r,2.842*r,material)
+   box(g,x,y+h-.272*r,z,2.78*r,.094*r,2.78*r,material)
+   box(g,x,y+h-.112*r,z,3.096*r,.225*r,3.096*r,material)
  }
  function window(g,x,y,z,n,w){
    const triple=n===3,multi=n>1,r=w/2,spring=multi?1.65:1.73
@@ -86,7 +163,7 @@ export function build({mat}){
    arc(g,x,y+spring,z,rise,coral,[[R+.224,.082],[R+.19,.165],[R+.134,.18],[R+.117,.119],[R+.085,.148],[R+.048,.149],[R,.036]])
    for(const a of [-1,1]){
      box(g,x+a*(R+.174),y+spring/2,z+.037,.342,spring,.093,stone)
-     shaft(g,x+a*(R+.123),y,z+.139,multi?.113:.088,spring,coral)
+     shaft(g,x+a*(R+.161),y,z+.108,multi?.093:.088,spring,coral)
    }
    if(multi){
      const pitch=w/n,p=.5*pitch-.077
@@ -97,7 +174,9 @@ export function build({mat}){
      }
      for(let j=0;j<=n;j++){
        const b=x+w*(j/n-.5)
-       shaft(g,b,y,z+.098,j===0||j===n?.083:.069,spring,ivory)
+       const edge=j===0||j===n
+       if(edge)box(g,b,y+spring*.5,z+.021,.091,spring,.064,ivory)
+       shaft(g,b,y,z+.079,edge?.064:.069,spring,ivory)
      }
      if(triple){
        // Small upper light with two round lobes in the north lunette.
@@ -159,16 +238,10 @@ export function build({mat}){
    for(let j=0;j<8;j++){
       const f=group(turret,j*tau/8)
       const concealed=j>=3&&j<=5
-      wall(f,tower*t*2,concealed?3.54:24,concealed?20.46:0,tower,stone,.438,1.06)
+      const lights=[0,1,7].includes(j)?[0,1,2].map(k=>5.75+6.41*k+(j===0?0:j===1?1.2:-1.18)):[]
+      wall(f,tower*t*2,concealed?3.54:24,concealed?20.46:0,tower,stone,.438,1.06,lights)
       for(const [y,d] of [[3.49,.28],[3.74,.23],[9.47,.19],[9.65,.12],[23.68,.13],[23.86,.22]])if(!concealed||y>20)band(f,tower,y,d,tower*t*2)
       if(!concealed)for(let q=0;q<10;q++)band(f,tower+(10-q)*.039,.175+q*.34,.348,0,stone)
-      if([0,1,7].includes(j)){
-        for(let k=0;k<3;k++){
-          const y=5.75+6.41*k+(j===0?0:j===1?1.2:-1.18)
-          frame(f,0,y,tower,.43,1.49,.115,.14,trim)
-          box(f,0,y,tower+.021,.222,1.267,.059,dark)
-        }
-      }
    }
    cylinder(turret,0,23.912,0,tower/Math.cos(tau/16),.165,rock(0xcdb799),8).rotation.y=tau/16
    if(i===4)arch(side,0,.04,outer+.02,1.37,4.63,.37,trim,dark,.4)

@@ -10,6 +10,8 @@ The model gives the stepped platform a span of 55.14 m across its central projec
 
 At the foot of the stairs, the model sets a white ball on a short moulded base at either side. At the top, flowers on the blue posts distinguish the central doorway from its neighbours. The profiles of the finials, the painted patterns and the small metal fittings on the doors are interpretations. The photographs do not establish their form in 1500.
 
+The four sides of the square chamber beneath the spire each bear a pair of eyes. The painted lines follow the flat surface of the plaster right up to the corners. The model takes the outlines and colours from photographs of the present building.
+
 ## Limits
 
 The accounts use different conventions to count storeys and chapels. Dong describes four terraces, the drum, two levels around the central pillar and a chapel inside the spire. The model follows her sequence. The timber framing, door leaves, outer windows, plaster, brackets, metal bands and paving suggest the materials and distribution of details. Their number and exact colours are estimates. Repainting and repairs separate the photographed exterior from its appearance in 1500. The interior stairs, murals and statues are omitted.

@@ -48,11 +48,13 @@ function makeSky(scene,res){
 }
 // Reflections in lacquer, marble and gilding use a blurred, low-resolution
 // environment. The high-resolution plate is kept separate from the PMREM.
-function probe(texture,res,warm){
+function probe(texture,res){
  const c=document.createElement('canvas');c.width=512;c.height=256
  const ctx=c.getContext('2d')
- ctx.fillStyle=warm?'#845936':'#937d5e';ctx.fillRect(0,0,512,256)
- ctx.fillStyle=warm?'#705535':'#4f5039';ctx.fillRect(0,119,512,17)
+ const field=ctx.createLinearGradient(0,0,0,256)
+ for(const [stop,tint] of [[0,'#cec1ab'],[.38,'#ae9d86'],[.48,'#675d51'],[.50,'#888379'],[.53,'#fff4df'],[1,'#c2d4eb']])field.addColorStop(stop,tint)
+ ctx.fillStyle=field;ctx.fillRect(0,0,512,256)
+ ctx.globalAlpha=.64
  ctx.save();ctx.translate(0,256);ctx.scale(1,-1)
  ctx.drawImage(texture.image,0,1,512,131);ctx.restore()
  const map=res.own(new T.CanvasTexture(c))
@@ -152,17 +154,18 @@ export async function createViewer(canvas,site,config,signal,report){
  const source=store.sun??=new T.DirectionalLight(0xffe5c4,3.12)
  store.keep.add(source.shadow)
  source.castShadow=true
- const radius=site.shadow/2
+ const radius=Math.max(site.shadow/2,site.height*.61)
  const size=Math.min(mobile?1536:3072,renderer.capabilities.maxTextureSize)
  source.shadow.mapSize.set(size,size)
- source.shadow.normalBias=site.shadow/size*.95
- source.shadow.bias=-.000085
- source.shadow.radius=1.92
+ source.shadow.normalBias=radius/size*1.52
+ source.shadow.bias=-.000054
+ source.shadow.radius=2.16
  Object.assign(source.shadow.camera,{left:-radius,right:radius,top:radius,bottom:-radius,near:1,far:radius*5})
  source.shadow.camera.updateProjectionMatrix()
- source.target.position.set(0,site.height*.43,0)
+ source.target.position.set(0,site.height*.47,0)
  const hemi=new T.HemisphereLight(0xc9e6ff,0xe5bd9c,1.18)
- scene.add(source,source.target,hemi)
+ const bounce=new T.DirectionalLight(0xddeaff,.38)
+ scene.add(source,source.target,hemi,bounce)
  let main,person,court,statues,setting,context,raf=0,alive=true,ready=false,preset='home'
  const tape=ruler(canvas,camera,signal,()=>[main,...(context?.summit?.visible?[context.summit]:[]),...(person.visible?[person]:[])])
  let floor,w=1,h=1
@@ -525,14 +528,25 @@ export async function createViewer(canvas,site,config,signal,report){
    const warm=1-T.MathUtils.smoothstep(Math.min(hour-6,18-hour),0,3.45)
    sky.azimuth.value=az
    sky.warmth.value=warm
+   // Include the receiver, even at low sun. The tip of a tall
+   // obelisk can project well past the original depth of the lamp.
+   const lamp=source.shadow.camera
+   const far=radius*2.5+Math.max(radius*2.5,site.height/Math.max(.035,dir.y)+radius*.3)
+   if(lamp.far!==far){
+     lamp.far=far
+     source.shadow.bias=-.000054*(5*radius/far)
+     lamp.updateProjectionMatrix()
+   }
+   bounce.position.set(-dir.z,.47,dir.x)
+   bounce.intensity=.37-.19*warm
    source.position.copy(source.target.position).addScaledVector(dir,radius*2.5)
-   source.color.setHex(0xffeddb).lerp(new T.Color(0xffa860),warm)
-   source.intensity=3.64-.82*warm
-   hemi.color.setHex(0xbdd7fb).lerp(new T.Color(0xffded3),warm)
-   hemi.intensity=1.16-.36*warm
+   source.color.setHex(0xffefe1).lerp(new T.Color(0xffa860),warm)
+   source.intensity=3.22-.68*warm
+   hemi.color.setHex(0xd6e5fc).lerp(new T.Color(0xffded3),warm)
+   hemi.intensity=1.23-.35*warm
    scene.fog.color.setHex(site.id==='giza'?0xefd7b7:0xe5e7de).lerp(new T.Color(0xf8b47e),warm)
    sky.haze.value.copy(scene.fog.color)
-   scene.environmentIntensity=.72-.21*warm
+   scene.environmentIntensity=.67-.17*warm
    changedShadow()
  }
  async function skies(){
@@ -540,7 +554,7 @@ export async function createViewer(canvas,site,config,signal,report){
    if(!alive)return
    day.wrapT=dusk.wrapT=T.ClampToEdgeWrapping
    sky.plate.value=day;sky.dusk.value=dusk
-   if(!store.probes.has(site.sky))store.probes.set(site.sky,probe(day,shared,false))
+   if(!store.probes.has(site.sky))store.probes.set(site.sky,probe(day,shared))
    scene.environment=store.probes.get(site.sky)
    light(config.time??10)
  }

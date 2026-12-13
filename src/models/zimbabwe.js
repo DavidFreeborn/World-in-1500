@@ -14,8 +14,8 @@ export function radius(y){
 export function build({mat}){
  const root=new T.Group(),rand=random(1331)
  const q=quarry(root,mat('stone',0xffffff,.78,{vertexColors:true}))
- const core=mat('stone',0x6c5748,1.42)
- const shade=[0xc5a684,0xa58971,0xbb9f8b,0xd9b292,0xb29f83,0x928879,0xb7997a,0xb4a299]
+ const core=mat('stone',0x786b57,1.42)
+ const shade=[0xaba18b,0xa89a85,0xb6a592,0xbaab90,0xb3a494,0x958f81,0xaf9f86,0xaa9e90]
  const height=32*.3048,n=64
  let y=0
  const weights=Array.from({length:n},(_,i)=>(.78+rand()*.39)*(i<6?1.21:1))
@@ -28,30 +28,44 @@ export function build({mat}){
    const top=y+weights[i]*height/total,r=radius(y),rt=radius(top)
    const ring=new T.Mesh(new T.CylinderGeometry(rt-.102,r-.102,top-y+.001,96),core)
    ring.position.y=(top+y)*.5;root.add(ring)
-   const teeth=i===n-2||i===n-3
-   const count=Math.round(tau*r/(teeth?.245:.31+rand()*.051))
+   // Keep the final plain courses. The summit was already disturbed when surveyed.
+   const count=Math.round(tau*r/(.276+rand()*.06))
    const start=rand()*tau
    let a=start
    for(let j=0;j<count;j++){
      const b=start+tau*(j+1+(j===count-1?0:(rand()-.5)*.36))/count
-     const f=teeth&&Math.cos(a-1.6)>.06
-     const d=(rand()-.46)*.065
-     const A=a+.0019,B=b-.0019
-     const lo=y+.002+rand()*.004,hi=top-.002-rand()*.003
-     const back=[point(A,r-.21,lo),point(B,r-.21,lo),point(B,rt-.21,hi),point(A,rt-.21,hi)]
-     const shape=[[A,r,lo],[B,r,lo],[B,rt,hi],[A,rt,hi]].map(([a,R,h],k)=>point(a,R+d+(f?(k===0||k===3?.118:-.047):0),h))
-     const face=shape.map(([x,h,z],k)=>{
-       const dir=k===0||k===3?1:-1,side=.009+rand()*.021
-       return [x+side*Math.cos(a)*dir+Math.sin(a)*.023,h+(k<2?1:-1)*(.009+rand()*.018),z-side*Math.sin(a)*dir+Math.cos(a)*.023]
-     })
-     q.tint(shade[Math.floor(rand()*shade.length)],.88+rand()*.27,rand()*3,rand()*3)
-     const mid=point((A+B)/2,(r+rt)*.5+d+.026+rand()*.013,(lo+hi)*.5)
-     for(let k=0;k<4;k++){
-       const next=(k+1)%4
-       q.face(back[k],back[next],shape[next],shape[k],.74)
-       q.face(shape[k],shape[next],face[next],face[k],.92)
-       q.face(face[k],face[next],mid)
+     // A continuous uneven bed shared with the next course. Clip
+     // corners independently rather than crowning every block.
+     const depth=(rand()-.5)*.036
+     const bed=(t,row)=>row===0||row===n?0:
+        .009*Math.sin(12*t+row*1.39)+.0045*Math.sin(29*t-row*3.4)+.003*Math.sin(41*t+row)
+     const lean=(rand()-.5)*.025
+     const project=(u,v,h)=>{
+       const t=a+(b-a)*u
+       const y0=y+bed(t,i)+.0012,y1=top+bed(t,i+1)-.0012
+       return point(t,r+(rt-r)*v+depth+h+(u-.5)*lean,y0+(y1-y0)*v)
      }
+     const edge=[],lip=[],back=[]
+     const W=(b-a)*r,H=top-y
+     for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
+       const loss=.003+rand()**3*.019
+       const s=1-2*u,t=1-2*v
+       for(const [dx,dy] of (u===v?[[.001,loss],[loss,.001]]:[[loss,.001],[.001,loss]])){
+         const x=u+s*dx/W,y=v+t*dy/H
+         edge.push(project(x,y,-.003-rand()*.008))
+         back.push(project(x,y,-.15))
+         const chip=.002+rand()**2*.008
+         lip.push(project(x+s*chip/W,y+t*chip/H,rand()*.006))
+       }
+     }
+     q.tint(shade[Math.floor(rand()*shade.length)],.919+rand()*.16,rand()*3,rand()*3)
+     const mid=project(.43+rand()*.14,.42+rand()*.16,.002+rand()*.004)
+     for(let k=0;k<8;k++){
+       const next=(k+1)%8
+       q.face(back[k],back[next],edge[next],edge[k],.75)
+       q.face(edge[k],edge[next],lip[next],lip[k],.91)
+     }
+     q.slab(lip,mid,(a+b)*.5)
      a=b
    }
    y=top

@@ -10,5 +10,5 @@ export const site={
 export const notes=[
  'The great carved stones at Aksum marked a burial ground. <a href="https://www.metmuseum.org/essays/monumental-architecture-and-stelae-of-the-aksumite-empire" target="_blank" rel="noopener noreferrer">The Metropolitan Museum of Art</a> explains how the decoration recalls buildings with alternating layers of stone and timber.',
  'The <a href="https://publications.dainst.org/books/dai/catalog/view/2050/2501/4644#page=4" target="_blank" rel="noopener noreferrer">German Archaeological Institute’s survey</a> gives a height of 20.57 m above ground and a base of 2.66 × 1.18 m. Stela 3 remained standing at Aksum. The nearby stone that returned from Rome is Stela 2.',
- 'The design suggests a building ten storeys high. There is little evidence that houses at Aksum reached that height. The model simplifies the carving, especially near the top.'
+ 'At the <a href="https://www.metmuseum.org/essays/the-monumental-stelae-of-aksum-3rd-4th-century" target="_blank" rel="noopener noreferrer">rounded top</a> of the stela, small holes once held nails. We do not know what the nails fastened to the stone. The model shows one possible arrangement of the holes.'
 ]

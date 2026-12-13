@@ -61,7 +61,17 @@ export function quarry(group,material){
    }
    index.push(n,n+1,n+2)
  }
- return {face,finish,patch,triangle,
+ // Preserve the grain and normal across all triangles on a single face.
+ function slab(rim,centre,angle){
+   const n=pos.length/3
+   for(const p of [centre,...rim]){
+     point(p)
+     uv.push(u+Math.cos(angle)*p[0]-Math.sin(angle)*p[2],v+p[1])
+     color.push(t.r,t.g,t.b)
+   }
+   for(let j=0;j<rim.length;j++)index.push(n,n+1+j,n+1+(j+1)%rim.length)
+ }
+ return {face,finish,patch,triangle,slab,
    turn(s){side=s},
    tint(c,brightness=1,r=0,s=0){t.set(c).multiplyScalar(brightness);u=r;v=s}
  }

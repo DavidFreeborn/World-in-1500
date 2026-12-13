@@ -32,4 +32,6 @@ The east tower uses dimensions of the surviving brick tower as an analogy only. 
 
 [Necipoğlu, pp. 211–12](https://scholar.harvard.edu/files/gnecipoglu/files/hagia_sophia.pdf#page=19) describes later Ottoman repairs to the lead covering. A [conservation report](https://imop.imo.org.tr/resimler/dosya_ekler/2b16e564096731c_ek.pdf#page=22) records the renewal of the sheets from 1993. The model uses lead on all three roofs. The sizes of sheets and folds illustrate how the covering follows the curves and hips. Their precise arrangement at each date is unknown.
 
+At the corners of the galleries, thin bricks alternate with broad pink mortar beds. [R. A. Livingston, “Materials analysis of the masonry of the Hagia Sophia Basilica, Istanbul”, p. 16](https://www.witpress.com/Secure/elibrary/papers/STR93/STR93002FU.pdf#page=2), describes mortar joints 5–7 cm thick and the use of crushed brick in the mix. The model gives each course a height of about 9.6 cm, including roughly 5.7 cm of mortar. These figures give a sense of scale. The extent of exposed brickwork at each date is uncertain.
+
 Medieval buttresses are schematised. The brick and stone colours, door panels and window grilles are illustrative. The model omits the atrium, tombs and outbuildings.

@@ -16,4 +16,8 @@ The [historic photographs and drawings on pp. 23–26](https://georgefery.com/wp
 
 In the [central niche](https://commons.wikimedia.org/wiki/File:Wall_%26_Fresco_Detail_-_Temple_of_the_Frescoes_%28Templo_de_los_Frescos%29_%288424834224%29.jpg) the legs of the descending figure rise above its head. Lothrop recorded the loss of the head and torso. The model restores them. The flanking figures sit with their legs folded, following Fernández’s reading of a surviving thigh fragment. Lothrop considered both standing and seated poses. The model takes the curve of the large masks from a [view of the corner](https://commons.wikimedia.org/wiki/File:Corner_Detail_-_Temple_of_the_Frescoes_%28Templo_de_los_Frescos%29_%288424832434%29.jpg). The faces, hands and distribution of red paint are conjectural.
 
-The dark field and blue bands stand for the inner murals. The painted figures, the full sequence of paintings and the stela in front of the temple are outside the model.
+## The shrine behind the columns
+
+From the gallery a visitor would have looked straight at the painted walls of the older building. [Pérez, Bíró and Boucher, pp. 119–122, figures 2 and 3](https://revistas-filologicas.unam.mx/estudios-cultura-maya/index.php/ecm/article/download/1054/1669#page=5), describe two shades of blue and fine black lines on white lime plaster. Chevrons and flowers frame the upper band of paintings. Pairs of interlacing lines separate the scenes below.
+
+The model shows an open doorway and suggests the decoration with a selection of these motifs. The placement of individual flowers and scrolls, the arrangement on the side walls and the patches of missing paint are interpretations. The painted figures, the full sequence of paintings and the stela in front of the temple are outside the model.
