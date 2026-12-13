@@ -1,7 +1,7 @@
 export const site={
  id:'kaifeng',name:'Iron Pagoda',place:'Kaifeng',region:'Henan',coords:[114.3649,34.81664],
  height:55.08,width:4.16,breadth:'each side at ground level',horizon:188,sky:'clouds',radius:5.49,
- light:[-.72,.813,.896],figure:[-.881,0,6.412,.296],figureType:'kyoto',
+ light:[.41,.68,.975],figure:[-.881,0,6.412,.296],
  aerial:[[-46.3,87.22,61.7],[0,19.4,0]],home:[[-27.2,20.4,89.9],[0,25.82,0]],span:61.15,shadow:82,
  detail:'Glazed niches',close:[[6.46,6.86,6.27],[3.38,6.2,3.48]],near:[[-1.4,1.67,15.8],[0,3.6,5.1]],
  tag:'Ming China',period:'Begun in 1049',

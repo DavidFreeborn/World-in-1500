@@ -77,14 +77,31 @@ function mark(step){
  performance.mark(key)
 }
 
+// A predicted visit owns a detached scene and a cancellation signal. Prepare
+// its real materials against the current lighting without moving the sun,
+// resizing the canvas or drawing over the view the visitor is using.
+function assemble(downloads,site,signal){
+ const {store}=downloads
+ const scene=new T.Scene()
+ const res=resources(signal,store.renderer.capabilities.getMaxAnisotropy(),store.small?2048:Infinity,downloads)
+ const loaded=Promise.all([res.model(site.id),res.model(figureId(site)),landscape(scene,site,res,store.small),
+   site.id==='lalibela'?res.model('lalibela-court'):null]).then(([main,person,context,court])=>{
+     signal.throwIfAborted()
+     scene.add(main)
+     if(court)scene.add(court)
+     scene.add(person)
+     return {main,person,context}
+   })
+ return {scene,res,loaded}
+}
+
 export async function createViewer(canvas,site,config,signal,report){
  const store=config.downloads.store,mobile=store.small
  const shared={own(obj){store.keep.add(obj);return obj}}
  mark('viewer')
  const renderer=startRenderer(store,canvas)
- const scene=new T.Scene()
+ const {scene,res,loaded}=config.downloads.draft??assemble(config.downloads,site,signal)
  scene.fog=new T.Fog(0xe5ddc8,0,site.horizon*2.63)
- const res=resources(signal,renderer.capabilities.getMaxAnisotropy(),mobile?2048:Infinity,config.downloads)
  const render=store.render??=finish(renderer,shared.own,mobile)
  if(!store.sky)store.sky=makeSky(scene,shared)
  else scene.add(store.sky)
@@ -112,14 +129,17 @@ export async function createViewer(canvas,site,config,signal,report){
  orbit.maxDistance=site.horizon*1.78
  orbit.panSpeed=1.12
  orbit.enableDamping=false
- const source=new T.DirectionalLight(0xffe5c4,3.12)
+ // Reuse the same depth attachment and light between visits. The scene
+ // relinquishes both before a new camera takes ownership.
+ const source=store.sun??=new T.DirectionalLight(0xffe5c4,3.12)
+ store.keep.add(source.shadow)
  source.castShadow=true
  const radius=site.shadow/2
  const size=Math.min(mobile?1536:3072,renderer.capabilities.maxTextureSize)
  source.shadow.mapSize.set(size,size)
  source.shadow.normalBias=site.shadow/size*.95
  source.shadow.bias=-.000085
- source.shadow.radius=1.38
+ source.shadow.radius=1.92
  Object.assign(source.shadow.camera,{left:-radius,right:radius,top:radius,bottom:-radius,near:1,far:radius*5})
  source.shadow.camera.updateProjectionMatrix()
  source.target.position.set(0,site.height*.43,0)
@@ -136,10 +156,11 @@ export async function createViewer(canvas,site,config,signal,report){
  function dispose(){
    if(!alive)return
    alive=false
+   store.prime=null
    cancelAnimationFrame(raf)
    clearTimeout(settle)
    observer.disconnect()
-   orbit.dispose();source.shadow.dispose();res.dispose()
+   orbit.dispose();scene.remove(source,source.target);res.dispose()
    renderer.renderLists.dispose()
    scene.remove(store.sky)
    store.contact?.removeFromParent()
@@ -270,6 +291,15 @@ export async function createViewer(canvas,site,config,signal,report){
        const dist=(dz>0&&Math.abs(dx)<4.5?22.3:21.18)/Math.cos(local)
        eye.x=dist*Math.sin(angle);eye.z=dist*Math.cos(angle)
      }
+   }else if(id==='gyantse'&&y>16.64||id==='borobudur'&&y>28.19||id==='angkor'&&y>46.1){
+     const cylinder=id==='angkor'?11.2:id==='gyantse'?11.31:7.25
+     const centre=id==='angkor'?-15:0
+     dz-=centre
+     if(y<site.height+.5&&Math.hypot(dx,dz)<cylinder){
+       const theta=Math.atan2(dx,dz)
+       eye.x=Math.sin(theta)*cylinder
+       eye.z=centre+Math.cos(theta)*cylinder
+     }
    }else if(site.bounds&&y<site.height+.36){
      const [rx,rz]=id==='uxmal'&&y>7.5?[49.5,6.95]:
        id==='wudang'?[2.37+1.33*T.MathUtils.smoothstep(y,1.49,2.1),1.75+1.32*T.MathUtils.smoothstep(y,1.49,2.1)]:
@@ -391,21 +421,29 @@ export async function createViewer(canvas,site,config,signal,report){
  // The clock describes the length and direction of the shadows. The arc
  // passes through the lighting chosen for the opening view at 10 am.
  function light(hour){
+   // A raking light separates the carved bands from the shadow below.
+   // Directions here are in model coordinates, not geographic bearings.
+   const bearing={
+     pisa:3,lalibela:99,jerusalem:31,tonga:-79,kyoto:18,delhi:-77,
+     trowulan:34,uxmal:24,raqchi:-24,wudang:28,samarkand:33,nanmadol:-78,
+     thanjavur:14,gao:24,gyantse:34,moscow:39,istanbul:16,borobudur:34,
+     angkor:34,strasbourg:-27
+   }[site.id]
    const [x,y,z]=site.light
-   const elevation=Math.atan2(y,Math.hypot(x,z))*Math.sin((hour-6)*Math.PI/12)/Math.sin(Math.PI/3)+.035
-   const az=Math.atan2(x,z)+(hour-10)*Math.PI/12
+   const elevation=(bearing!==undefined?.575:Math.atan2(y,Math.hypot(x,z)))*Math.sin((hour-6)*Math.PI/12)/Math.sin(Math.PI/3)+.035
+   const az=(bearing!==undefined?bearing*Math.PI/180:Math.atan2(x,z))+(hour-10)*Math.PI/12
    const dir=new T.Vector3(Math.sin(az)*Math.cos(elevation),Math.sin(elevation),Math.cos(az)*Math.cos(elevation))
    const warm=1-T.MathUtils.smoothstep(Math.min(hour-6,18-hour),0,3.45)
    sky.azimuth.value=az
    sky.warmth.value=warm
    source.position.copy(source.target.position).addScaledVector(dir,radius*2.5)
    source.color.setHex(0xffeddb).lerp(new T.Color(0xffa860),warm)
-   source.intensity=3.34-.64*warm
+   source.intensity=3.64-.82*warm
    hemi.color.setHex(0xbdd7fb).lerp(new T.Color(0xffded3),warm)
-   hemi.intensity=1.31-.46*warm
+   hemi.intensity=1.16-.36*warm
    scene.fog.color.setHex(site.id==='giza'?0xefd7b7:0xe5e7de).lerp(new T.Color(0xf8b47e),warm)
    sky.haze.value.copy(scene.fog.color)
-   scene.environmentIntensity=.76-.26*warm
+   scene.environmentIntensity=.72-.21*warm
    changedShadow()
  }
  async function skies(){
@@ -420,29 +458,50 @@ export async function createViewer(canvas,site,config,signal,report){
  try{
    observer.observe(canvas)
    resize()
-   const outputs=await Promise.all([res.model(site.id),res.model(figureId(site)),landscape(scene,site,res,mobile),skies(),site.id==='lalibela'?res.model('lalibela-court'):null])
+   const [objects]=await Promise.all([loaded,skies()])
    if(!alive)return
-   main=outputs[0];scene.add(main)
-   if(outputs[4])scene.add(outputs[4])
-   context=outputs[2]
+   ;({main,person,context}=objects)
    setting=context.setting
-   person=outputs[1];floor=outputs[2].terrainHeight
+   floor=context.terrainHeight
+   if(site.terrain){
+      const points=main.children[0].geometry.attributes.position,grid=new Float32Array(291*291)
+      for(let i=0;i<points.count;i++)grid[Math.round(points.getX(i))+145+(Math.round(points.getZ(i))+145)*291]=points.getY(i)
+      floor=(x,z)=>{
+        if(Math.max(Math.abs(x),Math.abs(z))>=144)return 0
+        const a=Math.floor(x),b=Math.floor(z),i=a+145+(b+145)*291,u=x-a,v=z-b
+        return (1-v)*((1-u)*grid[i]+u*grid[i+1])+v*((1-u)*grid[i+291]+u*grid[i+292])
+      }
+   }
    person.position.fromArray(site.figure);person.rotation.y=site.figure[3]
    if(!store.contact){
      contact(person,shared.own)
      store.contact=person.children.at(-1)
    }else person.add(store.contact)
    person.visible=config.show
-   scene.add(person)
    reposition()
    renderer.shadowMap.needsUpdate=true
    mark('assets')
    if(sizePending)pixels()
-   await render.prepare(scene,camera)
+   // An existing driver context can use its linked programs directly.
+   // Poll asynchronously only for the cold start, when all PBR variants
+   // need to be linked together and the graphics driver may still be busy.
+   if(!store.drawn)await render.prepare(scene,camera)
    if(!alive)return
    mark('compiled')
    ready=true
    draw(performance.now())
+   store.drawn=true
+   if(!mobile&&renderer.extensions.has('KHR_parallel_shader_compile')){
+     store.prime=(downloads,next,cancel)=>{
+       const draft=assemble(downloads,next,cancel)
+       cancel.addEventListener('abort',draft.res.dispose,{once:true})
+       draft.loaded.then(()=>{
+         if(!alive||cancel.aborted)return
+         return render.prepare(draft.scene,camera,scene)
+       }).catch(()=>{}) // a foreground draw can still compile on demand
+       return draft
+     }
+   }
    mark('draw')
    report({triangles:renderer.info.render.triangles,calls:renderer.info.render.calls})
    return {
@@ -461,7 +520,6 @@ export async function createViewer(canvas,site,config,signal,report){
         else constrain()
         changedShadow()
      },
-     human(show){person.visible=show;tape.clear();changedShadow()},
      measure(on){tape.enable(on)},
      dispose
    }

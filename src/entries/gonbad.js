@@ -1,7 +1,7 @@
 export const site={
  id:'gonbad',name:'Gonbad-e Qabus',place:'Gorgan plain',region:'Iran',coords:[55.169,37.25803],
  height:52.07,width:17,breadth:'across the buttresses',horizon:169,sky:'clear',radius:8.5,
- light:[-.8,.76,.59],figure:[1.3,0,9.36,-.54],figureType:'jerusalem',
+ light:[-.8,.76,.59],figure:[1.3,0,9.36,-.54],
  aerial:[[-52,91,58],[0,17,0]],home:[[-21,22.2,89],[0,24.4,0]],span:59,shadow:83,
  detail:'Entrance vault',close:[[-1.74,2.97,12.1],[0,4.11,6.82]],near:[[1.83,1.63,16.1],[0,5.1,7]],
  tag:'Ziyarid monument',period:'1006 or 1007',

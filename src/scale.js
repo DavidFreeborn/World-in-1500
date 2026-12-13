@@ -18,7 +18,6 @@ export function setupScale(host){
      <button data-mode="plan"><span>From </span>above</button>
    </div>
    <div class="compare-options">
-     <button data-option="human" title="Show people 1.70 m tall">People</button>
      <button data-option="overlay" title="Line up the centres of the monuments">Overlay</button>
      <div class="compare-picker">
        <button data-option="choose" aria-expanded="false" aria-controls="selection">Monuments</button>
@@ -44,15 +43,9 @@ export function setupScale(host){
  </div>
  <div class="turn-bar">
    <div class="turn-selection">
-     <label for="turn">Rotate</label>
-     <select id="turn"></select>
-     <div class="cluster compare-rotation">
-       <button data-camera="left" title="Turn left" aria-label="Turn left">↶</button>
-       <button data-camera="right" title="Turn right" aria-label="Turn right">↷</button>
-     </div>
-     <a id="visitSelected" hidden>Visit</a>
+      <span id="identification" aria-live="polite"></span>
+      <a id="visitSelected" hidden>Visit</a>
    </div>
-   <span id="identification">Drag one monument to turn it. Drag the sky to turn all.</span>
    <span class="row-position"></span>
    <div class="cluster compare-tools" role="group" aria-label="Zoom controls">
      <button data-camera="out" title="Zoom out" aria-label="Zoom out">−</button>
@@ -65,20 +58,20 @@ export function setupScale(host){
  const $=s=>host.querySelector(s)
  const plot=$('#plot'),room=$('.compare-room'),status=$('.compare-status')
  const warning=$('.compare-warning'),key=$('#compare-key'),picker=$('.compare-picker')
- const overlay=$('[data-option=overlay]'),human=$('[data-option=human]')
+ const overlay=$('[data-option=overlay]')
  const choose=$('[data-option=choose]'),selection=$('#selection')
  const modes=[...host.querySelectorAll('[data-mode]')],boxes=[...selection.querySelectorAll('input')]
- const turn=$('#turn'),hint=$('#identification'),visit=$('#visitSelected')
+ const selected={value:'',identify},hint=$('#identification'),visit=$('#visitSelected')
  const active=new Set(initial)
  let state=defaults(),version=0,stage,session,controller,engine,fallback=false
- function identify(){
-    const s=catalogue.find(s=>s.id===turn.value)
-    hint.textContent=fallback?'Still views at the same scale':host.dataset.live==='false'?'Zoom and scroll while the models load.':s?s.name+' · '+fmt(s.height):state.overlap?'Choose a monument to turn it on its own.':'Drag one monument to turn it. Drag the sky to turn all.'
-    turn.disabled=fallback
+ function identify(id=selected.value,hover=false){
+    if(!hover)selected.value=id
+    const s=catalogue.find(s=>s.id===id)
+    hint.textContent=fallback?'Still views at the same scale':host.dataset.live==='false'?'Zoom and scroll while the models load.':s?s.name+' · '+fmt(s.height):state.overlap?'Centres aligned at the same scale.':'Drag a monument to turn it. Drag the background to pan.'
+    if(hover)return
     visit.hidden=!s
     if(s)visit.href='#'+s.id
  }
- turn.onchange=identify
  const menu=open=>{
    choose.setAttribute('aria-expanded',open)
    selection.hidden=!open
@@ -122,21 +115,17 @@ export function setupScale(host){
    for(const b of modes)pressed(b,b.dataset.mode===mode)
    pressed(overlay,overlap)
    overlay.disabled=list.length===1
-   human.disabled=fallback&&mode==='plan'
-   pressed(human,humans&&!human.disabled)
    for(const b of boxes){b.checked=active.has(b.value);b.disabled=active.size===1&&b.checked}
    const ids=list.map(s=>s.id).join(',')
    if(ids!==key.dataset.ids){
-     const old=turn.value
-     turn.replaceChildren(new Option('All together',''),...list.map(s=>new Option(s.name+' · '+s.height+' m',s.id)))
-     if(active.has(old))turn.value=old
+     if(!active.has(selected.value))selected.value=''
      key.dataset.ids=ids
      key.innerHTML=list.map(s=>`<li>${s.name} · ${fmt(s.height)}</li>`).join('')
    }
-   identify()
+   identify(overlap?'':selected.value)
    plot.dataset.view=mode
    plot.dataset.overlay=overlap
-   plot.dataset.people=humans&&!human.disabled
+   plot.dataset.people=humans&&!(fallback&&mode==='plan')
  }
  async function update(reset=false){
    if(!session||host.hidden)return
@@ -146,7 +135,6 @@ export function setupScale(host){
    const live=engine?.loaded(list)
    host.dataset.live=!!live
    controls(list)
-   for(const btn of host.querySelectorAll('.compare-rotation button'))btn.disabled=!live
    if(live){
      stage.update(list,state,engine,reset)
      if(id===version){message('');plot.setAttribute('aria-busy','false')}
@@ -167,7 +155,7 @@ export function setupScale(host){
      if(id!==version)return
      if(!engine){
        controller=new AbortController()
-       room.innerHTML='<canvas tabindex="0" aria-label="3D comparison. Left and right arrows rotate. Shift and arrows pan. Plus and minus zoom. Home fits the row."></canvas>'
+       room.innerHTML='<canvas tabindex="0" aria-label="3D comparison. Up and down choose a monument. Left and right turn it. Shift and arrows pan. Plus and minus zoom. Home fits the row."></canvas>'
        engine=createComparison(room,controller.signal,unavailable)
      }
      await engine.show(list,n=>{
@@ -198,7 +186,6 @@ export function setupScale(host){
  })
  for(const b of modes)b.onclick=()=>select(b.dataset.mode)
  overlay.onclick=()=>{state.overlap=!state.overlap;update()}
- human.onclick=()=>{state.humans=!state.humans;update()}
  $('#every').onclick=()=>{initial.forEach(id=>active.add(id));update()}
  $('#chosen').onclick=()=>{menu(false);choose.focus()}
  for(const b of selection.querySelectorAll('[data-only]'))b.onclick=()=>{
@@ -206,7 +193,7 @@ export function setupScale(host){
  }
  $('[data-option=all]').onclick=()=>{
    active.clear()
-   turn.value=''
+   selected.value=''
    initial.forEach(id=>active.add(id))
    state=defaults()
    select('3d')
@@ -220,7 +207,7 @@ export function setupScale(host){
    const outside=e=>{if(!selection.hidden&&!picker.contains(e.target))menu(false)}
    document.addEventListener('pointerdown',outside,options)
    document.addEventListener('focusin',outside,options)
-   stage=compareStage(host,session.signal,unavailable)
+   stage=compareStage(host,session.signal,unavailable,selected)
    fallback=false
    warning.hidden=true
    return update()

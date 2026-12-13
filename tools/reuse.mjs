@@ -30,9 +30,24 @@ try{
  await ready('aksum')
  assert.equal(await p.evaluate(()=>window.initial===document.querySelector('.stage canvas')),true)
  assert.equal(await p.locator('.stage .measuring').count(),0)
- for(const file of ['models/aksum.bin','models/person-reference.bin','textures/clouds.webp','textures/stone.webp','textures/patina.webp']){
+ for(const file of ['models/aksum.bin','models/person-aksum.bin','textures/clouds.webp','textures/stone.webp','textures/patina.webp']){
    assert.equal(requests.filter(x=>x===file).length,1,file)
  }
+ // A deliberate hover warms just the neighbouring visit. The current
+ // view must still move and the new one must adopt the decoded mesh.
+ const next=p.locator('.steps a').last()
+ const before=await p.locator('.stage canvas').screenshot()
+ await Promise.all([p.waitForResponse('**/models/andria.bin'),next.hover()])
+ await p.waitForTimeout(850)
+ assert.equal(await p.locator('.stage').getAttribute('data-site'),'aksum')
+ await p.locator('.stage canvas').press('ArrowLeft')
+ assert.ok(!before.equals(await p.locator('.stage canvas').screenshot()))
+ await next.click()
+ await p.waitForSelector('.stage[data-site=andria][aria-busy=false]:not(.unavailable)')
+ assert.equal(requests.filter(x=>x==='models/andria.bin').length,1)
+ assert.equal(await p.evaluate(()=>window.initial===document.querySelector('.stage canvas')),true)
+ // Leave the viewer with a second prediction still outstanding.
+ await p.waitForTimeout(370)
  await map()
  await p.waitForSelector('#map:visible')
  assert.equal(await p.evaluate(()=>window.initial.parentElement),null)
@@ -48,9 +63,9 @@ try{
  await ready('aksum')
  assert.equal(await p.evaluate(()=>window.initial===document.querySelector('.stage canvas')),true)
  await p.click('#controls')
- await p.uncheck('#show')
+ assert.equal(await p.locator('#show').count(),0)
  await p.click('[data-pose=figure]')
- assert.equal(await p.isChecked('#show'),true)
+ assert.ok(await p.locator('#pad').isHidden())
  await p.setViewportSize({width:390,height:844})
  await ready('pisa')
  assert.equal(await p.evaluate(()=>window.initial!==document.querySelector('.stage canvas')),true)

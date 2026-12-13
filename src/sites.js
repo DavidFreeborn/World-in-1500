@@ -45,9 +45,9 @@ export const sites=[
   intro:'The small roof on the left shelters a platform over the pond. In 1485 the former shogun Ashikaga Yoshimasa stopped there to wash his hands before going upstairs.',
   caveat:'The shape follows drawings made before the fire of 1950. How much of the pavilion gleamed with gold in 1500 is uncertain.'},
  lalibela,jerusalem,tonga,
- ...additions.map(({site})=>({...site,reference:true}))
+ ...additions.map(({site})=>({...site,isolated:true}))
 ]
 export const siteById=Object.fromEntries(sites.map(s=>[s.id,s]))
 export const fmt=n=>'≈ '+n+' m'
 
-export const figureId=site=>site.reference?'person-reference':'person-'+site.id
+export {figureId} from './figures.js'

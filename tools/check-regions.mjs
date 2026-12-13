@@ -15,11 +15,13 @@ try{
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  await page.goto(published?'https://davidfreeborn.github.io/World-in-1500/':local)
- await page.waitForSelector('#regionSelect option[value="75"]',{state:'attached'})
+ await page.waitForSelector('#boundaries path[data-region="75"]',{state:'attached'})
  await page.evaluate(()=>document.fonts.ready)
- const select=page.locator('#regionSelect')
+ const select=page.locator('#viewport')
  const frame=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
- const ids=await select.locator('option[value]:not([value=""])').evaluateAll(options=>options.map(o=>o.value))
+ const ids=await page.locator('#boundaries path').evaluateAll(paths=>paths.map(o=>o.dataset.region))
+ assert.equal(await page.locator('#regionSelect,#mapCount,.key,.limits,.badge text').count(),0)
+ assert.equal(await page.locator('.badge image').count(),sites.length)
  assert.ok(ids.length>=150)
  assert.equal(await page.locator('#map input[type=checkbox]').count(),0)
  assert.equal(await page.locator('#boundaries path').count(),ids.length)
@@ -47,7 +49,7 @@ try{
    await page.screenshot({path:dir+'/'+width+'-map.png'})
    const next=page.getByRole('button',{name:'Next monuments'})
    const prev=page.getByRole('button',{name:'Previous monuments'})
-   const count=()=>page.locator('#mapCount').textContent()
+   const count=()=>page.locator('#index').evaluate(el=>Math.round(el.scrollTop+el.scrollLeft))
    const start=await count()
    for(let i=0;i<sites.length&&await next.isEnabled();i++){
      const before=await count()
@@ -56,14 +58,17 @@ try{
      assert.notEqual(await count(),before,'Gallery stalled at '+width+'×'+height)
    }
    assert.ok(await next.isDisabled())
-   assert.match(await count(),new RegExp(sites.length+' of '+sites.length+'$'))
+   assert.ok(await page.locator('#index a:last-child').evaluate(a=>{
+     const b=a.getBoundingClientRect(),v=a.parentNode.getBoundingClientRect()
+     return b.right<=v.right+1&&b.bottom<=v.bottom+1
+   }))
    for(let i=0;i<sites.length&&await prev.isEnabled();i++){
      await prev.click()
      await frame()
    }
    assert.equal(await count(),start)
    for(const id of (width===390?ids:['75','34','78','223','169','256'])){
-     await select.selectOption(id)
+     await page.locator('#boundaries path[data-region="'+id+'"]').press('Enter')
      await frame()
      const issues=await page.evaluate(id=>{
        const out=[]
@@ -75,7 +80,7 @@ try{
        if(!document.querySelector('#placeDetails a[href^="https://"]'))out.push('missing source')
        if(card.top<frame.bottom-1&&card.left<frame.right-1)out.push('map obscured')
        if(card.height<98||card.bottom>innerHeight+1)out.push('details clipped')
-       for(const s of ['#closePlace','#regionSelect','[data-scale=fit]','[data-scale=in]']){
+       for(const s of ['#closePlace','[data-scale=fit]','[data-scale=in]']){
          const b=box(s)
          if(!document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest(s))out.push(s+' obscured')
        }

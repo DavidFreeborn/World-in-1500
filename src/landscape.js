@@ -1,3 +1,5 @@
+import {meadow} from './meadow.js'
+import {bedFor,contactFor} from './assets.js'
 import * as T from 'three'
 import {chips,grass,groundShader,shelf,stones} from './ground.js'
 import {passageFloor} from './navigation.js'
@@ -65,7 +67,13 @@ export function terrain(site,grid){
 }
 // A neutral receiver for studying the fabric of each building. The court
 // in Lalibela is cut through this surface, which ends beneath its lip.
-function floorMesh(site,own,stain){
+async function floorMesh(site,res){
+ const {own}=res,bed=bedFor(site.id),contact=contactFor(site.id)
+ const [stain,shade,map,normalMap]=await Promise.all([res.texture('patina'),contact&&res.texture(contact),
+   bed&&res.texture(bed),bed&&res.texture(bed,true)])
+ if(shade)shade.wrapS=shade.wrapT=T.ClampToEdgeWrapping
+ const plan=typeof __PLATES__==='undefined'?null:__PLATES__[site.id]?.plan
+ const extent=plan?Math.max(Math.abs(plan.left),plan.left+plan.width,Math.abs(plan.top),plan.top+plan.height)*1.3:1
  const radius=site.horizon*12
  const pit=site.id==='lalibela'
  const outline=new T.Shape()
@@ -78,19 +86,18 @@ function floorMesh(site,own,stain){
  }
  const geo=own(new T.ShapeGeometry(outline))
  geo.rotateX(-Math.PI/2)
- const m=own(new T.MeshStandardMaterial({roughness:1,color:0xcfcac0}))
+ const uv=geo.attributes.uv
+ const unit=bed==='grass_ground'?2.51:bed==='gravelly_sand'?2.48:2.7
+ for(let j=0;j<uv.count;j++)uv.setXY(j,geo.attributes.position.getX(j)/unit,geo.attributes.position.getZ(j)/unit)
+ const m=own(new T.MeshStandardMaterial({roughness:.92,color:0xcfcac0,map,normalMap,normalScale:new T.Vector2(.56,.56)}))
  if(site.id==='nanmadol')m.roughness=.35
- const val=site.id==='delhi'?7.18:site.id==='pisa'?7.96:site.id==='jerusalem'?24.86:site.id==='giza'?114.86:site.id==='chichen'?27.73:site.radius??0
- const distance=site.id==='tonga'?'length(vec2(abs(q.x)-1.96,q.y*.37))-.68':
-   site.id==='jerusalem'?'max(max(q.x,q.y),.7071*(q.x+q.y))-wall':
-   ['giza','chichen'].includes(site.id)?'max(q.x,q.y)-wall':'length(q)-wall'
- m.customProgramCacheKey=()=> 'ground'+distance+(pit?'pit':site.id==='nanmadol'?'lagoon':'')
+ m.customProgramCacheKey=()=> 'ground'+(pit?'pit':site.id==='nanmadol'?'lagoon':site.terrain?'grass':'court')
  m.onBeforeCompile=s=>{
    s.vertexShader='varying vec2 metres;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n metres=position.xz;')
-   s.fragmentShader=(pit?shelf:site.id==='nanmadol'?stones:'')+'uniform sampler2D stain; varying vec2 metres; uniform float wall;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+   s.fragmentShader=(site.terrain?meadow:'')+(pit?shelf:site.id==='nanmadol'?stones:'')+'uniform sampler2D shadeTex; uniform float span; uniform float naturalCover; uniform sampler2D stain; varying vec2 metres;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       vec2 q=abs(metres);
       ${pit?'if(abs(metres.x)<1.56 && metres.y>17.97 && metres.y<38.)discard;':''}
-      float rim=max(0.,${distance});
+      float rim=length(q);
       // A matte display ground. Keep even the finest grain fixed to the
       // surface when the camera moves. Mipmaps filter it into the distance.
       vec2 p=mat2(.819,.574,-.574,.819)*metres;
@@ -98,9 +105,27 @@ function floorMesh(site,own,stain){
       float cloud=texture2D(stain,metres*.171+.18*wash).r;
       float grain=texture2D(stain,p*1.29+.19*cloud).r;
       float dust=texture2D(stain,metres*5.71+.11*grain).r;
-      float shade=.39*exp(-rim*3.)+.16*exp(-rim*.36)+.078*exp(-rim*.07);
-      float detail=.109*(wash-.5)+.14*(cloud-.5)+.168*(grain-.5)+.16*(dust-.5);
-      diffuseColor.rgb *= (1.-shade+detail*exp(-rim*.032))*mix(1.,1.28,smoothstep(8.,160.,rim));
+      float shade=0.;
+      ${contact?`
+        vec2 atlas=vec2(metres.x,-metres.y)/span*.5+.5;
+        shade=texture2D(shadeTex,clamp(atlas,.001,.999)).r;
+      `:''}
+      ${bed?`
+        vec3 textureColour=mix(texture2D(map,vMapUv).rgb,texture2D(map,p*.251+.029*cloud).rgb,.32);
+        textureColour*=vec3(1.03,1.021,.99);
+        float pale=dot(textureColour,vec3(.28,.62,.10));
+        float farEdge=smoothstep(.8,6.35,rim/span);
+        float soft=clamp(.035+farEdge*.86,0.,1.);
+        vec3 paper=vec3(.61,.575,.505);
+        vec3 court=mix(paper*.48+textureColour*.56,textureColour*vec3(1.,1.12,1.22),naturalCover);
+        float relief=.73+.27*wash+.18*cloud+.16*(grain-.45)+.22*(dust-.5);
+        court*=relief*(.87+.24*pale);
+        float groundMix=texture2D(stain,p*.009).r;
+        float grit=texture2D(stain,metres*.67+vec2(.115*cloud,.09*dust)).r;
+        court*=.858+.19*groundMix+.132*grit;
+        diffuseColor.rgb=mix(court,paper,soft)*(1.-.92*shade);
+        ${site.terrain?'diffuseColor.rgb=mix(pasture(map,stain,metres),vec3(.39,.448,.245),smoothstep(180.,750.,rim));':''}
+      `:''}
       ${pit?'diffuseColor.rgb=mix(shelfTone(stain,metres),diffuseColor.rgb,smoothstep(23.2,38.+14.*texture2D(stain,metres*.037).r,min(length(metres),16.+length(metres-vec2(0.,clamp(metres.y,0.,37.))))));':''}
       ${site.id==='nanmadol'?`
         vec2 current=vec2(.018*metres.x,.04*metres.y);
@@ -113,8 +138,10 @@ function floorMesh(site,own,stain){
         diffuseColor.rgb+=.28*smoothstep(.65,.88,ripple);
       `:''}
    `)
+   s.uniforms.shadeTex={value:shade}
+   s.uniforms.span={value:site.terrain?310:extent}
+   s.uniforms.naturalCover={value:site.terrain?1:bed==='grass_ground'?.54:bed==='gravelly_sand'?.32:0}
    s.uniforms.stain={value:stain}
-   s.uniforms.wall={value:val}
  }
  const plane=new T.Mesh(geo,m)
  plane.position.y=pit?12:-.005;plane.receiveShadow=true
@@ -123,7 +150,7 @@ function floorMesh(site,own,stain){
 
 export async function landscape(scene,site,res,small){
  const jp=site.id==='kyoto',pit=site.id==='lalibela'
- const floor=jp?null:floorMesh(site,res.own,await res.texture('patina'))
+ const floor=jp?null:await floorMesh(site,res)
  if(floor)scene.add(floor)
  const surround=new T.Group()
  scene.add(surround)

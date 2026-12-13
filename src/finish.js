@@ -6,7 +6,7 @@ import * as T from 'three'
 export function finish(renderer,own,small){
  const gl=renderer.getContext()
  const basic=(scene,camera)=>renderer.render(scene,camera)
- basic.prepare=(scene,camera)=>renderer.compileAsync(scene,camera)
+ basic.prepare=(scene,camera,lights)=>renderer.compileAsync(scene,camera,lights)
  if(small||!renderer.extensions.has('EXT_color_buffer_float')||
    !gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES).includes(4))return basic
  const target=own(new T.WebGLRenderTarget(1,1,{
@@ -90,12 +90,12 @@ export function finish(renderer,own,small){
    renderer.info.render.calls+=stats.calls
    renderer.info.render.triangles+=stats.triangles
  }
- draw.prepare=(scene,camera)=>{
+ draw.prepare=(scene,camera,lights)=>{
     renderer.getDrawingBufferSize(size)
     // Compile against the target used by the first draw. Compiling for the
     // canvas here would build a second set of shaders with tone mapping.
     if(size.x*size.y<=2250000)renderer.setRenderTarget(target)
-    try{return renderer.compileAsync(scene,camera)}
+    try{return renderer.compileAsync(scene,camera,lights)}
     finally{renderer.setRenderTarget(null)}
  }
  return draw

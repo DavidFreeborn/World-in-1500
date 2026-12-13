@@ -50,17 +50,17 @@ export function workshop(mat,seed=97){
    const q=quarry(g,mat('stone',0xffffff,1.84,{vertexColors:true}))
    const n=Math.round(high/course)
    for(let i=0;i<n;i++){
-     const a=base+high*i/n+.004,b=base+high*(i+1)/n-.004
+     const a=base+high*i/n+.002,b=base+high*(i+1)/n-.002
      let x=-width/2
      while(x<width*.5-.0001){
        let end=x+unit*(.65+rand()*.66)*(x===-width/2&&i%2?.54:1)
        if(end>width*.5-.33*unit)end=width*.5
-       const l=x+.004,r=end-.004,s=.01+rand()*.01
+       const l=x+.0016,r=end-.0016,s=.004+rand()*.007
        const p=[[l,a,z-.064],[r,a,z-.064],[r,b,z-.064],[l,b,z-.064]]
-       const t=[[l+s,a+s,z-rand()*.02],[r-s,a+s,z-rand()*.02],[r-s,b-s,z-rand()*.02],[l+s,b-s,z-rand()*.02]]
-       q.tint(c,.81+rand()*.32,rand()*4,rand()*4)
+       const t=[[l+s,a+s,z-rand()*.013],[r-s,a+s,z-rand()*.013],[r-s,b-s,z-rand()*.013],[l+s,b-s,z-rand()*.013]]
+       q.tint(c,.89+rand()*.20,rand()*4,rand()*4)
        q.face(...t)
-       for(let k=0;k<4;k++){const j=(k+1)%4;q.face(p[k],p[j],t[j],t[k],.85)}
+       for(let k=0;k<4;k++){const j=(k+1)%4;q.face(p[k],p[j],t[j],t[k],.95)}
        x=end
      }
    }

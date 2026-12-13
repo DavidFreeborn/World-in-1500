@@ -1,7 +1,7 @@
 export const site={
  id:'trowulan',name:'Bajang Ratu Gate',place:'Trowulan',region:'East Java',coords:[112.39876,-7.56774],
  height:16.5,width:11.5,breadth:'across both wings',horizon:93,sky:'clouds',bounds:[5.75,5.25],
- light:[-.72,.84,.72],figure:[1.02,0,5.94,-.42],figureType:'tonga',
+ light:[-.72,.84,.72],figure:[1.02,0,5.94,-.42],
  aerial:[[-17,30,23],[0,5.5,0]],home:[[-8.6,8.8,30.7],[0,7.75,0]],span:20.5,shadow:34,
  detail:'Guardian mask',close:[[2.15,6.72,6.6],[0,6.85,1.84]],near:[[-.29,1.64,11],[0,3.95,1.93]],
  tag:'Majapahit',period:'13th or 14th century',

@@ -1,20 +1,26 @@
+import {turf} from './meadow.js'
 import {lalibelaStone} from './models/lalibelaStone.js'
 import * as T from 'three'
 import {stones,shelf} from './ground.js'
 import {url,imageFor,readMesh,readImage,getFile,resident,cacheModel} from './assets.js'
 
-const normalPower={jerusalem:.62,coral:.94,marble:.22,stone:.67,wood:.44,plaster:.38,ashlar:.96,delhi:.78,gold:.55}
-const styleFor=id=>['chichen','giza','tonga','lalibela','lalibela-court'].includes(id)?id:'base'
+const normalPower={granite:.84,cutstone:.77,fired:.94,enamel:.39,earthwork:1.01,jerusalem:.62,coral:.94,marble:.22,stone:.67,wood:.44,plaster:.38,ashlar:.96,delhi:.78,gold:.55}
+const styleFor=id=>['chichen','giza','tonga','lalibela','lalibela-court','raqchi','gonbad','trowulan'].includes(id)?id:'base'
 // Fade accumulated dirt up from the ground. Mineral patina is continuous across
 // blocks and uses object metres, independent of the stone or carving UVs.
-function weather(m,map,strength,frequency,id,kind,retention){
+function weather(m,map,micro,strength,frequency,id,kind,retention){
  const mineral=['stone','plaster','marble','tile','coral'].includes(kind)
  const coat=id==='chichen'&&['ashlar','stone','plaster'].includes(kind)
  const ornament=kind==='plaster'
  const rock=kind==='ashlar'
- m.customProgramCacheKey=()=> 'weather'+styleFor(id)+kind
+ const gloss=['tile','bronze','gold','marble'].includes(kind)
+ const finish=kind==='delhi'?'inscription':kind==='wood'?'wood':gloss?'polished':mineral?'mineral':'base'
+ // Programs depend on shader source, not the colour or roughness of a site.
+ m.customProgramCacheKey=()=> 'weather'+styleFor(id)+(styleFor(id)!=='base'?kind:finish+(mineral?'stone':''))
  m.onBeforeCompile=s=>{
    s.uniforms.patina={value:map}
+   s.uniforms.detailHeight={value:micro}
+   s.uniforms.amplitude={value:gloss?.00021:kind==='wood'?.00045:id==='tonga'||id==='zimbabwe'||id==='gao'?.0017:.00105}
    s.uniforms.wear={value:strength}
    s.uniforms.retention=retention
    s.uniforms.invLength={value:frequency}
@@ -29,7 +35,7 @@ function weather(m,map,strength,frequency,id,kind,retention){
    }
    s.vertexShader='centroid varying vec3 atMetres;\n'+s.vertexShader.replace('#include <begin_vertex>',
      '#include <begin_vertex>\n atMetres=position;')
-   s.fragmentShader=stones+(id==='lalibela-court'?shelf:'')+'\nuniform sampler2D patina; uniform float retention; uniform float wear; uniform float invLength; centroid varying vec3 atMetres;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+   s.fragmentShader=stones+(id==='lalibela-court'?shelf:'')+'\nuniform sampler2D patina; uniform sampler2D detailHeight; uniform float amplitude; uniform float retention; uniform float wear; uniform float invLength; centroid varying vec3 atMetres;\n'+s.fragmentShader.replace('#include <map_fragment>',`
      vec3 local=atMetres*invLength;
      vec2 pair=(mat3(.8,.19,.47,.06,1.,.11,.47,-.3,.94)*local).xy;
      float cloud=texture2D(patina,pair*.057).r;
@@ -40,6 +46,18 @@ function weather(m,map,strength,frequency,id,kind,retention){
      float low=1.-smoothstep(.01,1.82,atMetres.y+cloud*.87);
      float deposit=clamp(1.34-2.25*variation+.51*low,0.,1.);
      float coatAmount=0.;
+     // A metric grain field runs continuously across UV seams. Blend
+     // two projections, using the geometric normal to avoid stretching.
+     vec3 dxM=dFdx(atMetres),dyM=dFdy(atMetres);
+     vec3 faceNormal=abs(cross(dxM,dyM));
+     faceNormal/=max(1.e-16,dot(faceNormal,vec3(1.)));
+     vec2 uSide=vec2(atMetres.x+atMetres.z,atMetres.y+.117*atMetres.x);
+     float reliefH=mix(texture2D(detailHeight,uSide*1.41).r,texture2D(detailHeight,atMetres.xz*1.41).r,faceNormal.y);
+     float footprint=max(length(dxM),length(dyM));
+     float fine=1.-smoothstep(.009,.047,footprint);
+     float gritH=(reliefH-.5)*fine;
+     diffuseColor.rgb*=1.+gritH*min(.88,amplitude*790.);
+
      ${id==='giza'&&mineral?`
        // Irregular sediment bands span several blocks, while the pits and
        // vein fragments stay tied to the individual face of each stone.
@@ -86,14 +104,31 @@ function weather(m,map,strength,frequency,id,kind,retention){
          diffuseColor.rgb*=mix(vec3(1.),vec3(.75,.325,.187),flecks*.85);
        `:''}
      `:''}
-     diffuseColor.rgb *= 1.+wear*(.074-.59*deposit+.36*(grain-.5)+.23*(erosion-.5));
-     diffuseColor.r *= 1.-.109*deposit*wear;
+     diffuseColor.rgb *= 1.+wear*(.04-.31*deposit+.18*(grain-.5)+.14*(erosion-.5));
+     diffuseColor.r *= 1.-.067*deposit*wear;
      // Mineral inclusions in world units. Mip levels suppress the
      // finest detail as the camera pulls away from the surface.
      float grit=texture2D(patina,pair*6.32+.021*grain).r;
      float pits=texture2D(patina,vec2(local.z-local.x,local.y+.18*local.x)*10.82).r;
      float fleck=smoothstep(.24,.46,grit*.4+pits*.6);
-     diffuseColor.rgb*=1.+wear*((grit-.5)*.32+.22*(pits-.5)-.24*(1.-fleck));
+     diffuseColor.rgb*=1.+wear*((grit-.5)*.19+.14*(pits-.5)-.14*(1.-fleck));
+     ${id==='raqchi'&&kind==='wood'?`
+       // Stalks run down each pitch. Finer fibres fade below the size
+       // of a pixel, leaving the modelled bundles and their ragged tips.
+       float roof=smoothstep(12.36,12.93,atMetres.y+.773*abs(atMetres.x));
+       vec2 straw=vec2(atMetres.z*2.6,abs(atMetres.x)*.056);
+       float fibres=texture2D(patina,straw+.007*erosion).r;
+       float split=texture2D(patina,straw*vec2(5.3,1.79)).r;
+       float husk=.52*fibres+.48*split;
+       diffuseColor.rgb*=mix(vec3(1.),vec3(.94,1.,1.06)*(.37+1.16*husk),roof);
+       gritH+=(split-.5)*roof*fine;
+     `:''}
+     ${id==='gonbad'||id==='trowulan'?`
+       // Fired faces show granular, mottled iron oxides along the bedding.
+       vec2 bed=vec2(atMetres.x+atMetres.z,atMetres.y*2.6);
+       float kiln=texture2D(patina,bed*.62+.09*erosion).r;
+       diffuseColor.rgb*=mix(vec3(.8,.72,.66),vec3(1.13,1.18,1.2),kiln);
+     `:''}
      ${id.startsWith('lalibela')&&kind==='stone'?lalibelaStone:''}
      ${id==='lalibela-court'?`
        coatAmount=smoothstep(15.,19.7,max(abs(atMetres.x),abs(atMetres.z)));
@@ -102,10 +137,18 @@ function weather(m,map,strength,frequency,id,kind,retention){
        diffuseColor.rgb=mix(diffuseColor.rgb,shelfTone(patina,atMetres.xz),coatAmount);`:''))
     .replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps
      .replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1. - '+(id==='lalibela-court'?'1.':'.68')+' * coatAmount);')
-     .replaceAll('texture2D( normalMap, vNormalMapUv ).xyz',mineral?'normals(normalMap,vNormalMapUv)':'texture2D( normalMap, vNormalMapUv ).xyz'))
+     .replaceAll('texture2D( normalMap, vNormalMapUv ).xyz',mineral?'normals(normalMap,vNormalMapUv)':'texture2D( normalMap, vNormalMapUv ).xyz')+`
+       // Surface-gradient bump mapping in the current tangent plane.
+       // This preserves the scanned low-frequency normal underneath.
+       vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);
+       vec3 tx=cross(sy,normal),ty=cross(normal,sx);
+       float det=dot(sx,tx);
+       vec3 dH=dFdx(gritH)*tx+dFdy(gritH)*ty;
+       normal=normalize(normal-sign(det)*dH*amplitude/max(abs(det),1.e-12));
+     `)
      .replace('#include <roughnessmap_fragment>',`
        #include <roughnessmap_fragment>
-       roughnessFactor=clamp(roughnessFactor+wear*(erosion-.46)*.27,.14,1.);
+       roughnessFactor=clamp(roughnessFactor+wear*(erosion-.46)*.18-gritH*.41,.14,1.);
      `)
  }
 }
@@ -130,7 +173,7 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity,prepared)
      if(store&&resident(key))store.images.set(key,t)
      else{own(t);bitmaps.add(bitmap)}
      t.flipY=false
-     t.colorSpace=normal||name==='patina'||name.endsWith('-land')?T.NoColorSpace:T.SRGBColorSpace
+     t.colorSpace=normal||name.endsWith('-n')||name==='patina'||name==='micro'||name.endsWith('-contact')||name.endsWith('-land')?T.NoColorSpace:T.SRGBColorSpace
      t.wrapS=t.wrapT=T.RepeatWrapping
      t.anisotropy=Math.min(12,maxAnisotropy)
      t.needsUpdate=true
@@ -138,12 +181,12 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity,prepared)
    })().catch(e=>{textures.delete(key);throw e}))
    return textures.get(key)
  }
- async function surface(kind,opts,vertexColors=true){
-   const k=imageFor(kind)
+ async function surface(kind,opts,vertexColors=true,id){
+   const k=imageFor(kind,id)
    const [map,normalMap]=k?await Promise.all([texture(k),texture(k,true)]):[null,null]
    const n=normalPower[k]??.72
    return own(new T.MeshStandardMaterial({
-     vertexColors,roughness:kind==='bronze'?.51:.87,metalness:kind==='bronze'?.37:0,
+     vertexColors,roughness:kind==='bronze'?.42:kind==='tile'?.29:kind==='marble'?.57:.81,metalness:kind==='bronze'?.47:0,
      map,normalMap,normalScale:new T.Vector2(n,n),...opts
    }))
  }
@@ -151,13 +194,14 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity,prepared)
    const {kind,opts}=part
    if(small)return own(new T.MeshStandardMaterial({vertexColors:true,roughness:kind==='bronze'?.51:.87,
       metalness:kind==='bronze'?.37:0,...opts}))
-   const k=imageFor(kind)
+   const k=imageFor(kind,id)
    const reuse=store&&(!k||resident(k))
-   const wear={lalibela:.8,'lalibela-court':.8,jerusalem:.35,tonga:.82,chichen:.92,giza:.89,delhi:.85,pisa:.64,kyoto:.25,miyakami:.25,nanmadol:.82,tulum:.55,uxmal:.96,raqchi:.36,wudang:.21,aksum:.76}[id]??(id.startsWith('person-')?0:.58)
-   const key=kind+'@'+styleFor(id)+'@'+wear+JSON.stringify(opts)
+   const wear={gao:.53,cahokia:0,lalibela:.8,'lalibela-court':.8,jerusalem:.35,tonga:.82,chichen:.92,giza:.89,delhi:.85,pisa:.64,kyoto:.25,miyakami:.25,nanmadol:.82,tulum:.55,uxmal:.96,raqchi:.36,wudang:.21,aksum:.76}[id]??(id.startsWith('person-')?0:.58)
+   const key=k+'@'+kind+'@'+styleFor(id)+'@'+wear+JSON.stringify(opts)
    if(reuse&&store.materials.has(key))return store.materials.get(key)
-   const material=await surface(kind,opts)
-   if(wear&&material.map&&kind!=='gold')weather(material,await texture('patina'),wear,id==='giza'?.55:1,id,kind,retention)
+   const material=await surface(kind,opts,true,id)
+   if(id==='cahokia'&&kind==='grass_ground')turf(material,await texture('patina'))
+   if(wear&&material.map&&kind!=='grass_ground')weather(material,await texture('patina'),await texture('micro'),wear,id==='giza'?.55:1,id,kind,retention)
    if(reuse&&!dead){
       if(store.materials.has(key))return store.materials.get(key)
       live.delete(material)

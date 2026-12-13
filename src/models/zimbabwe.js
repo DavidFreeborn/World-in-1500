@@ -41,11 +41,11 @@ export function build({mat}){
      const back=[point(A,r-.21,lo),point(B,r-.21,lo),point(B,rt-.21,hi),point(A,rt-.21,hi)]
      const shape=[[A,r,lo],[B,r,lo],[B,rt,hi],[A,rt,hi]].map(([a,R,h],k)=>point(a,R+d+(f?(k===0||k===3?.118:-.047):0),h))
      const face=shape.map(([x,h,z],k)=>{
-       const dir=k===0||k===3?1:-1,side=.009+rand()*.024
+       const dir=k===0||k===3?1:-1,side=.009+rand()*.021
        return [x+side*Math.cos(a)*dir+Math.sin(a)*.023,h+(k<2?1:-1)*(.009+rand()*.018),z-side*Math.sin(a)*dir+Math.cos(a)*.023]
      })
-     q.tint(shade[Math.floor(rand()*shade.length)],.8+rand()*.34,rand()*3,rand()*3)
-     const mid=point((A+B)/2,(r+rt)*.5+d+.026+rand()*.032,(lo+hi)*.5)
+     q.tint(shade[Math.floor(rand()*shade.length)],.88+rand()*.27,rand()*3,rand()*3)
+     const mid=point((A+B)/2,(r+rt)*.5+d+.026+rand()*.013,(lo+hi)*.5)
      for(let k=0;k<4;k++){
        const next=(k+1)%4
        q.face(back[k],back[next],shape[next],shape[k],.74)

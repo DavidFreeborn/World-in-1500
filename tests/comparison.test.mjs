@@ -32,14 +32,19 @@ test('Fit all puts every rotated envelope on the same unbroken baseline',()=>{
 })
 
 test('A desktop overview gives every model its name and height in height order',()=>{
-  for(const [w,h] of [[945,389],[1320,453],[1700,460]])for(const mode of modes){
+  for(const [w,h] of [[865,350],[945,389],[1320,453],[1700,460]])for(const mode of modes){
     const view=layout(w,h,items(),mode)
     assert.ok(view.long)
     const pose=frame(view,view.fit)
     const names=labels(view,pose)
     assert.deepEqual(names.map(n=>n.name),catalogue.map(s=>s.name))
     assert.deepEqual(names.map(n=>n.site.height),catalogue.map(s=>s.height))
-    assert.ok(names.every((n,i)=>i===0||n.centre-names[i-1].centre>=23.9))
+    assert.ok(names.every((n,i)=>i===0||n.anchor-names[i-1].anchor>=23.99))
+    assert.ok(names.every((n,i)=>Math.abs(n.centre-(pose.x+view.items[i].x*pose.ppm))<.001))
+    assert.ok(names.every(n=>Math.abs(n.anchor-n.centre)<46))
+    assert.ok(names[0].anchor>=view.left+11.99)
+    assert.ok(names.at(-1).anchor<=w-view.right-11.99)
+    if(mode!=='plan'&&pose.ppm>=.18)assert.ok(ticks(view,pose,mode).some(t=>t.value===100))
   }
 })
 

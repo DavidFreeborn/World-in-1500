@@ -1,0 +1,15 @@
+export const site={
+ id:'gao',name:'Tomb of Askia',place:'Gao',region:'Middle Niger',tag:'Songhai Empire',
+ coords:[-.04493,16.28942],height:17,width:17,breadth:'east side of the base',bounds:[9.78,7.73],
+ horizon:105,sky:'clear',light:[-.796,.97,.58],shadow:49,span:26,figure:[-6.41,0,8.69,.37],
+ home:[[-21.7,11.52,27.87],[0,7.58,0]],aerial:[[23,34,-25],[0,6.9,0]],
+ near:[[-7.31,1.67,15.7],[-4.61,2.13,6.11]],close:[[-12.53,8.88,-.31],[-5.94,8.25,-1.1]],
+ detail:'Acacia poles',period:'Late 15th century',
+ intro:'The branches sticking out of the walls serve as scaffolding. Masons climb them to replace the earthen plaster that the rains wash away.',
+ caveat:'The model follows the surviving tower. No one knows when builders first cut the stair into its sides or whether the tower had three terraces in 1500.'
+}
+export const notes=[
+ 'Gao was the capital of the Songhai Empire. <a href="https://whc.unesco.org/en/list/1139/" target="_blank" rel="noopener noreferrer">UNESCO</a> dates the tower to 1495 and attributes it to the ruler Askia Muhammad. The identity of the person buried here remains uncertain.',
+ 'The base narrows from east to west. The <a href="https://whc.unesco.org/uploads/nominations/1139.pdf#page=7" target="_blank" rel="noopener noreferrer">nomination dossier</a> gives the east side as 17 m, the west side as 15 m and the two shorter sides as about 12 m. The model uses its estimate of 17 m for the height.',
+ 'A low passage leads to the summit. <a href="https://www.archnet.org/sites/1718" target="_blank" rel="noopener noreferrer">Archnet</a> describes the stair and suggests it may date from the tower’s later use as a minaret, a place to call people to prayer. The model leaves out the prayer halls and cemetery around the tower.'
+]

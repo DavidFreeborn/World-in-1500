@@ -33,11 +33,13 @@ export function layout(w,h,items,mode){
  const range=top+bottom
  const largest=Math.max(...items.map(m=>2*m.radius))
  const count=items.length
- const long=count>=7&&width>=760&&h>=300
+ const long=count>=7&&width>=Math.max(760,count*24+5)&&h>=300
  const diagonal=long&&width/count<144
- const reserved=diagonal?(w>=1140?183:158):title
- const label=diagonal?clamp(width/count*.535,24,37):Math.min(127,width/count*(width/count>=135?.77:.42))
- const gap=clamp(width/(count*9),2,22)
+ const dense=diagonal&&width/count<37
+ const leader=dense?23:0
+ const reserved=diagonal?223+leader:title
+ const label=diagonal?(dense?21:clamp(width/count*.465,24,37)):Math.min(127,width/count*(width/count>=135?.77:.42))
+ const gap=clamp(width/(count*(diagonal?14:9)),2,22)
  // Fit the widest rotated silhouettes and give every caption a place.
  // Solve a monotone equation in pixels per metre instead of stretching
  // narrow towers or shrinking the pyramid to suit a grid of equal cells.
@@ -59,7 +61,7 @@ export function layout(w,h,items,mode){
  // while viewing only part of the row. The scale remains identical for
  // all the buildings. Their centres never change during a rotation.
  const caption=compact?106:127
- const view={w,h,items,top,bottom,width,height,mid,left,right,title,pad,tilt,span,fit,ppm,label,caption,gap,
+ const view={w,h,items,top,bottom,width,height,mid,left,right,title,pad,tilt,span,fit,ppm,label,caption,gap,leader,
    maxZoom:Math.max(ppm*4,height/3),diagonal,long,reserved}
  space(view,fit)
  return view
@@ -105,19 +107,36 @@ export function labels(view,pose){
  for(const m of items){
    const centre=x+m.x*ppm
    if(pose.diagonal){
-     if(centre<Math.max(left,105)||centre>left+width)continue
+     if(centre<left||centre>left+width)continue
      titles.push({site:m.site,name:m.site.name,width:0,centre,full:true})
      continue
    }
    const span=m.slot*ppm
    const full=span>=(short?88:84)
    const name=full?m.site.name:m.site.place
-   const needed=full?Math.min(span-5,191):Math.max(44,Math.min(108,name.length*6.4+5))
+   const needed=full?Math.min(span-5,Math.max(92,Math.min(142,name.length*6.4))):Math.max(44,Math.min(108,name.length*6.4+5))
    if(centre<left||centre>left+width)continue
    const anchor=clamp(centre,Math.max(last,2)+needed/2,view.w-needed/2-2)
    if(anchor-needed/2<last-.01||Math.abs(centre-anchor)>(full?16:7))continue
    last=anchor+needed/2+1
    titles.push({site:m.site,name,width:needed,centre:anchor,full})
+ }
+ if(pose.diagonal){
+   // Keep every link at least 24 px wide, even where the smaller towers
+   // can stand closer together. Resolve crowding from each end and split
+   // the difference. The resulting leader lines keep their original order.
+   const pitch=24,head=left+12,tail=left+width-12
+   let previous=head-pitch
+   for(const [i,title] of titles.entries()){
+     const limit=tail-(titles.length-1-i)*pitch
+     title.anchor=previous=clamp(title.centre,previous+pitch,limit)
+   }
+   previous=tail+pitch
+   for(let i=titles.length-1;i>=0;i--){
+     const title=titles[i]
+     previous=clamp(title.centre,head+pitch*i,previous-pitch)
+     title.anchor=(title.anchor+previous)/2
+   }
  }
  return titles
 }
@@ -125,7 +144,8 @@ export function labels(view,pose){
 export function ticks(view,pose,mode){
  const {pad,tilt}=view,{ppm,y,height}=pose
  const plan=mode==='plan',dy=ppm*(plan?1:Math.cos(tilt))
- const step=interval(clamp(height/7,32,59)/dy)
+ const ordinary=interval(clamp(height/7,32,59)/dy)
+ const step=pose.diagonal&&!plan&&dy>=.17?Math.min(100,ordinary):ordinary
  const bottom=height+pad
  const first=Math.max(plan?-Infinity:0,Math.ceil((y-bottom)/(step*dy)))
  const last=Math.floor(Math.min((y-pad)/(step*dy),view.top*ppm/(step*dy)+.72))
@@ -150,8 +170,16 @@ export function comparisonGuide(root){
    const distance=interval(Math.min(64,width*.102)/ppm)
    ruler.textContent=+(distance.toFixed(4))+' m'
    ruler.style.width=distance*ppm+'px'
-   names.innerHTML=labels(view,pose).map(({site,name,width,centre,full})=>
-     `<a class="chart-name${full?'':' short'}" href="#${site.id}" data-label="${site.id}" title="Visit ${site.name}, ${site.place}" style="left:${centre}px;width:${width}px"><span class="caption"><span>${name}</span><small>${site.height} m</small></span></a>`
+   const leader=pose.diagonal?view.leader:0
+   names.classList.toggle('guided',!!leader)
+   const align=(centre,anchor=centre)=>{
+     const dx=anchor-centre
+     if(!leader)return '--shift:'+dx+'px'
+     const angle=Math.atan2(-leader,-dx)
+     return '--shift:'+dx+'px;--angle:'+angle+'rad;--length:'+Math.hypot(dx,leader)+'px'
+   }
+   names.innerHTML=labels(view,pose).map(({site,name,width,centre,anchor,full})=>
+     `<a class="chart-name${full?'':' short'}" href="#${site.id}" data-label="${site.id}" title="Visit ${site.name}, ${site.place}" style="left:${centre}px;width:${width}px;${align(centre,anchor)}"><span class="caption"><span>${name}</span><small>${site.height} m</small></span></a>`
    ).join('')
    if(last!==view||last.lastSpan!==span){
      view.lastSpan=span
@@ -174,6 +202,6 @@ export function comparisonGuide(root){
    root.dataset.overview=pose.diagonal
    root.dataset.fitted=ppm<=view.fit+.0001
    root.dataset.short=view.h<280
-   names.style.top=clamp(pose.y+view.bottom*ppm+9,view.pad,view.h-(pose.diagonal?view.reserved:view.title)+5)+'px'
+   names.style.top=leader+clamp(pose.y+view.bottom*ppm+9,view.pad,view.h-(pose.diagonal?view.reserved:view.title)+5)+'px'
  }
 }

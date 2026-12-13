@@ -20,7 +20,7 @@ function compass(){
 function setupGallery(){
  const index=document.querySelector('#index')
  const buttons=[...document.querySelectorAll('#mapGallery button')]
- index.innerHTML=sites.map((s,i)=>`<a href="#${s.id}"><span class="key">${i+1}</span><img alt="" src="./plates/${s.id}-small.webp"><span>${s.name}<em>${s.place}</em></span></a>`).join('')
+ index.innerHTML=sites.map((s,i)=>`<a href="#${s.id}"><img alt="" src="./plates/${s.id}-small.webp"><span>${s.name}<em>${s.place}</em></span></a>`).join('')
  const links=[...index.children]
  function vertical(){return index.scrollHeight>index.clientHeight+1}
  function visible(){
@@ -32,9 +32,6 @@ function setupGallery(){
  }
  function update(){
    if(!index.clientWidth)return
-   const list=visible()
-   const a=links.indexOf(list[0])+1,b=links.indexOf(list.at(-1))+1
-   document.querySelector('#mapCount').textContent=(a===b?a:a+'–'+b)+' of '+sites.length
    const y=vertical(),start=y?index.scrollTop:index.scrollLeft
    const total=y?index.scrollHeight-index.clientHeight:index.scrollWidth-index.clientWidth
    buttons[0].disabled=start<1
@@ -65,10 +62,10 @@ export function setupMap(){
  }).join('')}</g>`+
  sites.map((s,i)=>{
    const [x,y]=project(s)
-   return `<a class="pin" href="#${s.id}" aria-label="${i+1} Explore ${s.name}, ${s.place} in 3D" transform="translate(${x} ${y})">
-      <title>${s.name} · ${s.place}</title>
+   return `<a class="pin" href="#${s.id}" aria-label="Explore ${s.name}, ${s.place} in 3D" transform="translate(${x} ${y})">
+
       <g>
-      <g class="badge"><circle class="target" r="15"/><circle class="seal" r="11.6"/><text y="4.45">${i+1}</text></g></g>
+      <g class="badge"><circle class="target" r="15"/><circle class="seal" r="11.6"/><image x="-10" y="-10" width="20" height="20" href="./plates/${s.id}-small.webp" pointer-events="none"/></g></g>
    </a>`
  }).join('')
  setupGallery()

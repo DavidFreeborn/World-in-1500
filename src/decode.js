@@ -1,6 +1,6 @@
 import {MeshoptDecoder as codec} from 'meshoptimizer/decoder'
 
-const linear=Uint8Array.from({length:256},(_,i)=>Math.round(255*(i/255)**2.2))
+const linear=Uint16Array.from({length:256},(_,i)=>Math.round(65535*(i/255)**2.2))
 
 // Independent of Three.js. Return typed arrays in the layout WebGL consumes.
 // Chart models can carry precomputed colours instead of texture coordinates.
@@ -18,7 +18,7 @@ export async function unpack(buffer){
    codec.decodeVertexBuffer(data,count,stride,raw.subarray(start,start+a))
    codec.decodeIndexBuffer(new Uint8Array(index.buffer),index.length,index.BYTES_PER_ELEMENT,raw.subarray(start+a,start+a+b))
    const pos=new Float32Array(count*3),uv=stride===16?new Float32Array(count*2):null
-   const normal=new Int8Array(count*3),rgb=new Uint8Array(count*3)
+   const normal=new Int8Array(count*3),rgb=new Uint16Array(count*3)
    const u16=new Uint16Array(data.buffer),i16=new Int16Array(data.buffer),i8=new Int8Array(data.buffer)
    for(let i=0;i<count;i++){
      const u=i*stride/2,last=i*stride+stride

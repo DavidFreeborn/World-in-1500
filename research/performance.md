@@ -1,28 +1,37 @@
 # Loading the atlas
 
-The viewer now keeps a WebGL context between visits. This makes the largest difference when moving from one monument to another. The first visit still has to start the graphics driver, download the selected models and prepare the shaders. A still image fills the same frame while the model loads.
+When you open a monument, a still image fills the frame while the browser loads the model. Both views use the same camera. There are four crops, from wide screens to narrow phones. The [handoff test](../tools/handoff.mjs) holds a download open, checks the frame dimensions and compares the picture before and after the model appears.
+
+The viewer keeps the graphics context and common materials between visits. Once you move to a neighbouring monument on a desktop, the browser prepares the next one in that direction. A pause over a link can also start the download. Where the graphics driver supports parallel compilation, the browser can prepare the next building’s materials while you move around the current one. A different choice cancels the prediction. Data Saver and connections reported as 2G disable this prefetch.
 
 ## Local measurements
 
-We ran the same sequence three times on each version in Chrome 158 on Windows, with an NVIDIA GeForce RTX 4070 Laptop GPU and a 1440 × 900 browser window. The [previous release](https://github.com/DavidFreeborn/World-in-1500/tree/7cae5f8a28e6b775b56e3bd62b7a92a13882b414) and the new build both ran on a local HTTP server. These figures measure the browser’s work and local file transfers. Internet connections, browser caches and graphics hardware can change the results considerably.
+We timed the 22 monuments shared with the [previous edition](https://github.com/DavidFreeborn/World-in-1500/tree/0ca902fa76f6d1290865f414b8b2368c0ce7f915). Each edition ran three times from a local HTTP server, with a fresh Chrome 158 session for each run. The browser window measured 1440 × 900 pixels on a Windows laptop with an NVIDIA GeForce RTX 4070 Laptop GPU.
 
-| Time until the model was interactive | Previous release | Revised atlas | Observations per version |
+| Median time until the model was interactive | Previous edition | This edition | Measurements per edition |
 | --- | ---: | ---: | ---: |
-| First monument after the map, Chichén Itzá | 2,639 ms | 866 ms | 3 |
-| Switching to a new monument | 620 ms | 152 ms | 63 |
-| Returning to Pisa or Castel del Monte | 438 ms | 83 ms | 9 |
-| Opening the comparison straight from the map in a fresh browser | 6,935 ms | 1,401 ms | 3 |
-| Opening the comparison after those visits | 4,159 ms | 390 ms | 3 |
+| First monument after the map, Chichén Itzá | 1,227 ms | 1,756 ms | 3 |
+| Next monument in sequence | 167 ms | 34 ms | 63 |
+| Return to Pisa or Castel del Monte | 118 ms | 81 ms | 9 |
+| Open the comparison after the tour | 678 ms | 442 ms | 3 |
 
-Each figure is the median of all observations for that action. The first visit in the revised atlas ranged from 784 to 1,809 ms. In a separate set of fresh browser sessions, the comparison opened directly from the map in 1,250 to 1,813 ms. During that step the browser reported 5,582 KiB transferred, down from 27,773 KiB. After visiting all the monuments the corresponding figures were 4,969 and 24,428 KiB.
+The first visit took 0.91 to 1.70 seconds in the previous edition and 0.86 to 2.51 seconds in this one. The browser has to start WebGL and prepare the first set of materials. The first switch, to Pisa, also happens before the viewer can infer a direction. Its median rose from 276 to 429 ms. The comparison also has more work to do. It now loads 31 miniatures and their figures, up from 22. The browser reported 8,056 KiB transferred for this step, up from 4,969 KiB.
+
+We allowed 1.1 seconds after turning each model before moving to the next. That gives the browser time to prepare the likely next visit. The 90th percentile for those switches fell from 406 to 78 ms. A separate run with just 220 ms between visits gave medians of 169 and 78 ms respectively. In that faster run, the first model in the new edition took 3.22 seconds to open.
+
+These measurements include the time from navigation to an interactive frame. A preview alone cannot stop the timer. Work done before the click counts towards the browser’s workload but falls outside that interval. The results describe paging through the catalogue on this computer. Opening an unrelated monument from the map may take longer, especially on a phone or a slow connection. The largest individual building file, Giza, is about 7.5 MiB.
 
 ## Repeating the test
 
-From the repository root, run `npm run build` and then `node tools/speed.mjs`. Set `BENCH_ROOT` to the root of an extracted static release to benchmark it in place of `dist`. Set `RUN` to a different name for each result file under `qa/`.
+Run `npm run build` and then `node tools/speed.mjs` to visit all 31 sites. The [script](../tools/speed.mjs) opens the map, visits the monuments in order, returns to Pisa, Castel del Monte and Pisa again, then opens the comparison. It saves timings to `qa/speed.json`. The default pause between visits is 220 ms.
 
-To time the comparison directly from the map, run `node tools/speed.mjs compare`.
+This PowerShell example reproduces the route in the table. Set `BENCH_ROOT` to the root of an extracted static release to test it in place of `dist`. The previous static release is [007eb76](https://github.com/DavidFreeborn/World-in-1500/tree/007eb768aa0622aba1672f90098954978633fada).
 
-The [script](../tools/speed.mjs) starts a fresh browser for each run and opens the map. By default it visits all 22 sites in catalogue order, returns to Pisa, Castel del Monte and Pisa in succession, then opens the comparison. Each timer begins with a change of address within the page. It ends on an animation frame when the new interactive canvas is ready. The still image alone cannot stop the timer.
+```powershell
+$env:DWELL = '1100'
+$env:RUN = 'tour'
+node tools/speed.mjs chichen pisa giza delhi kyoto lalibela jerusalem tonga marrakesh zimbabwe aksum andria trowulan wudang samarkand gonbad kaifeng sanchi uxmal tulum raqchi nanmadol pisa andria pisa compare
+```
 
 ## Detail and memory
 

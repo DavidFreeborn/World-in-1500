@@ -1,7 +1,7 @@
 export const site={
  id:'samarkand',name:'Gur-e Amir',place:'Samarkand',region:'Transoxiana',coords:[66.96925,39.64855],
  height:34,width:15,breadth:'diameter of the dome',horizon:129,sky:'clear',bounds:[8.6,10.6],
- light:[-.74,.846,.796],figure:[2.02,0,11.29,-.531],figureType:'delhi',
+ light:[-.74,.846,.796],figure:[2.02,0,11.29,-.531],
  aerial:[[-38,61,45],[0,13.64,0]],home:[[-26.7,15.29,56.8],[0,15.7,0]],span:40.86,shadow:65,
  detail:'Glazed ribs',close:[[-7.7,25.36,10.81],[-3.98,23.8,5.893]],near:[[2.6,1.64,24.7],[0,4.8,9.33]],
  tag:'Timurid mausoleum',period:'1404',

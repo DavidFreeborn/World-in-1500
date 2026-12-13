@@ -12,6 +12,7 @@ export function build({mat}){
  // Work along each wall. Its outer face is always the near face. Different
  // amounts of lean in the long sides follow the quadrilateral on the plan.
  function warp(x,y,z){return [x-.018*z+.0009*x*z,y,z+.0022*x*z]}
+ const crack=random(372)
  let side=0
  const p=(x,y,z)=>side===0?warp(x,y,z):side===1?warp(z,y,-x):side===2?warp(-x,y,-z):warp(-z,y,x)
  function colour(q,c,k=1){q.tint(c,k,rand()*9,rand()*7)}
@@ -44,9 +45,26 @@ export function build({mat}){
      rock.face(lo[i],lo[j],hi[j],hi[i],.93+rand()*.09)
    }
    colour(rock,tone,brightness*1.16)
-   for(let i=1;i<n-1;i++){
-     rock.face(lo[0],lo[i+1],lo[i])
-     rock.face(hi[0],hi[i],hi[i+1])
+   // The ends of the long courses are set into the masonry.
+   if(!across){
+     for(let j=1;j<n-1;j++){
+       rock.face(lo[0],lo[j+1],lo[j])
+       rock.face(hi[0],hi[j],hi[j+1])
+     }
+     return
+   }
+   // Irregular fractured caps catch the light between the long,
+   // naturally faceted sides. Keep their colour close to the shaft.
+   for(const ring of [lo,hi]){
+     const centre=[0,1,2].map(j=>ring.reduce((s,v)=>s+v[j],0)/n+diam*(crack()-.5)*.14)
+     const lip=ring.map(pt=>pt.map((v,j)=>v+(centre[j]-v)*(.13+.15*crack())+(crack()-.5)*diam*.062))
+     const edge=ring===lo?[...ring].reverse():ring
+     if(ring===lo)lip.reverse()
+     for(let k=0;k<n;k++){
+        const l=(k+1)%n
+        rock.face(edge[k],edge[l],lip[l],lip[k],.81+.22*crack())
+        rock.face(lip[k],lip[l],centre,null,.9+.18*crack())
+     }
    }
  }
  function run(l,r,inc,lay){

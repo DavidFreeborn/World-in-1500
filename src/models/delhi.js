@@ -163,7 +163,7 @@ export function build({mat}) {
     for(let j=0;j<24;j++){
       if(min(j,24-j)<gap)continue
       const style=form(k,j)
-      const count=style==='round'?12:style==='point'?2:style==='flat'?1:4
+      const count=style==='round'?18:style==='point'?2:style==='flat'?1:4
       const hard=style==='point', tint=colour(hex), amount=light*shade()
       if(opt.vents){
         const aperture=stairLights.find(([l,b,y])=>k===l&&b===j&&y>=y0&&y<y1)
@@ -568,7 +568,7 @@ export function build({mat}) {
     return polar(a,mix(bottom,lip,t),mix(1.3425,1.281,t)-(inside?.265:0))
   }
   for(let i=0;i<4;i++){
-    const axis=i*PI/2, edge=.387, steps=24
+    const axis=i*PI/2, edge=.387, steps=36
     for(let j=0;j<steps;j++){
       const t=j/steps, f=(j+1)/steps
       const angle=t=>axis+(2*t-1)*edge

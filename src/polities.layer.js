@@ -2,7 +2,7 @@ import {regionNote} from './regionNotes.js'
 import './polities.css'
 
 const palette=['#cb623e','#519483','#8b79a6','#ce9531','#588ab1']
-// Keep the map coordinate fixed. Solve collisions between numbered seals in
+// Keep the map coordinate fixed. Solve collisions between pictures in
 // screen pixels so small clusters can open out as the reader zooms in.
 function arrange(pins,span){
  const height=span*701/1440
@@ -48,7 +48,7 @@ function arrange(pins,span){
 
 const $=s=>document.querySelector(s)
 export function politicalLayer({project,sites,locate}){
- const card=$('#placeCard'),select=$('#regionSelect'),ink=$('#boundaries')
+ const card=$('#placeCard'),ink=$('#boundaries')
  const marks=document.querySelectorAll('.pin>g'),leaders=document.querySelectorAll('#pinLeaders>g>g')
  const pins=sites.map((s,i)=>({p:project(s.coords),g:marks[i],leader:leaders[i]}))
  // Nearby positions are considered only when the anchor is occupied
@@ -67,7 +67,7 @@ export function politicalLayer({project,sites,locate}){
  let selected,last,layout,lastSpan
  function clear(){
    selected?.shape.classList.remove('active')
-   card.hidden=true;selected=null;select.value=''
+   card.hidden=true;selected=null
  }
  function show(id,focus=false){
     clear()
@@ -77,7 +77,6 @@ export function politicalLayer({project,sites,locate}){
     const info=regionNote(r)
     const label=r.c==null?'Region':r.focus?'Political heartland':'Political geography'
     r.shape.classList.add('active')
-    select.value=id
     const element=(tag,text)=>{
       const el=document.createElement(tag)
       el.textContent=text
@@ -97,20 +96,54 @@ export function politicalLayer({project,sites,locate}){
     if(focus)locate(r.x,r.y,Math.max(r.min,2140,r.focus?19000/r.focus[0]:0))
     if(last)draw(...last)
  }
- $('#closePlace').onclick=()=>{clear();select.focus({preventScroll:true})}
+ $('#closePlace').onclick=()=>{clear();$('#viewport').focus({preventScroll:true})}
  window.addEventListener('keydown',e=>{
    if(!card.hidden&&e.key==='Escape'&&!$('#map').hidden&&!$('#methodology').open){clear();e.preventDefault()}
  })
- select.onchange=()=>show(Number(select.value),true)
+ // Regions can be reached directly by mouse, touch or keyboard. Keep
+ // a single tab stop amongst the 177 areas and navigate by name.
+ const names=[]
+ let current=0
+ ink.addEventListener('keydown',e=>{
+   if(!names.length)return
+   const n={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key]
+   const initial=/^[a-z]$/i.test(e.key)&&!e.altKey&&!e.ctrlKey&&!e.metaKey
+   if(!n&&!initial&&![' ','Enter'].includes(e.key))return
+   e.preventDefault();e.stopPropagation()
+   names[current].shape.setAttribute('tabindex',-1)
+   const focused=names.findIndex(p=>p.shape===e.target)
+   if(focused>=0)current=focused
+   if(n)current=(current+n+names.length)%names.length
+   else if(initial)for(let j=1;j<=names.length;j++){
+     const next=(current+j)%names.length
+     if(names[next].name.toLowerCase().startsWith(e.key.toLowerCase())){current=next;break}
+   }
+   const area=names[current]
+   area.shape.setAttribute('tabindex',0)
+   area.shape.focus({preventScroll:true})
+   show(area.id,true)
+ })
+ const tip=$('#pinName')
+ function label(pin,site,on){
+   tip.hidden=!on
+   if(!on)return
+   tip.textContent=site.name+' · '+site.place
+   const b=pin.querySelector('.badge').getBoundingClientRect(),chart=tip.parentNode.getBoundingClientRect()
+   const cx=b.x+b.width/2-chart.x,y=b.y-chart.y
+   if(cx<0||cx>chart.width||y+b.height<0||y>chart.height){tip.hidden=true;return}
+   tip.style.left=Math.max(2,Math.min(chart.width-tip.offsetWidth-2,cx-tip.offsetWidth/2))+'px'
+   tip.style.top=(y>tip.offsetHeight+5?y-tip.offsetHeight-4:y+b.height+4)+'px'
+ }
  $('#index').querySelectorAll('a').forEach((a,i)=>{
    const pin=pins[i].g.parentNode
    for(const name of ['mouseenter','mouseleave','focus','blur']){
      const on=name==='mouseenter'||name==='focus'
      a.addEventListener(name,()=>pin.classList.toggle('lit',on))
-     pin.addEventListener(name,()=>a.classList.toggle('lit',on))
+     pin.addEventListener(name,()=>{a.classList.toggle('lit',on);label(pin,sites[i],on)})
    }
  })
  function draw(w,h,scale,dx,dy){
+   tip.hidden=true
    last=[w,h,scale,dx,dy]
    const span=w*scale,k=span/1440,sx=w*.5-720*k+dx,sy=h*.5-350.5*k+dy
    const used=[]
@@ -126,7 +159,7 @@ export function politicalLayer({project,sites,locate}){
        leader.querySelector('.anchor').style.display=Math.hypot(a,b)>12?'':'none'
        g.querySelector('.badge').setAttribute('transform','translate('+a+' '+b+')')
        g.querySelector('.target').setAttribute('r',span<620?13:15)
-       g.querySelector('.seal').setAttribute('r',span<620?10.3:11.6)
+       g.querySelector('.seal').setAttribute('r',span<620?12:14.4)
      })
    }
    for(const [i,{x,y}] of layout.entries()){
@@ -184,6 +217,9 @@ export function politicalLayer({project,sites,locate}){
      const title=document.createElementNS(ink.namespaceURI,'title')
      title.textContent=name;shape.append(title)
      shape.classList.add(c==null?'culture':'state')
+     shape.setAttribute('role','button')
+     shape.setAttribute('aria-label',name)
+     shape.setAttribute('tabindex','-1')
      shape.onclick=()=>show(id)
      ink.append(shape)
      const text=document.createElement('span')
@@ -196,7 +232,8 @@ export function politicalLayer({project,sites,locate}){
      places.push({...r,text,leader,shape,width:label.length*7.6})
    }
    places.sort((a,b)=>(at[a.id]??a.min)-(at[b.id]??b.min))
-   for(const r of [...rows].sort((a,b)=>a.name.localeCompare(b.name)))select.add(new Option(r.name,r.id))
+   names.push(...[...places].sort((a,b)=>a.name.localeCompare(b.name)))
+   names[0].shape.setAttribute('tabindex',0)
    if(last)draw(...last)
    document.fonts.ready.then(()=>{
      for(const r of places){
@@ -205,6 +242,6 @@ export function politicalLayer({project,sites,locate}){
      }
      if(last)draw(...last)
    })
- }).catch(()=>{select.options[0].textContent='Regions unavailable';select.disabled=true})
+ }).catch(()=>{ink.setAttribute('aria-label','Regions unavailable')})
  return {draw,clear}
 }

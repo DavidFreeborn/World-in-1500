@@ -1,0 +1,13 @@
+# Kumbum of Pelkhor Chode Monastery, Gyantse
+
+The Kumbum already stood by 1500. [Shengnan Dong, Project Himalayan Art](https://rubinmuseum.org/projecthimalayanart/essays/gyantse-kumbum/), dates the project to about 1427–1442. Her study provides the [diagram and photographs](https://rubinmuseum.org/projecthimalayanart/wp-content/uploads/sites/2/2023/12/Gyantse-Kumbum-I-Project-Himalayn-Art.pdf#page=4) behind this study of the exterior. Figure 5 reproduces the first-storey plan in Franco Ricca and Erberto Lo Bue, The Great Stupa of Gyantse (1993), p. 224.
+
+## Reading the dimensions
+
+Gyurme Dorje, Tibet Handbook (Footprint, 1999), p. 260, gives 35 m and identifies Prince Rabten Kunzang Phak as the patron. This measurement sets the tip of the model. [Tibet Online, 藏式佛塔](https://www.tibetol.cn/2013/06/25/78bccc94ba8e11eeb3d00c42a1e8003a.html), reports 32 m, a footprint of 2,200 m² and a cylindrical upper storey 20 m in diameter. The published heights differ. Neither fixes the individual terrace heights.
+
+The model gives the stepped platform a span of 55.14 m across its central projections. The projecting arms of the twenty-corner plan occupy 30.9 per cent of this width. Its recessed square has sides 75.6 per cent as wide. Together these areas approximate the reported footprint before the stairs. The four receding storeys, cylindrical drum and upper mouldings are proportioned by eye to those dimensions. The south stair is the widest.
+
+## Limits
+
+The accounts use different conventions to count storeys and chapels. Dong describes four terraces, the drum, two levels around the central pillar and a chapel inside the spire. The model follows her sequence. The timber framing, door leaves, outer windows, plaster, brackets, metal bands and paving suggest the materials and distribution of details. Their number and exact colours are estimates. Repainting and repairs separate the photographed exterior from its appearance in 1500. The interior stairs, murals and statues are omitted.

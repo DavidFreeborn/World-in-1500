@@ -509,13 +509,13 @@ export function pond(scene,own,small,terrainHeight,rockMat) {
   const mirror=water.onBeforeRender
   const lastView=new T.Matrix4(), lastLens=new T.Matrix4()
   const inverse=new T.Matrix4(), size=new T.Vector2(), viewProjection=new T.Matrix4()
-  const source=scene.children.find(obj=>obj.isDirectionalLight)
   let sky=null,inited=false
   const lastSun=new T.Vector3()
   const visible=[]
   // Time only moves the surface normals. When the view, model and light
   // stand still the reflection is valid across every animated frame.
   water.onBeforeRender=function(renderer,scene,camera){
+    const source=scene.children.find(obj=>obj.isDirectionalLight)
     renderer.getDrawingBufferSize(size)
     const scale=Math.min(1,Math.sqrt((small?290000:920000)/(size.x*size.y)))
     const w=Math.ceil(size.x*scale/32)*32,h=Math.ceil(size.y*scale/32)*32

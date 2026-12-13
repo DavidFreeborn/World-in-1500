@@ -4,7 +4,11 @@
 import * as T from 'three'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {wardrobe} from './wardrobe.js'
+import {dress,headwear} from './tailoring.js'
 const patches=JSON.parse(gunzipSync(readFileSync(new URL('people-parts.json.gz',import.meta.url))))
+const adults=JSON.parse(gunzipSync(readFileSync(new URL('adult-parts.json.gz',import.meta.url))))
+for(const key of ['eyes','positions'])Object.assign(patches.head[key],adults[key])
 const {sin,cos,PI,abs,max,min,pow,sqrt}=Math,TAU=PI*2
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const X=V(1),Y=V(0,1),Z=V(0,0,1)
@@ -27,7 +31,6 @@ const tone=c=>new T.Color(c)
 const palettes={
  // Hair, outer fabric, trim, lining, skin multiplier, gaze, nod, shoulder slope
  chichen:[0x241a18,0xf2e3c1,0x99412c,0xc89656,0xc2a58f,.35,-.079,.018],
- tonga:  [0x241d1a,0xe7c797,0xa16a42,0xc09054,0xa58a75,-.252,-.03,.012],
  lalibela:[0x211b18,0xc09d59,0xae8142,0xe0c280,0x81624f,.22,-.037,-.01],
  jerusalem:[0x332620,0x65765f,0xb69556,0x313f37,0xdcb6a1,-.21,.044,.015],
  kyoto:  [0x60534b,0x56463a,0xbf914f,0x303232,0xf3ebdf,-.22,.11,-.011],
@@ -37,13 +40,17 @@ const palettes={
  reference:[0x523629,0xbca383,0x9a7247,0xe3c49d,0xe0c8ae,-.164,-.051,.017]
 }
 export function build({mat,variant}){
- const name=variant.replace('person-',''),tonga=name==='tonga',friar=name==='lalibela'
+ const name=variant.replace('person-',''),friar=name==='lalibela'
  const cast=name==='reference',city=name==='jerusalem'
- const id=({tonga:'chichen',lalibela:'delhi',jerusalem:'giza',reference:'chichen'})[name]||name,maya=id==='chichen'&&!cast,japan=id==='kyoto',egypt=id==='giza',italy=id==='pisa',india=id==='delhi'
- const [hair,cloth,trim,lining,complexion,yaw,nod,slope]=palettes[name]
+ const id=({lalibela:'delhi',jerusalem:'giza',reference:'chichen'})[name]||name,maya=id==='chichen'&&!cast,japan=id==='kyoto',egypt=id==='giza',italy=id==='pisa',india=id==='delhi'
+ const suit=wardrobe[name],woman=!!suit?.woman
+ const [hair,cloth,trim,lining,complexion,yaw,nod,slope]=suit?.tones||palettes[name]
+ const shaved=japan||suit?.hair==='shaved',cropped=suit?.hair==='crop'
+ const beardType=({moscow:1.41,gonbad:.9,marrakesh:.76,aksum:1.03,wudang:1.22,kaifeng:.82})[name]
+ const pointed=name==='wudang'||name==='kaifeng'
  const group=new T.Group(),head=new T.Group()
  const offwhite=0xfff0d7,dark=0x352820
- const faceKind=japan||egypt?'visitor-older':'visitor-young'
+ const faceKind=japan||egypt||suit?.aged||beardType?'visitor-older':'visitor-young'
  const skin=tone(complexion)
  let parent=group,seed=711311+name.charCodeAt(2)*316
  const random=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
@@ -51,14 +58,15 @@ export function build({mat,variant}){
  // figures distinct busts, expressions, centres of gravity and gestures.
  // These are fictional adults. The proportions are never population data.
  const blend=({
-   tonga:['kyoto',.36,1.069,.973],jerusalem:['pisa',.61,.962,1.038],
+   jerusalem:['pisa',.61,.962,1.038],
    lalibela:['chichen',.31,.982,1.038],reference:['delhi',.62,1,1],
    kyoto:['chichen',.09,1.015,.984],giza:['kyoto',.14,1.034,.979],
    pisa:['delhi',.09,.997,1.015]
  })[name]||[id,0,1,1]
- const mixHead=src=>src[id].map((x,i)=>Math.round(lerp(x,src[blend[0]][i],blend[1])*(i%3===0?blend[2]:i%3===1?blend[3]:1)))
+ const [first,second,ratio,wide,tall]=suit?.shape||[id,...blend]
+ const mixHead=src=>src[first].map((x,i)=>Math.round(lerp(x,src[second][i],ratio)*(i%3===0?wide:i%3===1?tall:1)))
  const skull=mixHead(patches.head.positions),eyeCentre=vec(mixHead(patches.head.eyes))
- const weight={chichen:.028,tonga:-.029,giza:.031,jerusalem:-.029,lalibela:.028,delhi:-.022,pisa:.019,kyoto:-.014,reference:-.034}[name]
+ const weight=suit?.weight??{chichen:.028,giza:.031,jerusalem:-.029,lalibela:.028,delhi:-.022,pisa:.019,kyoto:-.014,reference:-.034}[name]
  function push(geo,c,kind='twill'){
    // A turned hem, winding strip or lifted cape can be seen from either side.
    const material=mat(kind,c,kind==='twill'?.113:1,kind==='twill'?
@@ -137,7 +145,7 @@ export function build({mat,variant}){
    const edge=(a,b)=>min(a,b)*raw.length+max(a,b)
    for(let i=0;i<q.length;i+=4){
      const seq=q.slice(i,i+4)
-     if(small&&seq.every(j=>positions[3*j+1]>(cast?26400:8500)))continue
+     if(small&&seq.every(j=>positions[3*j+1]>(suit?9700:cast?26400:8500)))continue
      if(japan&&part===patches.leg&&seq.every(j=>positions[3*j+1]>22000))continue
      const mapped=face&&seq.every((a,k)=>marks[a]&&abs(uvs[a][1]-uvs[seq[(k+1)%4]][1])<.3)
      groups[+mapped].push(seq)
@@ -187,14 +195,14 @@ export function build({mat,variant}){
            tint.g*=1-.098*warm-.063*under
            tint.b*=1-.071*warm
            tint.multiplyScalar(1-.189*shadow-.092*under)
-           if(egypt||india&&!friar){
+           if(egypt||india&&!friar||beardType&&!pointed){
              const a=Math.atan2(x,p.z+.009)
              const edge=-.077+.018*dist(a-.46,.36)+.062*smooth((a-.521)/.94)
              const stubble=smooth((edge+.016-y)/.024)*smooth((y+.137)/.027)*smooth((1.578-a)/.391)*smooth((x-.006)/.014)
              tint.multiplyScalar(1-stubble*(.341+.103*sin(482*x+549*y)))
            }
          }
-         if(face&&japan){
+         if(face&&shaved){
            const p=vec(positions,j)
            const ang=Math.atan2(abs(p.x),p.z+.012)
            const line=.063-.082*smooth((ang-.43)/1.34)-.035*smooth((ang-1.8)/.91)
@@ -240,6 +248,9 @@ export function build({mat,variant}){
    const e=eyeCentre
    for(const s of [-1,1]){
      const centre=e.clone();centre.x*=s
+     centre.z-=woman?.00077:.00026
+     if(name==='aksum')centre.y-=.00166
+     if(name==='gao')centre.z-=.00108
      const iris=italy?0x694830:japan?0x4b3626:0x513322
      const rings=[
        [.00001,.0149,0x120e0d],[.00268,.01477,0x16100d],
@@ -250,7 +261,7 @@ export function build({mat,variant}){
      ]
      grid(0xffffff,28,rings.length-1,(u,v,i,j)=>{
        const [r,z,c]=rings[j]
-       const p=V(r*sin(TAU*u),r*cos(TAU*u),z).applyAxisAngle(Y,yaw*.22-s*.012).applyAxisAngle(X,nod*.24).add(centre)
+       const p=V(r*sin(TAU*u),r*cos(TAU*u),z).applyAxisAngle(Y,yaw*.295-s*.014).applyAxisAngle(X,nod*.43).add(centre)
        const gain=tone(c).multiplyScalar((j===2||j===3?.76+random()*.62:1)*(1-.39*max(0,cos(TAU*u))))
        return [p,gain]
      },{kind:'plain',wrap:true})
@@ -280,6 +291,11 @@ export function build({mat,variant}){
      const f=smooth((-v.y-.106)/.059)
      v.z+=.006*f
      v.y-=.021*f
+     if(suit){
+       const r=Math.hypot(v.x,v.z+.022)
+       const fit=lerp(1,min(1,.039/r),smooth((-v.y-.141)/.057))
+       v.x*=fit;v.z=(v.z+.022)*fit-.022
+     }
    }
    return v.add(headAt)
  }
@@ -292,31 +308,33 @@ export function build({mat,variant}){
  // Separate stances place more weight on one foot. The splayed sandals and
  // leather soles share the instep and toe outline of the foot.
  function lower(s){
-   const bare=maya||japan||friar
+   const bare=suit?['bare','sandal'].includes(suit.foot):maya||japan||friar
+   const unshod=suit?suit.foot==='bare':friar
    const foot=new T.Group()
-   const stance=cast?.061:japan?.013:maya?.065:italy?.021:.042
-   foot.position.set((cast?.107:japan?.081:.097)*s,0,(weight>0?-1:1)*stance*s)
+   const stance=suit?(woman?.038:.054)+.022*sin(114*weight):cast?.061:japan?.013:maya?.065:italy?.021:.042
+   foot.position.set((woman?.081:cast?.107:japan?.081:.097)*s,0,(weight>0?-1:1)*stance*s)
+   if(woman)foot.scale.set(1,.978,.914)
    foot.rotation.y=s*(.143+.069*(s*weight<0))-.038
-   foot.scale.x=s
+   foot.scale.x=s*(woman?.92:1)
    group.add(foot);parent=foot
    const outline=[
      [-.079,.0002,0],[-.065,.031,0],[-.026,.042,0],[.018,.038,.003],
      [.072,.041,.005],[.114,.055,.002],[.149,.053,-.003],[.18,.034,-.016],
      [.198,.016,-.024],[.203,.00009,-.024]
    ]
-   if(!tonga&&!friar)grid(dark,20,20,(u,v)=>{
+   if(!unshod)grid(dark,20,20,(u,v)=>{
      const [z,w,x]=interp(outline,v)
      return [V(x+w*sin(TAU*u),.008+.007*cos(TAU*u)+.004*dist(z-.2,.027),z)]
    },{kind:'plain',flip:true,wrap:true})
    if(bare) {
      anatomy(patches.leg,patches.leg.positions,p=>{
        const t=smooth((p.y-.07)/.76)
-       p.x-=t*.016;p.z-=foot.position.z*t;p.y+=tonga||friar?0:.009
+       p.x-=t*.016;p.z-=foot.position.z*t;p.y+=unshod?0:.009
        return p
      })
      const cord=japan?0x9c733e:0x87502a
      function strap(points,w){
-       if(tonga||friar)return
+       if(unshod)return
        const rail=new T.CatmullRomCurve3(points)
        const path=sample(17,t=>rail.getPoint(t))
        line(cord,path,t=>w*(.97+.05*sin(34*t)),'twill',7)
@@ -324,11 +342,12 @@ export function build({mat,variant}){
      }
      strap([V(-.033,.008,.047),V(-.044,.029,.056),V(-.034,.061,.072),V(-.021,.062,.101),V(-.02,.045,.134),V(-.021,.014,.144)],.0075)
      strap([V(.033,.008,.04),V(.043,.033,.057),V(.023,.065,.074),V(-.007,.064,.091),V(-.021,.062,.101)],.0077)
-     if(maya)for(const d of [-1,1]){
+     if(maya||name==='tulum')for(const d of [-1,1]){
        strap([V(d*.035,.009,.045),V(d*.036,.047,.036),V(.034*d,.089,.007),V(d*.025,.084,-.023),V(d*.018,.065,-.046),V(0,.065,-.051)],.0062)
      }
    }else{
-     const tights=italy?0x3f2625:egypt?0xd7c7aa:0xead5ae
+     const boot=suit?.foot==='boot'
+     const tights=boot?0x482825:italy?0x3f2625:egypt?0xd7c7aa:suit?lining:0xead5ae
      const legRows=[
        [.03,.032,.043,0],[.095,.034,.045,-.003],[.148,.037,.047,.001],
        [.177,.043,.049,-.005],[.20,.036,.051,-.002],[.32,.055,.063,-.011],
@@ -337,12 +356,12 @@ export function build({mat,variant}){
      if(!cast)grid(tights,24,19,(u,v)=>{
        const [y,w,d,z]=interp(legRows,v),a=u*TAU
        const f=(italy?.001:.004)*sin(a*8+v*8)
-       const fit=india?.689+.311*smooth((y-.121)/.039):.78+.22*smooth((y-.106)/.033)
+       const fit=india||suit?.foot==='shoe'?.689+.311*smooth((y-.121)/.039):.78+.22*smooth((y-.106)/.033)
        const cuff=.009*cos(a*2-59*y)*dist(y-.171,.052)
        return [V(fit*(w+f)*sin(a),y+.006*sin(3*a+v*5)+cuff,
-         z*(1-v)-foot.position.z*(india?smooth((y-.134)/.58):v)+fit*(d+f)*cos(a))]
+         z*(1-v)-foot.position.z*(india||suit?.foot==='shoe'?smooth((y-.134)/.58):v)+fit*(d+f)*cos(a))]
      },{width:.304,height:.8,wrap:true})
-     const toe=italy?0x432822:india?0x6e3825:0x713a27
+     const toe=boot?0x432520:italy?0x432822:india?0x6e3825:0x713a27
      grid(toe,36,33,(u,v)=>{
        const [z,w,x]=interp(outline,v),t=TAU*u
        const edge=.016+.006*dist(z-.2,.02)
@@ -366,12 +385,14 @@ export function build({mat,variant}){
    }
    parent=group
  }
+ const kit={name,suit,grid,bead,line,sample,interp,tone,cloth,trim,lining,hair,slope,weight,random,head,group}
  for(const s of [-1,1])lower(s)
 
  // A dropped shoulder, a separate rotation of the forearm and an articulated
  // wrist. The centre of the palm and the fingertips turn in towards the body.
  function armPose(s){
-   const held=japan||italy||(egypt?s===(city?-1:1):india?s<0:false)
+   const gesture=suit?.pose[s>0?1:0]
+   const held=suit?'hml'.includes(gesture):japan||italy||(egypt?s===(city?-1:1):india?s<0:false)
    const shoulder=V(.162,1.327+s*slope,.009)
    const elbow=held?V(japan?.204:.231,1.079+s*.019,japan?.026:.052):V(maya?.233:.227,1.074+s*.012,-.018-s*.017)
    const wrist=held?V(japan?.11:italy?.107:.119,
@@ -380,6 +401,30 @@ export function build({mat,variant}){
                    :V(maya?.276:cast?.28:.277,.805+s*.016,cast?.126-.022*s:maya?.125-.026*s:.074)
    const hand=held?V(.959,egypt?-.112:italy?s<0?-.017:.256:.268,italy?s>0?.11:-.072:.023):V(-.027,1,-.16+.073*s)
    const outward=held?V(.1,italy?s*.09:0,1):V(1,.039,maya?.57:.552)
+   if(maya&&s<0){
+     wrist.set(.251,.802,.021);elbow.set(.212,1.051,-.064)
+     outward.set(1,.028,.176)
+   }
+   if(held&&egypt){
+     wrist.set(.113,city?.976:1.142,.196)
+     hand.set(.989,city?.083:-.301,.18)
+   }
+   if(suit){
+     const [sw,wa]=suit.fit,behind=gesture==='n',bent=gesture==='m'
+     shoulder.set(.158*sw,1.327+s*slope,.003)
+     elbow.set((held?.224:behind?.197:.214)*sw,1.073+s*.013,held?.041:behind?-.068:-.021)
+     if(held){
+       const height=bent?.985:gesture==='h'?1.159:.952
+       const reach=['scholar','fur','official','kaftan','patchwork','coat'].includes(suit.cut)?.021:0
+       wrist.set(gesture==='l'?.096:.121,height+s*.006,(gesture==='l'?.236:.161)*wa+reach+(bent?.039:.008))
+       hand.set(1,gesture==='h'?-.452:bent?.126:.052,gesture==='l'?-.159:.068)
+       outward.set(.167,0,1)
+     }else{
+       wrist.set((behind?.253:.268)*sw,.806+s*.017,behind?.024:.136)
+       hand.set(behind?.016:-.072,1,behind?-.176:-.13)
+       outward.set(1,.035,behind?.103:.569)
+     }
+   }
    const elbowAxis=elbow.clone().sub(wrist)
    const armAxis=shoulder.clone().sub(elbow)
    const localFore=vec(patches.arm.elbow),localArm=vec(patches.arm.shoulder).sub(localFore)
@@ -389,6 +434,7 @@ export function build({mat,variant}){
    function position(v){
      const t=smooth((v.y+.015)/.094),u=smooth((v.y-.192)/.107)
      const p=v.clone()
+     if(woman)p.multiplyScalar(.923)
      if(p.y<-.032){
        const d=-p.y
        const thumb=smooth((p.z-.043)/.016)*smooth((d-.046)/.025)
@@ -421,14 +467,9 @@ export function build({mat,variant}){
      high.y*=armAxis.length()/localArm.length()
      high.applyMatrix4(upperTo).add(elbow)
      const o=handPos.lerp(low,t).lerp(high,u)
-     if(!maya&&v.y>-.022){
+     if(!suit&&!maya&&v.y>-.022){
        const f=smooth((v.y+.022)/.063)
        o.lerp(low,f)
-     }
-     if(maya){
-       const t=smooth((o.y-1.242)/.165)
-       o.x-=t*.059;o.y-=t*.044
-       o.z*=1-t*.39
      }
      return o
    }
@@ -438,7 +479,7 @@ export function build({mat,variant}){
    const part=new T.Group();part.scale.x=s
    group.add(part);parent=part
    const {shoulder,elbow,wrist,position,handTo}=armPose(s)
-   if(!japan)anatomy(patches.arm,patches.arm.positions,position,false,!maya)
+   if(!japan&&!maya)anatomy(patches.arm,patches.arm.positions,position,false,true)
    if(!maya){
      const width=japan?.077:italy?.059:egypt?.083:cast?.055:.062
      const points=[
@@ -503,6 +544,11 @@ export function build({mat,variant}){
          }
          grid(offwhite,32,6,cuff,{width:.211,height:.041,wrap:true})
          line(0xcdb69f,sample(32,t=>cuff(t,.06)[0]),.0019,'twill',5)
+         for(let i=0;i<8;i++){
+           const t=TAU*i/8
+           line(0x572822,sample(21,v=>sleeve(t+.057*sin(v*PI),.521+.342*v,.0019)[0]),.0023,'twill',5)
+           line(0xab5640,sample(21,v=>sleeve(t+.042+.057*sin(v*PI),.521+.342*v,.0019)[0]),.0013,'twill',4)
+         }
        }
        for(const t of [.014,.058])line(italy?0x481d19:india&&!friar?0x653029:trim,
          sample(36,v=>sleeve(TAU*v,t,.0039)[0]),t===.058?.0018:.0012,'twill')
@@ -513,7 +559,64 @@ export function build({mat,variant}){
  // Cut of the coat or mantle. Entries give section height, width radius,
  // depth radius and the amplitude of the folds. The body turns slightly
  // across the hips. Folds fan out under tension at the shoulder and waist.
- const hem=tonga?.319:friar?.105:maya?.693:japan?.132:italy?.102:india?.229:cast?.754:.084
+ // Skin the full upper torso as one surface. Blend the influence of the arm
+ // through the shoulder and the outer edge of the rib cage.
+ const bareArms=maya||suit&&['waist','wrap','tassels','saffron','huipil','cape','anaku','mantle'].includes(suit.cut)
+ if(bareArms){
+   const {positions,quads,arm}=adults.upper
+   const poses=[armPose(-1),armPose(1)]
+   const [sw,wa]=suit?.fit||[1,1],pos=[],col=[],uv=[],idx=[]
+   for(let i=0;i<positions.length;i+=3){
+     const v=vec(positions,i),side=v.x>0?1:-1
+     const x=abs(v.x),y=v.y
+     const shoulder=smooth((y-.359)/.202)
+     const width=lerp(wa,sw,shoulder)
+     const shift=.009*smooth((y-.448)/.177)
+     const a=smooth((x-(.177-.059*shoulder))/(.056+.033*shoulder))
+     const neck=smooth((y-.586)/.091)
+     const shirt=maya||['huipil','anaku'].includes(suit.cut)
+     const hidden=shirt?1-.163*smooth((y-.418)/.169):1
+     v.x=v.x*width*hidden+shift
+     v.z=(v.z-.027)*lerp(.916,1,shoulder)*(woman?.927:1)
+     v.z*=hidden
+     v.y+=.782+slope*side*min(.98,x/.183)*shoulder-(shirt?.031*shoulder:0)
+     if(neck){
+       const r=Math.hypot(v.x-.01,v.z-.004)
+       const diameter=lerp(1,min(1,.04/r),neck)
+       v.x=.01+(v.x-.01)*diameter;v.z=.004+(v.z-.004)*diameter
+     }
+     if(a){
+       const p=poses[side>0?1:0].position(vec(arm,i))
+       if(shirt){
+         const inset=smooth((p.y-1.22)/.16)
+         p.y-=.046*inset;p.x-=.036*inset
+       }
+       p.x*=side
+       v.lerp(p,a)
+     }
+     pos.push(...v.toArray());uv.push(0,0)
+     const navel=dist(x,.008)*dist(y-.232,.009)
+     const chest=dist(x-.093,.009)*dist(y-.449,.007)
+     const shadow=.074*dist(y-.394,.033)*dist(x-.103,.061)
+     const tint=tone(0xe0b092).multiply(skin).multiplyScalar(.989-.344*navel-.49*chest-shadow-.025*sin(x*220+y*73))
+     col.push(tint.r,tint.g,tint.b)
+   }
+   for(let i=0;i<quads.length;i+=4){
+     const [a,b,c,d]=quads.slice(i,i+4)
+     idx.push(a,b,c,c,d,a)
+   }
+   mesh(pos,idx,uv,col,0xffffff,'plain')
+ }
+ if(suit){
+   dress({...kit,armPose,limb:(s,callback)=>{
+     const part=new T.Group();part.scale.x=s;group.add(part);parent=part
+     const posed=armPose(s)
+     if(!bareArms)anatomy(patches.arm,patches.arm.positions,posed.position,false,true)
+     callback(posed)
+     parent=group
+   }})
+ }else{
+ const hem=friar?.105:maya?.693:japan?.132:italy?.102:india?.229:cast?.754:.084
  const sections=cast?[
    [hem,.202,.144,.01],[.804,.195,.137,.009],[.885,.187,.133,.011],
    [.952,.166,.125,.008],[1.063,.153,.119,.009],[1.129,.162,.116,.01],
@@ -612,20 +715,6 @@ export function build({mat,variant}){
      }
      return
    }
-   if(tonga){
-     // Plain folded barkcloth. The arrangement is conjectural.
-     const flap=(u,v,r=0)=>{
-       const a=-1.9+u*(TAU+.29),edge=.694-.089*cos(a+.444)-.068*sin(a)
-       const h=.029+(edge-.029)*v
-       const f=.0035*cos(8*a+3*v)+.0047*sin(5*a-4*v)
-       return drape(a,h,.008+f+.011*u+r)
-     }
-     grid(0xe1bf88,129,44,(u,v)=>flap(u,v),{width:1.42,height:.81})
-     for(const v of [.009,.036,.953,.981]){
-       grid(v>.7?lining:0xc0955f,129,2,(u,t)=>flap(u,v+t*.014,.003),{width:1.42,height:.011})
-     }
-     return
-   }
    if(friar){
      // A cape suspended at the neck follows the shoulder and elbow before
      // hanging freely. The bent arm lifts the left edge above the wrist.
@@ -643,14 +732,15 @@ export function build({mat,variant}){
        const lift=dist(a-5.121,1.023)
        const seam=smooth(min(u,1-u)*28)
        const tension=sin(6*a+2*v+.63*cos(4*a-3*v))
-       const ripple=.0076*sin(10*a+.68*v+.59*tension)+.0039*sin(19*a+v*1.22-.63*tension)
+       const ripple=.0112*sin(10*a+.68*v+.59*tension)+.0049*sin(19*a+v*1.22-.63*tension)+.0033*cos(31*a-2*v)
        const gather=.0047*sin(7*a-14*v+.53*tension)*dist(v-.77,.22)
        const f=r+(.22+.78*loose)*(ripple+.0082*tension)+gather+.004*(1-seam)
        const y=h+(.149*front+.067*lift+.013*sin(5*a+.62))*(1-v)**1.69+
          (.009*sin(3*a+.5)-.01*cos(a))*v+.012*lift*loose-.016*front*dist(v-.69,.17)
        const x=(w+f+.008)*s+.01*v-.003*low
        const z=(d+f+.008)*cos(a)+.013+.059*lift*low+.006*loose*(1-seam)-.012*v
-       return [V(x,y+.011*dist(v-.713,.165),z),.98+f*6-.127*(1-seam)]
+       const worn=.062*cos(a*17+v*23)*dist(v-.067,.126)-.062*(1-smooth(v/.163))
+       return [V(x,y+.011*dist(v-.713,.165),z),.98+f*6-.127*(1-seam)+worn]
      }
      grid(lining,128,47,(u,v)=>mantle(u,v),{width:1.59,height:.69})
      // The turned under hem and two front edges show the weight of the
@@ -672,6 +762,9 @@ export function build({mat,variant}){
        },{width:.064,height:.64,flip:!s})
      }
      line(0xcead6d,sample(128,u=>mantle(u,.004,.001)[0]),.0027,'twill',5)
+     for(const u of [.175,.418,.641,.873]){
+       line(0xc8a569,sample(42,t=>mantle(u,t,.0017)[0]),.00165,'twill',4)
+     }
      line(cloth,sample(122,u=>mantle(u,.987,.001)[0]),.0033,'twill',6)
      border(lining,.94,.036,.004)
      grid(cloth,68,7,(u,v)=>[V(.01+.074*sin(TAU*u),1.401+.04*v-.006*cos(TAU*u),.007+.082*cos(TAU*u))],{wrap:true,width:.45,height:.04})
@@ -699,6 +792,9 @@ export function build({mat,variant}){
        }
        grid(0xefd9af,24,15,(u,v)=>strip(u,v),{width:.145,height:.417,flip:s<0})
        for(let j=0;j<3;j++)grid(j===1?0xb57d45:trim,24,2,(u,t)=>strip(u,.025+j*.052+.028*t,.002),{width:.145,height:.017,flip:s<0})
+       for(let i=0;i<9;i++){
+          grid(trim,3,3,(u,v)=>strip((i+.5+.376*(u-v))/9,.191+.024*(u+v),.0032),{width:.023,height:.021,flip:s<0})
+       }
        for(let i=0;i<19;i++){
          const start=strip(i/18,0)[0]
          const b=start.clone().add(V(.003*sin(i),-.041+.011*random(),.003*cos(i)))
@@ -718,11 +814,27 @@ export function build({mat,variant}){
      }
      binding(lining,()=>[-.046,.046],.006,1,.0024,52)
      border(trim,.006,.005)
+     for(const s of [-1,1]){
+       for(let i=0;i<9;i++){
+         const v=.516+.032*i
+         const p=drape(s*.038,v,.0048)[0]
+         bead(0x783226,p,.0058,.0059,.006,'twill',8)
+       }
+     }
      // Rows of compact gathers lie immediately below the yoke.
      for(const t of [.763,.79,.813])border(0x6f2622,t,.005,.0031)
    }else if(egypt){
      binding(lining,v=>[-.15-.07*(1-v),.15+.07*(1-v)],.003,1,.003,50)
      binding(0xab966c,v=>[-.093,.093],.05,1,.005,49)
+     if(city){
+       // A subtly striped robe, modelled after the green figure standing
+       // to the right of the seated dignitary in the Damascus painting.
+       for(let j=1;j<26;j++){
+         const a=j*TAU/26
+         for(const side of [-1,1])grid(side===1?0x909763:0x465b41,2,49,
+           (u,v)=>drape(a+side*(.022+.026*u),.026+.901*v,.0023),{width:.009,height:1.29,flip:side<0})
+       }
+     }
      for(const s of [-1,1]){
        const on=binding(city?0x344d39:0x365965,v=>[s*.208-.046,s*.208+.046],0,1,.006,50)
        line(0xc29b54,sample(48,t=>on(.55,t)[0]),.0022)
@@ -738,6 +850,13 @@ export function build({mat,variant}){
        return [p,1+.09*sin(v*23+3*cos(a))]
      }
      grid(0xc2843c,96,23,sash,{width:1.05,height:.095,wrap:true})
+     for(let j=0;j<32;j++){
+       grid(0x9a532b,4,4,(u,v)=>{
+         const a=(j+.5+.425*(u-v))/32
+         const [p]=sash(a,.261+.237*(u+v))
+         return [p.add(V(.0021*sin(a*TAU),0,.0021*cos(a*TAU)))]
+       },{width:.021,height:.034,flip:true})
+     }
      for(const v of [.046,.938])line(0xebc476,sample(86,u=>sash(u,v)[0]),.00225,'twill')
      for(const s of [-1,1]){
        const end=(u,v)=>{
@@ -786,7 +905,7 @@ export function build({mat,variant}){
  }
  if(maya||cast){
    grid(cloth,98,9,neck,{width:.67,height:.1,wrap:true})
-   line(cast?cloth:tonga?lining:0xd4b891,sample(80,u=>neck(u,.465)[0]),.0032,'twill',6)
+   line(cast?cloth:0xd4b891,sample(80,u=>neck(u,.465)[0]),.0032,'twill',6)
  }
  for(const s of [-1,1])arms(s)
  // The rectangular kesa sits over the left shoulder and drapes in broad
@@ -835,7 +954,15 @@ export function build({mat,variant}){
      p.x*=size/base;p.z*=size/base
      return [p,.96+fold*7]
    }
-   grid(0x283e37,108,48,(u,v)=>fabric(u,v),{width:1.52,height:.646,wrap:true})
+   grid(0x303b35,108,48,(u,v)=>fabric(u,v),{width:1.52,height:.646,wrap:true})
+   // Small woven rosettes sit inside the larger seams of the kesa.
+   for(let i=0;i<28;i++)for(const [j,y] of [.192,.508,.778].entries()){
+     const x=(i+.54+.5*(j%2))/28
+     grid(0x846436,16,3,(u,v)=>{
+       const a=TAU*u,t=(.59+.146*sin(6*a))*v
+       return fabric(x+.013*t*sin(a),y+.043*t*cos(a),.0034)
+     },{width:.044,height:.031,wrap:true})
+   }
    for(const q of [.017,.329,.615,.886]){
      const edge=(u,v)=>fabric(u,q+v*.065,.0045)
      grid(trim,108,5,edge,{width:1.52,height:.052,wrap:true})
@@ -852,28 +979,31 @@ export function build({mat,variant}){
      }
    }
  }
- // Both ends of the wrapped linen remain visible on the Mamluk robe.
+ // Pale cloth falls over the shoulders of two people in the Damascus
+ // painting. It returns around the neck, independent of the turban.
  if(egypt){
    for(const s of [-1,1]){
      const ends=[
        [.064*s,.787+.07*s,.19],[.057*s,.869+.05*s,.174],[.055*s,.986,.16],
-       [.062*s,1.102,.16],[.076*s,1.235,.169],[.104*s,1.345,.151],
-       [.125*s,1.414+s*.012,.103],[.113*s,1.445+s*.012,.037],[.09*s,1.477,.002],
-       poseHead(V(s*.074,-.052,-.034)).toArray(),poseHead(V(s*.081,.052,-.026)).toArray()
+       [.062*s,1.102,.16],[.076*s,1.235,.165],[.084*s,1.337,.144],
+       [.083*s+.009,1.397+s*slope*.54,.119],[.071*s+.009,1.43+s*slope*.39,.073],
+       [.067*s+.009,1.444,.011],[.049*s+.009,1.447,-.04],[.009,1.443,-.064]
      ]
      const patch=(u,v)=>{
        const [x,y,z]=interp(ends,v)
-       const w=.022*sin(TAU*u),fold=.0035*cos(14*w/.042+5*v)
-       const rest=dist(y-1.37,.116)
-       return [V(x+w+.004*sin(9*v)-.012*s*rest,y+.002*cos(6*u+4*v),z+.0024*cos(TAU*u)+fold-.011*rest),.98+fold*32]
+       const w=(city?.016:.022)*sin(TAU*u),fold=.0035*cos(14*w/.042+5*v)
+       const turn=smooth((v-.737)/.237)*PI*.5
+       const lift=city?s<0?.078:.053:0
+       return [V(x+w*cos(turn)+.012*sin(8*v+.46*s)*(1-v),y+.002*cos(6*u+4*v)+lift*(1-v)**2+w*sin(turn),z+.0024*cos(TAU*u)+fold+.006*dist(y-1.335,.076)),.98+fold*32]
      }
      grid(0xf6e4bf,20,36,patch,{width:.076,height:.895,wrap:true})
    }
  }
+ }
  parent=head
  // A cropped scalp follows the geometry of the skull. The hairline recedes
  // at the temples and continues behind each ear to the nape of the neck.
- if(!japan){
+ if(!shaved){
    const src=skull
    const hairline=p=>{
      const a=Math.atan2(abs(p.x),p.z+.012)
@@ -918,7 +1048,7 @@ export function build({mat,variant}){
      p.addScaledVector(axis,-.0026*(1-f)+.0022*f)
      verts.setXYZ(i,p.x,p.y,p.z)
    }
-   if(tonga||cast||maya){
+   if(cropped||cast||maya||suit&&['nape','knot','bun','braid'].includes(suit.hair)){
      const roots=[]
      const fill=(origin,cut)=>{
        if(hairline(origin)<-.001||abs(origin.x)>.068&&origin.y<.016)return
@@ -928,28 +1058,30 @@ export function build({mat,variant}){
        const side=project(abs(out.x)<.97?X:Z,out)
        const flow=project(V(cast?.28:.084,.21,-1),out)
        const bias=random(),bend=(random()-.5)*.004
-       const extent=(tonga?.016:cast?.045:.028)*(.76+.42*bias)
-       const width=(tonga?.0058:cast?.0093:.0025)*(.78+.36*random())
+       const isEdge=1-smooth(hairline(origin)/.017)
+       const extent=(cropped?.016:cast?.045:.032)*(.76+.42*bias)*(1-.629*isEdge)
+       const width=(cropped?.0058:cast?.0093:.00437)*(.78+.36*random())
        const shade=tone(hair).multiplyScalar(.7+.81*random())
        const lock=sample(7,v=>{
          const t=v-.49
-         const w=tonga?Math.cos(v*PI*1.31+3*bias)*.0046:bend*sin(v*PI*2)
+         const w=cropped?Math.cos(v*PI*1.31+3*bias)*.0046:bend*sin(v*PI*2)
          return p.clone().addScaledVector(flow,t*extent)
-           .addScaledVector(side,w).addScaledVector(out,-.005+sin(PI*v)*(tonga?.011:cast?.0042:.008))
+           .addScaledVector(side,w).addScaledVector(out,-.005-.0029*isEdge+sin(PI*v)*(cropped?.011:cast?.0042:.008))
        })
        line(shade,lock,v=>width*(.16+.84*sin(v*PI)**.47),'plain',4)
      }
      for(let j=0;j<patch.length;j+=4){
        const [a,b,c,d]=patch.slice(j,j+4).map(i=>vec(src,i*3))
        if(max(a.y,b.y,c.y,d.y)<-.065)continue
-       const cut=tonga?.0087:cast?.0086:.014
+       const cut=cropped?.0087:cast?.0086:.012
        fill(a,cut)
        fill(b.clone().lerp(d,.5),cut)
-       if(tonga||cast)for(const p of [b,d])fill(p.clone().lerp(a,.5),cut)
+       if(cropped||cast)for(const p of [b,d])fill(p.clone().lerp(a,.5),cut)
      }
    }
  }
- if(italy){
+ if(suit)headwear(kit)
+ else if(italy){
    // Shoulder-length curls, with shorter waves over the temples, under a
    // close-fitting berretto inspired by Ghirlandaio’s Florentine portraits.
    const locks=32
@@ -991,13 +1123,14 @@ export function build({mat,variant}){
      return [V(.009*v+(w+f+r)*sin(a),y+brim+.005*sin(a)*sin(PI*v),-.011+(d+f+r)*cos(a)-.015*v),.944+f*23]
    }
    grid(0xc7a15e,72,29,(u,v)=>cap(u,v),{width:.65,height:.19,wrap:true})
+   for(let j=0;j<6;j++)line(0xaf874b,sample(24,t=>cap(j/6,.171+.745*t,.0012)[0]),.0017,'twill')
    grid(0xd6b77b,72,7,(u,v)=>cap(u,.026+v*.125,.0016+.0024*sin(v*PI)),{width:.65,height:.024,wrap:true})
    grid(0xa37a43,72,4,(u,v)=>{
      const [p]=cap(u,.001)
      return [p.lerp(V(0,.025,-.012),v*.394),.897-.396*v]
    },{width:.642,height:.037,wrap:true,flip:true})
    line(trim,sample(72,u=>cap(u,.019,.001)[0]),.0023,'twill')
- }else if(maya&&!tonga){
+ }else if(maya){
    // Landa describes hair braided around the crown, with a tail at the back.
    const braid=t=>V(.078*sin(t),.034+.026*cos(t),-.009+.101*cos(t))
    line(hair,sample(66,u=>braid(u*TAU)),.013,'plain',8)
@@ -1013,8 +1146,8 @@ export function build({mat,variant}){
    }
  }else if(egypt||india){
    const scale=city?.9:egypt?1:.81
-   const centre=city?.081:egypt?.085:.077
-   const radii=city?[.111,.086,.129]:egypt?[.126,.097,.134]:[.092,.067,.111]
+   const centre=city?.086:egypt?.091:.081
+   const radii=city?[.111,.092,.129]:egypt?[.118,.091,.134]:[.092,.071,.111]
    const shade=egypt?0xfff1d7:0xffebc5
    bead(shade,V(0,centre,-.014),...radii,'twill',32)
    // Individual sweeps of cloth wind across each other. Each wrap is
@@ -1036,6 +1169,8 @@ export function build({mat,variant}){
      const colour=j%3===0?(egypt?0xe4d9c6:0xe4c994):shade
      grid(colour,57,11,(u,v)=>band(TAU*u,v),{wrap:true,width:.76,height:.047})
    }
+ }
+ if(egypt||india&&!friar||beardType){
    // Sample the jaw in the local face coordinates. Facial hair roots follow
    // the same cheek and chin surface as the individual beneath the beard.
    const raw=patches.head
@@ -1056,12 +1191,12 @@ export function build({mat,variant}){
    const cache=new Map()
    function beard(u,v,r=0){
      const a=(u-.5)*2,k=abs(a),phase=sin(a*28+v*7)
-     const root=-.084+.016*dist(k-.426,.227)+.067*smooth((k-.352)/.67)+.0021*sin(35*u)+.0013*cos(59*u)
-     const tip=(city?-.128+.037*k**2:egypt?-.153+.068*k**2:-.13+.048*k**2)+.0026*sin(28*u)
+     const root=(pointed?-.088-.012*k:-.084+.013*dist(k-.426,.227)+.057*smooth((k-.352)/.67))+.0021*sin(35*u)+.0013*cos(59*u)
+     const tip=(pointed?-.102-.051*beardType*(1-k**1.65):beardType?-.108-.05*beardType+(.02+.041*beardType)*k**2:city?-.128+.037*k**2:egypt?-.153+.068*k**2:-.13+.048*k**2)+.0026*sin(28*u)
      const y=lerp(root,tip,v)
      const key=Math.round(1000*u)*1024+Math.round(1000*v)
      if(!cache.has(key)){
-       const angle=a*1.31
+       const angle=a*(pointed?.421:city?1.096:1.28)
        const dir=V(sin(angle),0,cos(angle))
        const oy=max(-.096,y)
        ray.set(dir.clone().multiplyScalar(.128).add(V(0,oy,.008)),dir.clone().negate())
@@ -1070,7 +1205,7 @@ export function build({mat,variant}){
        // Turn in below the chin. The root follows the jaw, not a plane
        // projected in front of the face.
        const under=smooth((-y-.099)/.055)
-       const x=lerp(anchor.x,.04*a,under)
+       const x=lerp(anchor.x,(pointed?.015:city?.024:.037)*a,under)
        const z=lerp(anchor.z,.076-.036*k**2,under)
        cache.set(key,V(x,y,z))
      }
@@ -1088,16 +1223,17 @@ export function build({mat,variant}){
      p.z-=.048*v;p.y+=.042*v**2;p.x*=1-.66*v
      return [p,g]
    },{kind:'plain',flip:true})
-   for(let i=0;i<103;i++){
-     const t=.031+.938*(i+.36)/103,q=random()
+   const strands=pointed?47:103
+   for(let i=0;i<strands;i++){
+     const t=.031+.938*(i+.36)/strands,q=random()
      const c=tone(hair).multiplyScalar(.65+q*1.22)
-     if(egypt&&!city&&q>.66)c.lerp(tone(0xaf9b8a),.187)
+     if((egypt&&!city||name==='aksum'||name==='wudang')&&q>.66)c.lerp(tone(0xaf9b8a),.287)
 
      const path=sample(9,v=>{
        const p=beard(t,v,.0008+.0013*sin(v*7+12*q))[0]
        p.z-=.004*dist(v,.13)
        p.x+=.0012*cos(14*v+t*17)
-       p.y+=.003*cos(v*8+t*70)-.004*v*q
+       p.y+=.003*cos(v*8+t*70)-(pointed?.013:.004)*v*q
        return p
      })
      line(c,path,v=>.00026+.00123*sin(v*PI)**.6,'plain',4)
@@ -1106,8 +1242,8 @@ export function build({mat,variant}){
      for(let j=0;j<24;j++){
        const a=j/23,q=random()
        const path=sample(7,t=>{
-         const x=s*(.001+.0037*a+(.031+.008*a)*t)
-         const y=-.052-.0085*a-.008*t-.009*t*t+.0014*cos(t*5+a*26)+.0016*q
+         const x=s*(.001+.0037*a+((pointed?.024:.031)+.008*a)*t)
+         const y=-.052-.0085*a-.008*t-(pointed?.024:.009)*t*t+.0014*cos(t*5+a*26)+.0016*q
          const z=hit(x,y)+.00025+.0033*sin(PI*t)+.00077*sin(a*41+t*9)
          return V(x,y,z)
        })

@@ -18,8 +18,6 @@
 .paint,.hatch{display:inline-block;width:23px;height:14px}
 .paint{background:linear-gradient(105deg,#d19871 42%,#90b1a1 42% 69%,#ad9ab4 69%)}
 .hatch{background:repeating-linear-gradient(123deg,#9a7d61 0 1px,#eadfcb 1px 4px)}
-.limits{color:var(--muted);font:italic 17px/1 var(--tool-serif)}
-#map #regionSelect{min-width:0;width:clamp(184px,18vw,270px);padding:4px 8px;text-overflow:ellipsis}
 #map .mapTools{position:static;display:flex;margin:0;flex-shrink:0}
 #ink .land,#viewport.enlarged .labels{display:none}
 #map #viewport{touch-action:none}
@@ -30,10 +28,6 @@
 #boundaries .culture.active{fill:#94704f;fill-opacity:.4;stroke-dasharray:none}
 #pinLeaders .anchor{fill:#682e16;stroke:#fff5d1;stroke-width:1}
 #ink .pin .target{fill:transparent}
-#ink .pin .seal{fill:#812d1b;stroke:#fffce7;stroke-width:1.8}
-#ink .pin text{fill:#fff;font:600 12.5px var(--tool-sans);font-variant-numeric:tabular-nums}
-#ink .pin:is(:hover,.lit,:focus-visible) .seal{stroke:#612d18;fill:#fff}
-#ink .pin:is(:hover,.lit,:focus-visible) text{fill:#73261b}
 #lettering{position:absolute;pointer-events:none;inset:0}
 #lettering span{position:absolute;z-index:1;pointer-events:auto;cursor:pointer;transform:translate(-50%,-50%);white-space:nowrap;color:#322019;font:600 16px/1 var(--tool-serif);text-shadow:0 0 2px #fff5d6,0 0 4px #fff5d6,0 0 6px #fff5d6}
 #lettering span:hover{text-decoration:underline;text-underline-offset:2px}
@@ -45,7 +39,6 @@
 #mapGallery header{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:6px}
 #mapGallery h2{font-size:clamp(20px,1.6vw,25px);line-height:1.05}
 #mapGallery .cluster button{font-size:20px!important;padding:1px;width:44px}
-#mapCount{font:13px/1.4 var(--tool-sans);color:var(--muted);font-variant-numeric:tabular-nums}
 #map #index{display:grid;min-height:0;grid-auto-flow:column;grid-auto-columns:calc(100% / var(--page-size));grid-template-rows:100%;align-items:stretch;overflow:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain}
 #map #index::-webkit-scrollbar{display:none}
 #map #index a{display:grid;grid-template-rows:minmax(0,1fr) auto;align-items:center;justify-items:center;gap:4px;min-width:0;scroll-snap-align:start;text-decoration:none;padding:8px 4px;position:relative;font-size:clamp(16px,1.29vw,20px);line-height:1.08;text-align:center;outline-offset:-3px;border:none}
@@ -55,7 +48,6 @@
 #map #index em{font-size:clamp(14px,1.2vw,18px)}
 #map #index a span:last-child{margin:0}
 #map #index img{width:70%;height:100%;min-height:0;object-fit:contain}
-#map .key{position:absolute;border:1px solid #af8774;border-radius:50%;width:22px;height:22px;display:grid;place-items:center;font:500 12px var(--tool-sans);color:var(--accent);left:5px;top:9px}
 #placeCard:not([hidden])+#mapGallery{display:none}
 #map #placeCard{position:relative;overflow:auto;padding:6px 0;overscroll-behavior:contain;font-size:18px;line-height:1.24;display:flex;align-items:safe center}
 #placeDetails{min-width:0;flex:1;display:grid;grid-template-columns:minmax(24%,1fr) minmax(45%,2fr) minmax(15%,.69fr);gap:3px 3%;align-items:center}
@@ -77,19 +69,16 @@
  #map .mapHeading{display:contents}
  .legend{grid-column:1/-1;justify-content:center;gap:clamp(9px,3vw,25px);margin:auto;min-height:36px}
  #map .chart{grid-column:1/-1;grid-row:2;width:min(100%,calc((var(--available) - var(--bar) - 210px)*2.05));margin:0 auto}
- #map #regionSelect,#map .mapTools{grid-row:3;margin:auto 0}
+ #map .mapTools{grid-row:3;grid-column:1/-1;justify-self:center;margin:auto 0}
  #map .mapTools button{min-height:40px;padding-inline:10px}
- #map #regionSelect{width:min(100% - 9px,320px);min-height:40px}
  #lettering span{font-size:15px}
  #mapGallery,#placeCard{grid-column:1/-1;grid-row:4}
  #mapGallery{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:2px}
  #mapGallery header{flex-direction:row;gap:10px;align-items:center;justify-content:space-between;padding-top:4px}
- #mapCount{margin-left:auto}
  #map #index{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row;grid-template-rows:none;grid-auto-rows:min-content;scroll-snap-type:y proximity;align-content:start}
- #map #index a{grid-template-columns:auto 24% 1fr;grid-template-rows:auto;text-align:left;gap:6px;justify-items:start;padding:7px 4px;min-height:65px;font-size:clamp(16px,2.8vw,20px);border-top:1px solid #d7d1bf}
+ #map #index a{grid-template-columns:24% 1fr;grid-template-rows:auto;text-align:left;gap:6px;justify-items:start;padding:7px 4px;min-height:65px;font-size:clamp(16px,2.8vw,20px);border-top:1px solid #d7d1bf}
  #map #index img{width:100%;height:clamp(47px,8vw,67px)}
  #map #index em{font-size:clamp(15px,2.3vw,18px)}
- #map .key{position:static;width:20px;height:20px}
  #map #placeCard{padding:10px 5px;display:block}
  #placeDetails{display:block}
  #placeCard h3{font-size:23px;margin:4px 0}
@@ -101,26 +90,21 @@
 @media(max-width:600px){
  #map{--bar:53px}
  #map #index{grid-template-columns:minmax(0,1fr)}
- #map #index a{grid-template-columns:26px 19% 1fr;min-height:62px;gap:10px;padding:5px;font-size:19px}
+ #map #index a{grid-template-columns:25% 1fr;min-height:62px;gap:10px;padding:5px;font-size:19px}
  #map #index em{font-size:17px}
- #map .key{width:23px;height:23px}
  #map .legend{font-size:13px}
- .limits{font-size:15px}
  .paint,.hatch{width:18px;height:12px}
  .legend>span{gap:4px}
- #map #regionSelect,#map .mapTools button{min-height:44px}
+ #map .mapTools button{min-height:44px}
 }
 @media(max-width:900px){#ink .labels{display:none}}
-@media(max-width:620px){#ink .pin text{font-size:11px;transform:translateY(-.5px)}}
 @media(max-width:370px){
  .legend{min-height:32px}
  #map .legend{font-size:12px;gap:8px}
- .limits{font-size:14px}
  .paint,.hatch{width:15px}
  #mapGallery header{gap:5px}
  #mapGallery h2{font-size:18px}
  #mapGallery .cluster button{width:39px}
- #mapCount{font-size:12px}
 }
 @media(max-height:530px) and (orientation:landscape){
  #map{
@@ -131,22 +115,31 @@
  }
  #map .mapHeading{display:flex;grid-column:1/-1;grid-row:1;gap:8px}
  .legend{margin:0 auto 0 0;gap:12px}
- #map #regionSelect{width:min(28vw,240px)}
  #map .chart{grid-column:1;grid-row:2;margin:auto;width:min(100%,calc((var(--available) - var(--bar) - 7px)*2.05))}
  #map #mapGallery,#map #placeCard{grid-column:2;grid-row:2}
  #mapGallery h2{font-size:18px}
  #mapGallery header{flex-wrap:wrap;padding-top:1px;gap:4px}
  #mapGallery .cluster{margin-left:auto}
  #mapGallery .cluster button{min-height:34px;width:33px}
- #mapCount{display:none}
  #map #index{grid-template-columns:minmax(0,1fr)}
- #map #index a{grid-template-columns:auto 18% 1fr;min-height:51px;padding:4px 1px;font-size:16px;gap:6px}
+ #map #index a{grid-template-columns:20% 1fr;min-height:51px;padding:4px 1px;font-size:16px;gap:6px}
  #map #index img{height:40px}
  #map #placeCard{font-size:16px;padding:3px 1px}
  #placeCard h3{font-size:20px}
 }
 @media(max-height:530px) and (orientation:landscape) and (max-width:750px){
- #map .limits{display:none}
  #mapGallery h2{font-size:16px}
  #mapGallery .cluster button{width:30px}
+}
+
+#ink .pin .seal{fill:#fffdf4;stroke:#813c2b;stroke-width:1.65}
+#ink .pin:is(:hover,.lit,:focus-visible) .seal{fill:#fce6b0;stroke-width:3;stroke:#5f190b}
+#boundaries path:focus-visible{outline:none;stroke:#73261b!important;stroke-width:3!important}
+#pinName{position:absolute;z-index:4;padding:5px 9px;line-height:1.2;font-size:17px;background:#fffdf4;color:var(--ink);border:1px solid #9a7258;pointer-events:none;box-shadow:0 2px 7px #36241036;max-width:98%}
+
+@media(max-width:660px){
+  #ink .pin image{transform:scale(.82);transform-origin:0 0}
+  #ink .pin .seal{r:10px;stroke-width:1.25}
+  #viewport.enlarged #ink .pin .seal{r:13px}
+  #viewport.enlarged #ink .pin image{transform:none}
 }

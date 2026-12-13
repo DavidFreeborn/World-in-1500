@@ -4,7 +4,7 @@ import {atelier,PI,abs,sin,cos,round} from './carving.js'
 
 export function build({mat}){
   const {material,rnd,around,local,face,grid,box,rod,orb,lathe,flower,rect,finish}=atelier(mat,1416)
-  const gilt=material('bronze',1,{metalness:.51,roughness:.4})
+  const gilt=material('bronze',1,{metalness:.69,roughness:.32})
   const tile=material('stone',.69,{metalness:.38,roughness:.48})
   const light=gilt(0xf4c466),leaf=gilt(0xe4a846),warm=gilt(0xb57832),copper=gilt(0x784622)
   const shadow=gilt(0x412b1d),bronze=tile(0xb68b42)
@@ -96,9 +96,9 @@ export function build({mat}){
   function beast(x,y,z,s,k){
     local(k*.785,x,y,z,()=>{
       box(warm,0,.022*s,0,.09*s,.046*s,.133*s)
-      orb(leaf,0,.091*s,-.015*s,.05*s,.071*s,.063*s,8,5)
-      orb(light,0,.146*s,.034*s,.045*s,.047*s,.049*s,8,4)
-      orb(warm,0,.145*s,.075*s,.037*s,.02*s,.033*s,7,4)
+      orb(leaf,0,.091*s,-.015*s,.05*s,.071*s,.063*s,12,8)
+      orb(light,0,.146*s,.034*s,.045*s,.047*s,.049*s,12,7)
+      orb(warm,0,.145*s,.075*s,.037*s,.02*s,.033*s,12,7)
       rod(light,[0,.066*s,-.049*s],[0,.151*s,-.096*s],.028*s,.009*s,6)
       for(const a of [-1,1])rod(warm,[a*.024*s,.176*s,.034*s],[a*.041*s,.211*s,.014*s],.016*s,.002,5)
     })
@@ -119,8 +119,8 @@ export function build({mat}){
           p[0]+=r*.84*(1-t*.4)*(-cos(u*PI));return p
         },.095,run)
         const [sx,sy,sz]=at(c,0)
-        orb(leaf,sx,sy-.012,sz+.003,r,r,.023,8,4)
-        orb(light,sx,sy-.012,sz+.022,.017,.017,.007,6,3)
+        orb(leaf,sx,sy-.012,sz+.003,r,r,.023,14,8)
+        orb(light,sx,sy-.012,sz+.022,.017,.017,.007,10,5)
         if(j%2===0){
           const stop=top?.528:.965
           beam(warm,at(c,stop,-.119),at(c,0,-.121),.032)
@@ -129,8 +129,8 @@ export function build({mat}){
       }
       for(let j=0;j<14;j++){
         const a=j/14,b=(j+1)/14
-        rod(leaf,at(1,a,.044),at(1,b,.044),.062,.062,9)
-        rod(warm,at(1,a,-.071),at(1,b,-.071),.087,.087,8)
+        rod(leaf,at(1,a,.044),at(1,b,.044),.062,.062,16)
+        rod(warm,at(1,a,-.071),at(1,b,-.071),.087,.087,16)
       }
       for(let j=0;j<7;j++){
         const t=(.073+j*.151)/run

@@ -2,13 +2,13 @@
 
 [Open the atlas](https://davidfreeborn.github.io/World-in-1500/) · [Compare sizes](https://davidfreeborn.github.io/World-in-1500/#compare)
 
-Explore 22 monuments as they may have looked around 1500. Look up at the underside of a gilded roof in the Wudang Mountains, follow a rock-cut passage at Lalibela or set the towers of Marrakesh and Delhi side by side.
+Explore 31 monuments as they may have looked around 1500. Look up at the underside of a gilded roof in the Wudang Mountains, follow a rock-cut passage at Lalibela or set the towers of Marrakesh and Delhi side by side.
 
 [![The Golden Pavilion seen from the pond](public/views/kyoto.webp)](https://davidfreeborn.github.io/World-in-1500/#kyoto)
 
 ## Exploring the buildings
 
-Open a marker or an illustration to visit a monument. Select a name on the map or choose **Find a region** for a short history and its source. The [map](research/regions.md) distinguishes 66 political areas and 111 broader regions. Boundaries are approximate. Communities within a single region often had different languages, histories and rulers.
+Choose a picture on the map or in the gallery to open a monument. Select a shaded area to read its history and see the source. With a keyboard, tab to an area and use the arrow keys to move between names. Type a letter to jump to the next name that starts with it. The [map](research/regions.md) distinguishes 66 political areas and 111 broader regions. Boundaries are approximate. Communities within a single region often had different languages, histories and rulers.
 
 - Drag to turn. Scroll or pinch to zoom. Double-click a detail to bring it closer. Slide the view with a right drag or two fingers.
 - Move with W, A, S and D. E raises the viewpoint and Q lowers it. Hold Shift to move faster. **Controls** contains buttons for the same movements.
@@ -19,11 +19,11 @@ Open a marker or an illustration to visit a monument. Select a name on the map o
 
 ## Comparing sizes
 
-[Compare sizes](https://davidfreeborn.github.io/World-in-1500/#compare) opens with all 22 buildings in a single row, from tallest to shortest. On a small screen, follow the row with the arrows below it. **Fit all** brings the whole row into view. Under **Monuments**, choose **Only** beside one building and tick others to make a smaller group. **Front** shows heights directly. **From above** shows the area each building occupies. **Overlay** brings their centres together.
+[Compare sizes](https://davidfreeborn.github.io/World-in-1500/#compare) opens with all 31 monuments in a single row, from tallest to shortest. On a small screen, follow the row with the arrows below it. **Fit all** brings the whole row into view. Under **Monuments**, choose **Only** beside one building and tick others to make a smaller group. **Front** shows heights directly. **From above** shows the area each building occupies. **Overlay** brings their centres together.
 
-When the models stand side by side, drag one to turn it independently or drag the background to turn the group. In **Overlay**, choose a monument or **All together** under **Rotate**, then drag or use the arrow buttons. Scroll or pinch to zoom and Shift-drag to pan. You can turn a building without changing the scale of the row.
+Drag a monument to turn it independently. Drag the background to pan. With the comparison in focus, the up and down arrows select a monument and the left and right arrows turn it. Scroll or pinch to zoom. Click the name beneath a monument to open its full model.
 
-The [figures](research/figures.md) measure 1.70 m including headwear. Eight have clothing based on historical sources. The other fourteen use the same bronze figure as a size reference. The choice of height says nothing about average stature.
+The [figures](research/figures.md) measure 1.70 m including headwear. Each figure wears a different outfit. The notes for each monument identify the source and explain when a detail relies on a later account or on evidence from another place. The common height makes it easier to compare sizes. It says nothing about average stature.
 
 ## The evidence
 
@@ -53,6 +53,15 @@ Each building raises a different question about the year 1500. The notes link to
 | [Temple of the Frescoes, Tulum](research/tulum.md) | 6.1 m | How were the masks and mouldings painted? |
 | [Temple of Viracocha, Raqchi](research/raqchi.md) | 13.5 m | How did the builders support the thatch across the hall? |
 | [Nandauwas, Nan Madol](research/nanmadol.md) | 9.2 m | How high did the basalt walls rise above the water? |
+| [Strasbourg Cathedral](research/strasbourg.md) | 142.1 m | What shape was the lost roof over the crossing? |
+| [Tomb of Askia, Gao](research/gao.md) | 17 m | When did masons cut the stair into the tower? |
+| [Dormition Cathedral, Moscow](research/moscow.md) | 45 m | How did the domes look before later repairs? |
+| [Hagia Sophia, Istanbul](research/istanbul.md) | 60.5 m with minaret | Which minarets stood beside the dome in 1500? |
+| [Monks Mound, Cahokia](research/cahokia.md) | 30.1 m | How had the western slopes changed since construction? |
+| [Brihadisvara Temple, Thanjavur](research/thanjavur.md) | 59.8 m | What did each sculpture on the tower look like? |
+| [Kumbum, Gyantse](research/gyantse.md) | 35 m | Where did the surveyors measure the height from? |
+| [Borobudur, Java](research/borobudur.md) | 34.5 m | How much of the stonework was visible? |
+| [Angkor Wat](research/angkor.md) | 65 m | How much of each gallery roof was intact? |
 
 The heights describe the models. Decimal places sometimes reflect the arithmetic of a survey or a conversion between units. They give no measure of historical certainty. The model of El Castillo includes just under a metre of reconstructed ornament above the roofline and patches of worn stucco. The Golden Pavilion follows the surveys made before the fire of 1950. The [Kyoto notes](research/kyoto.md) discuss a different interpretation.
 
@@ -75,11 +84,13 @@ npm test
 node tools/check.mjs
 node tools/check-regions.mjs
 node tools/reuse.mjs
+node tools/handoff.mjs
+node tools/orbit.mjs
 node tools/speed.mjs
 node tools/travel.mjs
 ```
 
-The reuse check interrupts pending downloads, revisits sites, changes the screen width and tests decoding without workers. The [speed check](research/performance.md) times a complete visit to each monument and a return to two of them. It serves the built atlas from the local machine and writes timings and transfer sizes to `qa/speed.json`. Internet downloads can take longer.
+The reuse check interrupts pending downloads, revisits sites, changes the screen width and tests decoding without workers. The handoff check pauses seven downloads to compare the still with the first live view. The orbit check tests the camera at Pisa and Delhi. The [speed check](research/performance.md) times a complete visit to each monument and a return to two of them. It serves the built atlas from the local machine and writes timings and transfer sizes to `qa/speed.json`. Internet downloads can take longer.
 
 The build writes `dist/` with relative URLs. Serve that directory over HTTP. GitHub Pages serves the root of the `gh-pages` branch. The `main` branch contains the source.
 
@@ -88,11 +99,11 @@ The unit tests decode each comparison mesh and check its bounds against the scal
 ## Model and asset pipeline
 
 - [Site records](src/sites.js) hold longitude and latitude, dimensions, camera positions and lighting. Each [model](src/models/) uses metres with the vertical axis pointing up. The figures have separate meshes.
-- `npm run models` rebuilds geometry, approximates ambient occlusion and groups triangles by material. The comparison uses lighter meshes made by `tools/miniatures.mjs`. These smaller meshes carry surface colours at their vertices. The pyramid uses the same 203 measured levels as the larger model. A continuous surface follows the dome of the Great Stupa to prevent gaps from opening between stones at small scales. The compiler quantises the vertices and compresses the data with meshoptimizer and gzip. It also produces the orthographic drawings and their dimensions. To rebuild one model, use `node tools/bake.mjs pisa` and then `node tools/miniatures.mjs pisa` with the appropriate identifier.
+- `npm run models` rebuilds geometry, rounds exposed edges on stone and trim, estimates ambient occlusion and groups triangles by material. The [contact pass](tools/contact.mjs) uses the height of the masonry above each point on the ground to shade the base. The [finish maps](tools/finish-maps.mjs) separate broad variations in colour from fine surface relief. The comparison uses lighter meshes made by `tools/miniatures.mjs`. These smaller meshes carry surface colours at their vertices. The pyramid uses the same 203 measured levels as the larger model. A continuous surface follows the dome of the Great Stupa to prevent gaps from opening between stones at small scales. The compiler quantises the vertices and compresses the data with meshoptimizer and gzip. It also produces the orthographic drawings and their dimensions. To rebuild one model, use `node tools/bake.mjs pisa` and then `node tools/miniatures.mjs pisa` with the appropriate identifier.
 - [Ground surfaces](src/ground.js) blend material photographs using a site-wide mask, with separate patterns for wear and vegetation. [Distant relief](research/terrain.md) comes from smoothed elevations. A separate shadow map for the surrounding architecture updates only when the sun changes. [Collision checks](src/navigation.js) run on nearby objects independently of the rendering batches.
-- The [viewer](src/viewer.js) loads on demand. The map needs no WebGL. The browser fetches the selected model, figure and materials in parallel. Up to two web workers unpack the meshes. Subsequent visits reuse the WebGL context, skies, common textures and recently decoded geometry. The geometry cache holds up to 76 MiB on large screens and 23 MiB on small ones. Leaving the viewer releases its resources after a minute, or 18 seconds on small screens. The 3D views use WebGL 2, physical materials, shadow maps, instanced trees and a reflected scene for the pond. The reflection updates when the camera or scene changes. On compatible desktop hardware a separate pass adds contact shading from the depth buffer. If the camera repeatedly misses frames during motion, the viewer reduces the number of pixels it draws, then restores the full image at rest. The renderer stops when the view is still. A rendered still remains available if the viewer cannot start.
-- After a model or lighting change, build once, run `node tools/posters.mjs` in a Chrome environment with WebGL 2, repeat with the environment variable `TALL=1` for portrait screens, then build again to include the new stills.
-- For an optional rebuild of the geographic and photographic assets, use PowerShell 7 to run `tools/sources.ps1`. It saves the source archives and images in `.cache/`. Then run `npm run map`, `node tools/materials.mjs`, `node tools/land.mjs`, `node tools/relief.mjs` and `node tools/sprigs.mjs`. The relief script downloads missing tiles into `.cache/relief`. The scripts for [patina](tools/patina.mjs) and [gold leaf](tools/kyoto-leaf.mjs) generate their own textures. [Delhi’s ornament](research/delhi.md#carved-inscriptions) needs a local Arabic font at build time.
+- The [viewer](src/viewer.js) loads on demand. The map needs no WebGL. After a brief pause over a link, the browser can prepare that monument. While the reader follows the arrows on desktop, the atlas can prepare one more view in the same direction. Both features respect the browser’s data saver setting. The browser fetches the selected model, figure and materials in parallel. Up to two web workers unpack the meshes. Subsequent visits reuse the WebGL context, skies, common textures and recently decoded geometry. The geometry cache holds up to 76 MiB on large screens and 23 MiB on small ones. Leaving the viewer releases its resources after a minute, or 18 seconds on small screens. The 3D views use WebGL 2, physical materials, shadow maps, instanced trees and a reflected scene for the pond. The reflection updates when the camera or scene changes. On compatible desktop hardware a separate pass adds contact shading from the depth buffer. If the camera repeatedly misses frames during motion, the viewer reduces the number of pixels it draws, then restores the full image at rest. The renderer stops when the view is still. A rendered still remains available if the viewer cannot start.
+- After a model or lighting change, build once, set the environment variable `FORMATS=all` and run `node tools/posters.mjs` in Chrome with WebGL 2. Build again to include the four crops and their small inline previews.
+- For an optional rebuild of the geographic and photographic assets, use PowerShell 7 to run `tools/sources.ps1`. It saves the source archives and images in `.cache/`. Then run `npm run map`, `node tools/materials.mjs`, `node tools/finish-maps.mjs`, `node tools/land.mjs`, `node tools/relief.mjs` and `node tools/sprigs.mjs`. The relief script downloads missing tiles into `.cache/relief`. The scripts for [patina](tools/patina.mjs) and [gold leaf](tools/kyoto-leaf.mjs) generate their own textures. [Delhi’s ornament](research/delhi.md#carved-inscriptions) needs a local Arabic font at build time.
 
 The [figure preparation script](tools/people-assets.mjs) describes how to rebuild the anatomy and skin maps from the original MakeHuman assets. These prepared parts are checked in with the other model data.
 
@@ -102,10 +113,12 @@ To add a monument, begin with a research note and a measured profile. Add the mo
 
 The historical layers adapt [Historical Basemaps by André Ourednik and contributors](https://github.com/aourednik/historical-basemaps). [Source data, changes and GPL v3 licence](public/atlas/). Rebuild the projected file with `node tools/regions.mjs`.
 
-The map uses [Natural Earth physical vectors](https://www.naturalearthdata.com/downloads/50m-physical-vectors/) and [shaded relief](https://www.naturalearthdata.com/downloads/10m-raster-data/10m-shaded-relief/). [Poly Haven](https://polyhaven.com/license) supplies the CC0 surface and sky photography. [Material credits](src/data/credits.js) and [ground photography credits](src/data/groundCredits.js) accompany the atlas. The branches use [Island Tree 03](https://polyhaven.com/a/island_tree_03) and [Pine Tree 01](https://polyhaven.com/a/pine_tree_01) by Rob Tuytel and Rico Cilliers.
+The map uses [Natural Earth physical vectors](https://www.naturalearthdata.com/downloads/50m-physical-vectors/) and [shaded relief](https://www.naturalearthdata.com/downloads/10m-raster-data/10m-shaded-relief/). [Poly Haven](https://polyhaven.com/license) supplies the CC0 surface and sky photography. [Material credits](src/data/credits.js), [detail scans](src/data/detailCredits.js) and [ground photography credits](src/data/groundCredits.js) accompany the atlas. The branches use [Island Tree 03](https://polyhaven.com/a/island_tree_03) and [Pine Tree 01](https://polyhaven.com/a/pine_tree_01) by Rob Tuytel and Rico Cilliers.
 
 [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) via AWS supply the [elevation grids](research/terrain.md). European terrain uses Copernicus data and information funded by the European Union (EU-DEM). Mexican terrain comes from INEGI, Continental relief, 2016. SRTM and GMTED2010 courtesy of the U.S. Geological Survey. [Source acknowledgements](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 
-The heads, hands and feet adapt the [MakeHuman community’s CC0 base mesh and shape targets](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md#c-the-license-for-the-bundled-assets). The [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) also supply the skin textures.
+[USGS elevation data](research/cahokia.md) supplies the ground profile at Monks Mound.
+
+The figures adapt the [MakeHuman community’s CC0 base mesh and shape targets](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md#c-the-license-for-the-bundled-assets). The [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) also supply the skin textures.
 
 See the [software notices](public/software-licences.txt) and [EB Garamond licence](public/fonts/OFL.txt).

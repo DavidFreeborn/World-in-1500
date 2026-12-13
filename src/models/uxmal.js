@@ -70,7 +70,7 @@ export function build({mat}){
      course(x-a,x-.276,7.204,z,.389,.52)
      course(x+.276,x+a,7.204,z,.389,.52)
      for(let k=-1;k<=1;k++){
-       const p=new T.CylinderGeometry(.093,.093,.396,8)
+       const p=new T.CylinderGeometry(.093,.093,.396,18)
        p.translate(x+.18*k,7.193,z+.013).rotateY(s*Math.PI/2)
        root.add(new T.Mesh(p,mat('stone',stone(),2.45)))
      }

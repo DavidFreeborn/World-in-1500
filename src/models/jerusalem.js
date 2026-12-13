@@ -104,7 +104,7 @@ export function build({mat}){
   // Masonry, spandrel and recessed reveal. Smaller niches use the same
   // round-headed construction as the openings below the rain spouts.
   function niche(x,half,y,Y,s,R,blind=false,tiny=false,gate=false){
-   const n=tiny?12:20,recess=tiny?-.12:-.29
+   const n=tiny?18:30,recess=tiny?-.12:-.29
    const west=x-half,east=x+half,L=x-R,H=x+R
    const tile=tiny?'blossom':rand()>.47?'vine':'ivy',shade=tone(.2)
    const cuts=circular?5:1
@@ -190,7 +190,7 @@ export function build({mat}){
    // Stone roundels set within contrasting fillets.
    const centre=(top+bottom)/2,r=min(w,h)*.333
    const disk=(depth,R,col,last=false)=>{
-    const M=new T.CylinderGeometry(R,R,.026,36)
+    const M=new T.CylinderGeometry(R,R,.026,52)
     const q=F.P(x,centre,z+depth)
     if(last){
      const uv=M.attributes.uv
@@ -309,7 +309,7 @@ export function build({mat}){
    if(!(i%2))continue
    const end=center.clone().add(polar(i*PI/4,h+.318,.367))
    bead(dark,end,.076,.075,.076,11,7)
-   const whorl=new T.TorusGeometry(.056,.015,6,14)
+   const whorl=new T.TorusGeometry(.056,.015,10,22)
    for(const axis of [i-1,i+1]){
     const p=end.clone().add(polar(axis*PI/4,0,.053))
     const spiral=mesh(whorl,mar,p.x,p.y,p.z,axis*PI/4)

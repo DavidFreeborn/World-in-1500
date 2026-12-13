@@ -33,7 +33,7 @@ for(const name of process.argv.length>2?process.argv.slice(2):new Set(sites.flat
  const header=JSON.parse(raw.subarray(0,start)),chunks=[]
  const total=header.parts.reduce((a,b)=>a+b.triangles,0)
  header.stride=12
- const goal=name.startsWith('person-')?2900:({kyoto:22600,jerusalem:25900,pisa:24000,delhi:22000,aksum:11600,
+ const goal=name.startsWith('person-')?2600:({kyoto:22600,jerusalem:25900,pisa:24000,delhi:22000,aksum:11600,
     giza:1700,tonga:8000,nanmadol:25000,raqchi:22500,sanchi:23600,kaifeng:23800}[name]??17900)
  for(const b of header.parts){
    let {count,triangles,bytes:[nv,ni]}=b

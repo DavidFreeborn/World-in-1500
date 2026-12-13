@@ -30,3 +30,11 @@ foreach($name in 'pine_tree_01','island_tree_03'){
    Get-AtlasSource "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/$name/$file" $file
  }
 }
+
+foreach ($t in 'sandstone_cracks','white_plaster_rough_01','rock_face_04','clay_floor_001') {
+  Get-AtlasSource "https://api.polyhaven.com/files/$t" "$t.json"
+  $data = Get-Content -Raw ".cache/$t.json" | ConvertFrom-Json
+  foreach ($channel in 'Diffuse','Displacement','nor_gl'){
+    Get-AtlasSource $data.$channel.'2k'.jpg.url "$t-$channel-2k.jpg"
+  }
+}

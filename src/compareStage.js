@@ -7,11 +7,11 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(v,b))
 
 // One camera for the plates, the live scene and the non-WebGL fallback.
 // Swapping the image source never changes the scroll position or zoom.
-export function compareStage(root,signal,onFailure){
+export function compareStage(root,signal,onFailure,selector){
  const $=s=>root.querySelector(s)
  const plot=$('#plot'),room=$('.compare-room')
  const preview=previews($('.drawings')),guide=comparisonGuide(root)
- const selector=$('#turn'),hint=$('#identification')
+
  let view,pose,options,renderer,yaw=homeYaw,raf=0
  let along=0,stacked=0,overview=false
  const fitButton=$('[data-camera=fit]')
@@ -137,10 +137,10 @@ export function compareStage(root,signal,onFailure){
    pan(view.mid-x,view.height*.52+view.pad-y)
  }
  function turn(angle,id=selector.value){
-   if(!view||!angle)return
+   if(!view||pose.overlap||!angle)return
+   if(!id){choose(1);id=selector.value}
    const chosen=memory.get(id)
    if(chosen)chosen.angle=(chosen.angle+angle)%(2*Math.PI)
-   else yaw=(yaw+angle)%(2*Math.PI)
    invalidate()
  }
  function pick({x,y},press){
@@ -158,14 +158,19 @@ export function compareStage(root,signal,onFailure){
      }
      dist=d;nearest=m
    }
-   if(press&&!pose.overlap){
-     selector.value=nearest?.site.id||''
-     selector.dispatchEvent(new Event('change'))
-   }
-   const m=nearest??memory.get(selector.value)
-   const text=m?m.site.name+' · '+m.site.height+' m':pose.overlap?'Choose a monument to turn it on its own.':'Drag one monument to turn it. Drag the sky to turn all.'
-   if(hint.textContent!==text)hint.textContent=text
-   return selector.value
+   const id=nearest?.site.id||''
+   if(press)selector.identify(id)
+   else if(!selector.value)selector.identify(id,true)
+   return id
+ }
+ function choose(step){
+   if(!view||pose.overlap)return
+   const list=view.items
+   const current=list.findIndex(m=>m.site.id===selector.value)
+   const next=current<0?(step<0?list.length-1:0):(current+step+list.length)%list.length
+   const id=list[next].site.id
+   selector.identify(id)
+   reveal(id)
  }
  function reveal(id){
    if(!view||pose.overlap||!memory.has(id))return
@@ -174,10 +179,9 @@ export function compareStage(root,signal,onFailure){
    const half=Math.min(view.width/2,m.slot*pose.ppm/2)
    if(cx-half<view.left-.5||cx+half>view.left+view.width+.5)position(m.x*pose.ppm-view.width/2)
  }
- selector.addEventListener('change',()=>reveal(selector.value),{signal})
  bindComparison(root,{
    still:()=>!renderer,scrollable:()=>pose?.scroll>.5,
-   fit,pick,turn,pan,zoom,focus,page,scrollTo:f=>position(pose.scroll*f)
+   fit,pick,turn,choose,pan,zoom,focus,page,scrollTo:f=>position(pose.scroll*f)
  },signal)
  const observer=new ResizeObserver(()=>{
    if(view&&options)update(view.items.map(m=>m.site),options,renderer)

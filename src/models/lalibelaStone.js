@@ -11,14 +11,14 @@ export const lalibelaStone=`
     float pit=smoothstep(.21,.365,.78*pores+.22*flakes);
     float damp=texture2D(patina,run*vec2(.31,.069)+.037*grain+.083*erosion).r;
     float wash=smoothstep(.32,.74,damp+.17*(grain-.52));
-    diffuseColor.rgb*=mix(vec3(.53,.53,.51),vec3(1.15,1.1,1.08),pit);
-    diffuseColor.rgb*=mix(vec3(.68,.69,.73),vec3(1.12,1.07,1.06),wash);
+    diffuseColor.rgb*=mix(vec3(.73,.71,.68),vec3(1.08,1.06,1.04),pit);
+    diffuseColor.rgb*=mix(vec3(.8,.81,.83),vec3(1.09,1.05,1.04),wash);
     float mask=.34*wash+.205*grain+.25*flakes+.205*pores;
     float crown=smoothstep(8.16,10.43,atMetres.y);
     float ochre=smoothstep(.727,.781,mask+.057*crown-.031*horiz-.102*low+.123*(streak-.59));
     float grey=smoothstep(.734,.789,.67*flakes+.33*pores)*crown;
-    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.52,1.85,.75),.52*ochre);
-    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.64+.413,grey*.81);
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.52,1.85,.75),.24*ochre);
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.64+.413,grey*.42);
     diffuseColor.rgb*=1.+.32*horiz*(.6-variation);
   }
 `

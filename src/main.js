@@ -1,5 +1,6 @@
 import './visit.css'
-import {prepare} from './assets.js'
+import {formatFor} from './homeFit.js'
+import {prepare,warm,cancelWarm} from './assets.js'
 import {sites,siteById} from './sites.js'
 import {setupMap} from './map.js'
 import {setupScale} from './scale.js'
@@ -10,7 +11,7 @@ const host=$('#visit')
 const compare=setupScale($('#compare'))
 setupMap()
 $('#notes').innerHTML=notes()
-let current,controller,lastPin
+let current,controller,lastPin,stepDirection=0
 const baseTitle=document.title
 function marked(b,value){b.setAttribute('aria-pressed',String(value))}
 function jump(id){
@@ -36,9 +37,20 @@ function fitHeader(){
 new ResizeObserver(fitHeader).observe($('#mast'))
 new ResizeObserver(fitHeader).observe($('.tool-navigation'))
 fitHeader()
+// On a desktop connection, fetch the shared rendering code in idle time.
+// Opening the map alone never starts WebGL or fetches monument geometry.
+const connection=navigator.connection
+if(window.requestIdleCallback&&!matchMedia('(pointer:coarse)').matches&&!connection?.saveData&&
+   (!connection?.effectiveType||connection.effectiveType==='4g')){
+   window.addEventListener('load',()=>requestIdleCallback(()=>{
+     if(!document.hidden&&current==='map')import('./viewer.js').catch(()=>{})
+   },{timeout:180}),{once:true})
+}
 const waiting=new Map()
 function preview(id){
- const url='./views/'+id+(matchMedia('(max-aspect-ratio:1/1)').matches?'-tall':'')+'.webp'
+ const stage=$('.stage')
+ const ratio=stage?stage.clientWidth/stage.clientHeight:(innerWidth-56)/Math.max(180,innerHeight-245)
+ const url='./views/'+id+formatFor(ratio).suffix+'.webp'
  if(waiting.has(url))return
  const poster=new Image()
  poster.fetchPriority='low'
@@ -46,10 +58,18 @@ function preview(id){
  waiting.set(url,poster)
  if(waiting.size>6)waiting.delete(waiting.keys().next().value)
 }
+let intent
+for(const type of ['pointerout','focusout','touchcancel'])document.addEventListener(type,e=>{
+ const a=e.target.closest?.('a')
+ if(!a||a.contains(e.relatedTarget))return
+ clearTimeout(intent)
+},{passive:true})
 for(const type of ['pointerover','focusin','touchstart'])document.addEventListener(type,e=>{
  const id=e.target.closest?.('a[href^="#"]')?.getAttribute('href').slice(1)
  if(id&&Object.hasOwn(siteById,id)){
    preview(id)
+   clearTimeout(intent)
+   intent=setTimeout(()=>warm(siteById[id]),e.type==='touchstart'?0:145)
    if(!navigator.connection?.saveData)import('./viewer.js').catch(()=>{})
  }
 },{passive:true})
@@ -60,13 +80,12 @@ function launch(site,signal){
       <div><h2>${site.name}</h2><p>${site.place} <span>·</span> ${site.tag}</p><button id="evidence" class="text-link" title="History and evidence for ${site.name}">About<span> this monument</span></button></div>
       <div class="steps">
         <a href="#${neighbours[0].id}" title="${neighbours[0].name}" aria-label="Previous monument, ${neighbours[0].name}">←</a>
-        <span>${i+1} / ${sites.length}</span>
         <a href="#${neighbours[1].id}" title="${neighbours[1].name}" aria-label="Next monument, ${neighbours[1].name}">→</a>
       </div>
     </div>
     <div class="view-frame">
       <div class="stage" data-site="${id}" aria-busy="true">
-        <picture><source media="(max-aspect-ratio:1/1)" srcset="./views/${id}-tall.webp"><img class="poster" alt="View of ${site.name}" fetchpriority="high" src="./views/${id}.webp"></picture>
+        <img class="poster" alt="View of ${site.name}" fetchpriority="high">
         <canvas aria-label="3D reconstruction of ${site.name}. Arrow keys rotate and tilt. Use plus and minus to zoom, Home to reset." tabindex="0"></canvas>
         <div id="measureText" role="status" hidden></div>
         <div class="loading" role="status">Loading 3D model…</div>
@@ -100,12 +119,24 @@ function launch(site,signal){
           ${[['left','Left','A'],['forward','Forward','W'],['right','Right','D'],['sink','Lower','Q'],['back','Back','S'],['rise','Higher','E']].map(([a,b,k])=>`<button data-move="${a}">${b} <kbd>${k}</kbd></button>`).join('')}
         </div>
         <div class="switches">
-          <label><input type="checkbox" id="show" checked> Person</label>
-          ${id==='jerusalem'||site.reference?'':'<label><input type="checkbox" id="setting"> Surroundings</label>'}
+          ${id==='jerusalem'||site.isolated?'':'<label><input type="checkbox" id="setting"> Surroundings</label>'}
         </div>
       </section>
     </div>`
  const stage=$('.stage'),frame=$('.view-frame'),notice=$('.loading')
+ const poster=stage.querySelector('.poster')
+ const adjust=()=>{
+   if(signal.aborted)return
+   const key=id+formatFor(stage.clientWidth/stage.clientHeight).suffix
+   if(poster.dataset.key===key)return
+   poster.dataset.key=key
+   poster.src='./views/'+key+'.webp'
+   const tiny=__SKETCHES__[key]
+   if(tiny)stage.style.backgroundImage='url(data:image/webp;base64,'+tiny+')'
+ }
+ adjust()
+ const resizePoster=new ResizeObserver(adjust)
+ resizePoster.observe(stage)
  const placeholder=stage.querySelector('canvas')
  const lifetime=new AbortController()
  const downloads=prepare(site,lifetime.signal)
@@ -115,11 +146,11 @@ function launch(site,signal){
     canvas.setAttribute('aria-label',placeholder.getAttribute('aria-label'))
     placeholder.replaceWith(canvas)
  }
- const poster=stage.querySelector('.poster')
  const poses=[...host.querySelectorAll('[data-pose]')]
  const expand=$('.expand')
- let api,failed=false
+ let api,failed=false,requested
  signal.addEventListener('abort',()=>{
+    resizePoster.disconnect()
     lifetime.abort()
     // A pooled canvas must not keep the previous controls or scene alive.
     canvas.remove()
@@ -151,11 +182,11 @@ function launch(site,signal){
    if(e.key==='Escape'&&!pad.hidden){e.preventDefault();e.stopPropagation();controls(false);toggle.focus()}
  },{signal})
  for(const b of poses)b.onclick=()=>{
-   if(b.dataset.pose==='figure'&&!$('#show').checked){
-     $('#show').checked=true
-     api?.human(true)
+   if(api)api.view(b.dataset.pose)
+   else{
+     requested=b.dataset.pose
+     notice.textContent='Opening '+b.textContent.toLowerCase()+'…'
    }
-   api?.view(b.dataset.pose)
    controls(false)
    canvas.focus({preventScroll:true})
  }
@@ -172,6 +203,8 @@ function launch(site,signal){
    for(const b of host.querySelectorAll('.controls button,.controls input,#pad button,#pad input'))b.disabled=state
  }
  disabled(true)
+ for(const b of poses)b.disabled=false
+ hour.disabled=false
  function error(e){
     if(signal.aborted||failed)return
     failed=true;api=null;lifetime.abort()
@@ -194,16 +227,26 @@ function launch(site,signal){
  import('./viewer.js').then(async({createViewer})=>{
    // Let the first still reach the screen before the graphics driver
    // starts up. Subsequent visits can draw into an existing context.
-   if(!downloads.store.renderer)await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+   if(!downloads.store.renderer)await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
    if(signal.aborted||failed)return
    api=await createViewer(canvas,site,{show:true,downloads},lifetime.signal,report)
    if(!api||signal.aborted)return
+   if(requested)api.view(requested)
+   if(+hour.value!==600)api.light(hour.value/60)
    disabled(false)
-   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+   await new Promise(requestAnimationFrame)
    if(signal.aborted||failed)return
    stage.setAttribute('aria-busy','false')
    notice.hidden=true
+   resizePoster.disconnect()
    for(const next of neighbours)preview(next.id)
+   // While paging in sequence, get the next view ready in the same
+   // direction. An individual visit never downloads the rest of the row.
+   if(stepDirection&&!matchMedia('(pointer:coarse)').matches){
+     const next=neighbours[stepDirection<0?0:1]
+     clearTimeout(intent)
+     intent=setTimeout(()=>{if(!signal.aborted&&!document.hidden)warm(next)},55)
+   }
    const tape=$('#tape')
    tape.onclick=()=>{
       const on=tape.getAttribute('aria-pressed')!=='true'
@@ -226,17 +269,22 @@ function launch(site,signal){
        notice.hidden=false
      }finally{clearTimeout(wait);box.disabled=false}
    }
-   $('#show').onchange=e=>api.human(e.target.checked)
  }).catch(error)
 }
 
 function route(){
+ clearTimeout(intent)
  let mode=location.hash.slice(1)
  if(!Object.hasOwn(siteById,mode)&&mode!=='compare')mode='map'
  if(controller)controller.abort()
  controller=new AbortController()
  const site=siteById[mode]
- if(site)lastPin=mode
+ if(site){
+    const from=sites.indexOf(siteById[current]),to=sites.indexOf(site)
+    stepDirection=from===-1?0:to===(from+1)%sites.length?1:to===(from+sites.length-1)%sites.length?-1:0
+    lastPin=mode
+ }
+ else cancelWarm()
  $('#map').hidden=mode!=='map'
  $('#mapLink').toggleAttribute('data-selected',mode==='map')
  $('#compare').hidden=mode!=='compare'

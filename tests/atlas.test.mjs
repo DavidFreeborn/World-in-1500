@@ -1,3 +1,4 @@
+import {figures} from '../src/figures.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
@@ -43,7 +44,7 @@ const readJSON=path=>JSON.parse(readFileSync(path,'utf8'))
 test('Earth registration, distinct sites and NE course heights',()=>{
   const projection=geoEqualEarth().fitWidth(1440,{type:'Sphere'})
   assert.equal(new Set(sites.map(x=>x.id)).size,sites.length)
-  assert.ok(sites.length>=22)
+  assert.ok(sites.length>=31)
   for(const s of sites){
     const [x,y]=projection(s.coords)
     assert.ok(x>=0&&x<=1440&&y>=0&&y<=701)
@@ -119,8 +120,8 @@ test('Material scans, relief and aerial camera exist for each site',()=>{
       assert.ok(s[name]?.flat().length===6&&s[name].flat().every(Number.isFinite),s.id+' '+name)
     }
     assert.ok(s.figure.length===4&&s.figure.every(Number.isFinite))
-    if(s.reference){
-      assert.ok(s.bounds||s.radius,s.id)
+    if(s.isolated){
+      assert.ok(s.bounds||s.radius||s.terrain,s.id)
       assert.ok(existsSync('research/'+s.id+'.md'),s.id)
       continue
     }
@@ -244,4 +245,15 @@ test('The three Heketa solids fit the recorded above-ground volumes',()=>{
    }
    assert.ok(Math.abs(volume-expected[j])<.08)
  })
+})
+
+test('Each site has a distinct scale figure and a record of the evidence',()=>{
+ const ids=sites.map(figureId)
+ assert.equal(new Set(ids).size,sites.length)
+ for(const site of sites){
+   assert.equal(figureId(site),'person-'+site.id)
+   const {caption,source,url,evidence}=figures[site.id]
+   assert.ok(caption&&source&&evidence)
+   assert.equal(new URL(url).protocol,'https:')
+ }
 })

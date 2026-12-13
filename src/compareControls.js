@@ -23,7 +23,7 @@ export function bindComparison(root,actions,signal){
      pan=e.button!==0||e.shiftKey||actions.still()
      if(!pan){
        chosen=actions.pick(point(e),true)
-       if(e.pointerType==='touch'&&!chosen&&actions.scrollable())pan=true
+       if(!chosen)pan=true
      }
    }
    plot.setPointerCapture(e.pointerId)
@@ -63,7 +63,7 @@ export function bindComparison(root,actions,signal){
    else if(name==='in'||name==='out')actions.zoom(name==='in'?1.38:1/1.38)
    else if(shift||actions.still())actions.pan(-dx*58,-dy*52)
    else if(dx)actions.turn(dx*Math.PI/10)
-   else actions.pan(0,-dy*52)
+   else actions.choose(-dy)
  }
  on(plot,'keydown',e=>{
    if(e.target.closest('a,button')||e.ctrlKey||e.metaKey||e.altKey)return

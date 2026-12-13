@@ -221,7 +221,7 @@ export function build({mat}) {
       block(p,0,z-.15,0,1.055,.15,1.177,pale)
       return
     }
-    const n=major?14:8, twist=noise()*.24
+    const n=major?20:12, twist=noise()*.24
     for(let i=0;i<n;i++){
       const a=i*TAU/n
       leaf(p,a+twist,1.24*r,z-2.29*r,r*1.8,3.8*r/n,ivory)
@@ -732,7 +732,7 @@ export function build({mat}) {
     const spring=isTall?51.27:53.79
     const top=55.035
     const a0=a-pitch, a1=a+pitch, dx=span/R
-    const n=isTall?20:12
+    const n=isTall?28:16
     // Courses on the jambs, with a solid lower wall in the short bays.
     const masonry=(l,r,b,t,colour)=>{
       const N=Math.max(2,ceil((r-l)*14))

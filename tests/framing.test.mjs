@@ -5,7 +5,7 @@ import {gunzipSync} from 'node:zlib'
 import {MeshoptDecoder} from 'meshoptimizer/decoder'
 import {Matrix4,PerspectiveCamera,Vector3} from 'three'
 import {sites,figureId} from '../src/sites.js'
-import {fieldOfView,fitHome,homeAspects} from '../src/homeFit.js'
+import {fieldOfView,fitHome,homeAspects,formats} from '../src/homeFit.js'
 
 await MeshoptDecoder.ready
 
@@ -63,9 +63,10 @@ for(const site of sites)test(site.id+' home view keeps the monument and person i
   const target=new Vector3(...look)
   const original=new Vector3(...eye).sub(target)
   const {natural,widest}=homeAspects(site,original.length())
-  // Include both poster formats and the exact aspect ratios at which
+  // Include all poster formats and the exact aspect ratios at which
   // the camera changes how it fits long buildings into the viewport.
   const aspects=new Set([.54,530/751,.82,1,1.24,1.5,1.92,1570/661,2.45])
+  for(const f of formats){aspects.add(f.width/f.height);aspects.add(f.min)}
   for(const a of [natural,widest])if(a>=.54&&a<=2.45)aspects.add(a)
   for(const aspect of aspects){
     const camera=new PerspectiveCamera(fieldOfView,aspect,.09,site.id==='kyoto'?980:site.horizon*9)

@@ -14,7 +14,7 @@ export function build({mat}){
    m.position.set(x,y,z);p.add(m);return m
  }
  function box(x,y,z,w,h,d,c=chalk,r=0,p=root){
-   const g=r?new RoundedBoxGeometry(w,h,d,1,Math.min(r,w*.48,h*.48,d*.48)):new T.BoxGeometry(w,h,d)
+   const g=r?new RoundedBoxGeometry(w,h,d,3,Math.min(r,w*.48,h*.48,d*.48)):new T.BoxGeometry(w,h,d)
    if(r){
      const uv=g.attributes.uv
      for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*Math.max(w,d),uv.getY(i)*Math.max(h,d))
@@ -22,7 +22,7 @@ export function build({mat}){
    return add(p,g,c,x,y,z)
  }
  function oval(p,x,y,z,w,h,d,c,a=0){
-   const g=new T.SphereGeometry(1,w>.18?16:8,w>.18?10:6)
+   const g=new T.SphereGeometry(1,w>.18?28:14,w>.18?20:10)
    const aPos=g.attributes.position
    for(let i=0;i<aPos.count;i++){
      let X=aPos.getX(i),Y=aPos.getY(i),Z=aPos.getZ(i)

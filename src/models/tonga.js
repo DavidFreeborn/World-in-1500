@@ -31,7 +31,7 @@ export function build({mat}){
      }else{
        const t=b/high
        // The shoulders narrow as they rise. Long edges bow independently.
-       const w=west?.69-.202*t:.677-.126*t
+       const w=west?.686-.202*t:.675-.126*t
        x=sign*(1.99-.041*t)+a*w
        y=b
        const lean=(b-2.49)*(west?.093:-.12278)
@@ -41,7 +41,7 @@ export function build({mat}){
      const f=n=>field(x,y,z,n)
      const pits=max(0,.68*f(3.4)+.63*f(8.9)+.39*f(17.1)-.28)
      const nearCut=lintel?0:Math.min(1,Math.max(0,(abs(z)-.33)*5,(3-y)*4))
-     const rough=lintel?.028:mix(.009,.095,nearCut)
+     const rough=lintel?.043:mix(.009,.078,nearCut)
      const r=rough*(.68*f(1.6)+.24*f(9)+.14*f(15)-1.4*pits)
      const edge=lintel?0:max(0,(abs(a)-.76)*4)*max(0,(abs(c)-1.68)*3)
      const chip=edge*(.072+.04*sin(6*y))*(.52+.52*f(3))
@@ -73,11 +73,11 @@ export function build({mat}){
        }
      }
    }
-   const steps=lintel?68:23
-   const bands=lintel?[[-1,1,10]]:[[-2,-1,22],[-1,1,10],[1,2,22]]
+   const steps=lintel?108:42
+   const bands=lintel?[[-1,1,18]]:[[-2,-1,22],[-1,1,10],[1,2,22]]
    for(const [lo,hi,n] of bands){
      const z=v=>mix(lo,hi,v),mid=lo===-1
-     const levels=lintel?[[0,1,24]]:[[0,3.025,50],...mid?[]:[[3.025,high,23]]]
+     const levels=lintel?[[0,1,43]]:[[0,3.025,50],...mid?[]:[[3.025,high,23]]]
      for(const [y0,y1,m] of levels){
        const y=v=>mix(y0,y1,v)
        for(const s of [-1,1]){

@@ -4,12 +4,12 @@ import {atelier,PI,abs,sin,cos,round} from './carving.js'
 
 export function build({mat}){
   const {material,rnd,around,local,box,rod,orb,face,grid,lathe,rect,boss,finish}=atelier(mat,1049)
-  const glaze=material('tile',1.375,{roughness:.465,metalness:.147})
+  const glaze=material('tile',1.375,{roughness:.32,metalness:.04})
   const bronze=material('bronze',2,{roughness:.43,metalness:.52})
   const dark=glaze(0x3e3030),brown=glaze(0x784d3b),green=glaze(0x46695b),black=glaze(0x1c1718)
   const umber=glaze(0x5e4032),ochre=glaze(0xc48d46),edge=glaze(0x9d6547),gold=glaze(0xe4ad57)
   const brass=bronze(0xa26a3d),bell=bronze(0x544032)
-  const kiln=()=>glaze([0x6c453b,0x77513f,0x64443c,0x715448,0x735044,0x49645c,0x896549,0x4d514b,0x65413b][Math.floor(rnd()*9)],.836+.272*rnd())
+  const kiln=()=>glaze([0x6c453b,0x77513f,0x64443c,0x715448,0x735044,0x49645c,0x896549,0x4d514b,0x65413b][Math.floor(rnd()*9)],1.04+.282*rnd())
   const t=Math.tan(PI/8)
   const side=[4.16,4.07,3.91,3.91,3.65,3.48,3.36,3.10,2.92,2.73,2.51,2.40,2.23]
   const doorH=[1.65,1.42,1.37,1.22,1.2,1.2,1.18,1.09,.77,.93,.80,.84,.82]

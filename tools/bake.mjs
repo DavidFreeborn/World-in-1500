@@ -4,6 +4,8 @@ import {MeshoptEncoder as codec} from 'meshoptimizer/encoder'
 import {existsSync,writeFileSync,mkdirSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import {bakeLight} from './occlusion.mjs'
+import {contactMap} from './contact.mjs'
+import {dress} from './arris.mjs'
 import {plates} from './plates.mjs'
 
 const out='public/models'
@@ -20,7 +22,7 @@ function mat(kind,hex=0xffffff,period=2,opts={}){
  return instances.get(key)
 }
 
-function compile(group){
+function compile(group,name){
  const batches=new Map()
  group.updateMatrixWorld(true)
  const box=new T.Box3()
@@ -71,6 +73,9 @@ function compile(group){
     }
  })
  const list=[...batches.values()]
+ dress(name,list)
+ // A raised brick lip may extend a few millimetres beyond the rough block.
+ if(name==='trowulan'||name==='gonbad')for(const b of list)for(let j=0;j<b.pos.length;j+=3)box.expandByPoint(new T.Vector3().fromArray(b.pos,j))
  for(const b of list){
     for(const key of ['pos','normal','uv','rgb','index']){
       if(!b[key].every(Number.isFinite))throw Error('Nonfinite '+key+' in '+b.kind)
@@ -123,10 +128,11 @@ for(const name of names){
  const file=name==='person-reference'?'reference':name==='lalibela-court'?'lalibela':name==='miyakami'?'kyoto':name.startsWith('person-')?'people':name
  const {build}=await import('../src/models/'+file+'.js')
  const group=build({mat,variant:name})
- const {box,list}=compile(group)
+ const {box,list}=compile(group,name)
  const extent=box.getSize(new T.Vector3()).length()
  bakeLight(list,extent,box.getCenter(new T.Vector3()),name==='giza'?28:52)
  pack(list,box,name)
+ await contactMap(name,list,box)
  if(name!=='lalibela-court')await plates(name,list,box)
  console.timeEnd(name)
 }

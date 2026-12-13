@@ -51,7 +51,7 @@ try{
    },id)
    entries.push(result)
    console.log(result.id,result.ms+'ms',result.kb+' KiB',result.firstTurn+'ms',JSON.stringify(result.marks))
-   await p.waitForTimeout(220)
+   await p.waitForTimeout(Number(process.env.DWELL||220))
  }
  if(errors.length)throw Error(errors.join('\n'))
  mkdirSync('qa',{recursive:true})

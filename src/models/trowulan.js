@@ -25,9 +25,9 @@ export function build({mat}){
   }
   function scroll(x,y,z,r,k){
     let prev
-    for(let j=0;j<=15;j++){
-      const t=j/15,a=t*2.3*PI,s=r*(1-.82*t),p=[x+k*s*cos(a),y+s*sin(a),z+.04*t]
-      if(prev)rod(carve,prev,p,r*.143,r*.151,5)
+    for(let j=0;j<=24;j++){
+      const t=j/24,a=t*2.3*PI,s=r*(1-.82*t),p=[x+k*s*cos(a),y+s*sin(a),z+.04*t]
+      if(prev)rod(carve,prev,p,r*.143,r*.151,8)
       prev=p
     }
   }

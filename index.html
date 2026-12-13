@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The world in 1500 · An architectural atlas</title>
-  <meta name="description" content="Explore 22 monuments as they may have looked around 1500. Visit the Church of St George at Lalibela and the Governor’s Palace at Uxmal, follow the sunlight and compare buildings at the same scale.">
+  <meta name="description" content="Explore 31 reconstructions of the world around 1500, from the spire of Strasbourg Cathedral to the terraces of Angkor Wat. Compare the monuments at the same scale.">
   <meta name="theme-color" content="#f8f6ef">
   <link rel="icon" href="./mark.svg">
   <link rel="preload" href="./fonts/eb-garamond-v33-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -34,9 +34,7 @@
         <div class="legend">
           <span><i class="paint"></i>States</span>
           <span><i class="hatch"></i>Regions</span>
-          <span class="limits">Approximate boundaries</span>
         </div>
-        <select id="regionSelect" aria-label="Find a state or region"><option value="">Find a region…</option></select>
         <div class="mapTools cluster" role="group" aria-label="Map controls">
           <button type="button" data-scale="out" aria-label="Zoom out" title="Zoom out">−</button>
           <button type="button" data-scale="in" aria-label="Zoom in" title="Zoom in">+</button>
@@ -51,6 +49,7 @@
           </div>
           <div id="lettering" aria-hidden="true"></div>
         </div>
+        <div id="pinName" hidden aria-hidden="true"></div>
         <div id="rose" aria-hidden="true"></div>
       </div>
       <section id="placeCard" aria-labelledby="placeName" hidden>
@@ -60,7 +59,6 @@
       <section id="mapGallery" aria-labelledby="galleryTitle">
         <header>
           <h2 id="galleryTitle">Monuments in 3D</h2>
-          <span id="mapCount"></span>
           <div class="cluster">
             <button type="button" aria-label="Previous monuments" aria-controls="index" data-page="-1">←</button>
             <button type="button" aria-label="Next monuments" aria-controls="index" data-page="1">→</button>

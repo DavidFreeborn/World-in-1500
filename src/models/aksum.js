@@ -7,10 +7,10 @@ export function build({mat}){
  // relief with its height at the end so that the edges taper together.
  box(root,0,9.555,0,2.49,19.11,1.032,face)
  const curve=[[1.245,0]]
- for(let j=0;j<=36;j++)curve.push([1.245*Math.cos(Math.PI*j/36),.5+.96*Math.sin(Math.PI*j/36)])
+ for(let j=0;j<=64;j++)curve.push([1.245*Math.cos(Math.PI*j/64),.5+.96*Math.sin(Math.PI*j/64)])
  panel(root,0,19.09,-.516,[...curve,[-1.245,0]],1.032,face,.014)
  function boss(g,x,y,z,r,d,c=lit){
-   const b=cylinder(g,x,y,z,r,d,rock(c),20,r*.92)
+   const b=cylinder(g,x,y,z,r,d,rock(c),32,r*.92)
    b.rotation.x=tau/4
  }
  for(const k of [-1,0,1]){
