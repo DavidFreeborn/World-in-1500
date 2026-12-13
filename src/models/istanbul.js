@@ -8,14 +8,14 @@ export function build({mat,variant}){
  const first=variant==='istanbul-537',church=first||variant==='istanbul-562'
  const {material,grid,face,box,rect,lathe,local,around,orb,rod,rnd,flower,finish}=atelier(mat,562)
  const {pull,chased}=fittings(grid,orb)
- const brick=material('stone',2.14),rock=material('ashlar',2.6),stone=material('marble',1.89)
- const sheet=material('bronze',2.17,{metalness:.24,roughness:.722}),wood=material('wood',2.27),gold=material('gold',1.12)(0xebbf72)
- const dark=material('plain',1)(0x202322),frame=stone(0xd5ba99),veal=stone(0x9c7e67)
- const red=brick(0xbf7560),pink=brick(0xd29b7d),burnt=brick(0xa5634d)
+ const brick=material('byzantine',2.14),voussoir=material('stone',1.938),rock=material('ashlar',2.6),stone=material('marble',1.89)
+ const sheet=material('lead',3.27,{metalness:.19,roughness:.69}),wood=material('wood',2.27),gold=material('gold',1.12)(0xebbf72)
+ const dark=material('plain',1)(0x283030),frame=stone(0xd5ba99),veal=stone(0x9c7e67)
+ const red=brick(0xb47965),pink=brick(0xc69a7e),burnt=brick(0x976857)
  const base=rock(0xbba58c),light=rock(0xddc4a0),lead=sheet(0x858885),seam=sheet(0x666962)
- const timber=wood(0x714732),bronze=sheet(0x947044)
- const warm=()=>brick(0xc68668,.84+.22*rnd())
- function arch(m,x,y,z,r,w,t,n=16){
+ const timber=wood(0x714732),bronze=material('bronze',1.36)(0x947044)
+ const warm=()=>brick(0xb48169,.9+.162*rnd())
+ function arch(m,x,y,z,r,w,t,n=32){
    grid(m,n,1,(u,v)=>[x+(r+w*(1-v))*cos(PI*u),y+(r+w*(1-v))*sin(PI*u),z+t*(1-v)],PI*r,Math.hypot(t,w))
  }
  function portal(x,y,z,r){
@@ -48,21 +48,27 @@ export function build({mat,variant}){
    arch(veal,x,y,z-.108,r,0,.108)
    arch(veal,x,y,z,r,w*.62,d)
    arch(frame,x,y,z+d,r+w*.62,w*.308,-.037)
-   arch(warm(),x,y,z+d-.037,r+w*.928,w*1.4,-d+.05)
+   // Use radial beds in the archivolt. Horizontal joints would slice
+   // through each wedge at the springing.
+   const wedge=1.4*w,R=r+w*.928
+   arch(voussoir(0xc5a289),x,y,z+d-.037,R,wedge,-d+.05)
+   const stones=ornate?21:Math.ceil(PI*(R+.5*wedge)/.122)|1
+   for(let i=0;i<stones;i++){
+     const ends=(n,k)=>{
+       const a=n*PI/stones,L=R+k*wedge
+       return [x+L*cos(a),y+L*sin(a),z+mix(d-.024,.026,k)]
+     }
+     const m=voussoir(ornate&&i%2?0xc4a58c:0x9d6051,.824+.37*rnd())
+     face(m,ends(i+.08,0),ends(i+.08,1),ends(i+.92,1),ends(i+.92,0))
+   }
    arch(burnt,x,y,z+.013,r+w*2.328,0,-.143)
    for(const i of [-1,1]){
      box(veal,x+i*(r+w*.321),(b+y)/2,z+d*.491-.051,w*.661,y-b,d*.994+.112)
      box(frame,x+i*(r+w*.743),(b+y)/2,z+d*.591,w*.323,y-b,d*.738)
      box(light,x+i*(r+w*.701),y,z+d*.62,w*1.69,.117,d*.99)
    }
-   if(ornate){
-     for(let j=0;j<15;j++){
-       const point=(i,k)=>[x+(r+w*(.97+k*1.33))*cos(i*PI/15),y+(r+w*(.97+k*1.33))*sin(i*PI/15),z+mix(d-.023,.035,k)]
-       face(j%2?red:pink,point(j,0),point(j,1),point(j+.94,1),point(j+.94,0))
-     }
-   }
    box(frame,x,b-.081,z+d*.4,r*2+w*2.6,.179,d*1.7)
-   const bars=stone(0xac977b),t=r*2/n
+   const bars=stone(0x968875),t=r*2/n
    for(let i=1;i<n;i++){
      const X=t*i-r,H=y-b+sqrt(max(0,r*r-X*X))
      box(bars,x+X,b+H*.5,z+.026,.044,H,.045)
@@ -201,26 +207,13 @@ export function build({mat,variant}){
  // horizontal beds and its lead cap follows the actual pitch.
  function ramp(x,width,z0,z1,high,low){
    const depth=z1-z0,rise=high-low,run=Math.hypot(depth,rise)
-   const n=Math.ceil(rise/.143),d=width/2
-   const wall=rock(0xc78268)
+   const d=width/2
+   const wall=brick(0xaf7960)
    const foot=low-1.64
    for(const s of [-1,1]){
      const X=x+s*d
      const side=(m,a,b,c,d,u,v)=>s>0?face(m,b,a,d,c,u,v):face(m,a,b,c,d,u,v)
      side(wall,[X,foot,z0],[X,foot,z1],[X,low,z1],[X,high,z0])
-     // Show thin, offset brick courses on the sloping return. Avoid
-     // stretching a square texture across a triangular face.
-     for(let i=0;i<n;i++){
-       const y=mix(low,high,i/n),h=mix(low,high,(i+1)/n)
-       const a=mix(z1,z0,i/n),b=mix(z1,z0,(i+1)/n)
-       for(let z=z0-(i%2)*.19;z<a;z+=.381){
-         const far=min(z+.375,a),farTop=min(z+.375,b),near=max(z,z0)
-         if(near>=far-.002)continue
-         const x0=X+s*.007
-         side(brick(0xbc785c,.86+.265*rnd()),[x0,y+.004,near],[x0,y+.004,far],
-           [x0,h-.004,max(near,farTop)],[x0,h-.004,near],near,y)
-       }
-     }
    }
    rect(wall,x,(foot+low)/2,z1,width,low-foot)
    face(wall,[x+d,foot,z0],[x-d,foot,z0],[x-d,high,z0],[x+d,high,z0])
@@ -247,16 +240,6 @@ export function build({mat,variant}){
  }
  function tower(x,z){
    box(warm(),x,21.89,z,6.16,43.78,6.46)
-   local(0,x,0,z,()=>around(4,k=>{
-     const D=k%2?3.082:3.232
-     for(let j=0;j<58;j++){
-       const y=24.501+j*.326
-       for(let q=-3;q<=3;q++){
-         const X=q*.854+(j%2?.204:-.204)
-         rect(brick(0xb57258,.816+.338*rnd()),X,y,D+.002*rnd(),.839,.303)
-       }
-     }
-   }))
    for(let i=0;i<8;i++){
      const Y=26.74+i*2.171
      box(i%3?base:light,x,Y,z,6.277,.344,6.56)
@@ -268,24 +251,9 @@ export function build({mat,variant}){
      for(let k=-1;k<=1;k++)box(base,k*1.711,42.959,3.144,.352,.691,.61)
    }))
  }
- // The pink mortar contains crushed brick and its beds can be thicker
- // than the bricks. Keep all these faces in a single wall plane, with
- // colour breaks along the joints, even when seen from directly below.
+ // One continuous wall per face. Fired courses and lime beds use metres.
  function brickwork(a,b,bottom,top,z){
-   const n=Math.round((top-bottom)/.096)
-   const quad=(m,p,q,y,t)=>face(m,[p,y,z,.954],[q,y,z,.97],[q,t,z,1.027],[p,t,z],p,y)
-   for(let j=0;j<n;j++){
-     const y=mix(bottom,top,j/n),t=mix(bottom,top,(j+1)/n),h=y+.036+.006*rnd()
-     const mortar=brick(0xbd8a72,.949+.095*rnd())
-     quad(mortar,a,b,h,t)
-     for(let p=a;p<b-.0001;){
-       const q=min(b,p+((p===a&&j%2)?.171:.322)+.042*rnd())
-       const e=q<b?min(b,q+.017+.015*rnd()):b
-       quad(brick(0xb57458,.819+.296*rnd()),p,q,y,h)
-       if(q<e)quad(mortar,q,e,y,h)
-       p=e
-     }
-   }
+   face(warm(),[a,bottom,z],[b,bottom,z],[b,top,z],[a,top,z],a,bottom)
  }
  // The great lateral tympana stand between pairs of massive pier buttresses.
  function flank(){
@@ -405,14 +373,6 @@ export function build({mat,variant}){
      eaves(0,46.204,10.1,63.28,4.68,.93)
      for(let i=-4;i<=4;i++){
        const x=i*6.83
-       for(let j=0;j<42;j++){
-         const y=.539+j*.219
-         for(let q=-4;q<=4;q++){
-           const X=q*.697+(j%2?.166:-.166)
-           if(abs(X)<2.51&&y<7.301)continue
-           rect(brick(0xc38161,.786+.382*rnd()),x+X,y,48.558+.004*rnd(),.685,.207)
-         }
-       }
        if(abs(i)<3){
          portal(x,i?4.583:5.036,48.644,i?1.158:1.389)
          lightBay(x,i?5.544:5.957,6.842,48.626,i?1.711:1.946,9,true)
@@ -505,7 +465,7 @@ export function build({mat,variant}){
            const q=(i+(j%2)*.5+a)*tau/n
            return [(R+d)*sin(q),mix(Y,top,(j+t)/rows),(R+d)*cos(q)]
          }
-         const m=brick(0xbd674d,.731+.453*rnd())
+         const m=voussoir(0xb3785b,.78+.361*rnd())
          face(m,point(.017,.069),point(.984,.069),point(.984,.936),point(.017,.936),i*tau*R/n,j*.113)
        }
      }

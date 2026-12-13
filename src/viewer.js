@@ -163,7 +163,7 @@ export async function createViewer(canvas,site,config,signal,report){
  let dollying=false,detail=false,usingPreset=false,anchor
  const stage=canvas.parentElement
  let preview
- const subjects=()=>!ready&&preview?[preview.group]:[main,person,court,context?.summit,context?.neighbours,...(setting?.objects()??[])]
+ const subjects=()=>!ready&&preview?[preview.group]:[main,paintings,person,court,context?.summit,context?.neighbours,...(setting?.objects()??[])]
  orbit.maxPolarAngle=Math.PI*.82
  orbit.minDistance=.2
  orbit.maxDistance=site.horizon*1.78
@@ -186,7 +186,7 @@ export async function createViewer(canvas,site,config,signal,report){
  const hemi=new T.HemisphereLight(0xc9e6ff,0xe5bd9c,1.18)
  const bounce=new T.DirectionalLight(0xddeaff,.38)
  scene.add(source,source.target,hemi,bounce)
- let main,person,court,statues,setting,context,raf=0,alive=true,ready=false,preset='home'
+ let main,paintings,person,court,statues,setting,context,raf=0,alive=true,ready=false,preset='home'
  const tape=ruler(canvas,camera,signal,()=>[main,...(context?.summit?.visible?[context.summit]:[]),...(person.visible?[person]:[])])
  let floor,w=1,h=1
  const stopMotion=navigationKeys(canvas,rig,orbit,site,signal,nudge,shift,()=>{preset=null})
@@ -194,11 +194,16 @@ export async function createViewer(canvas,site,config,signal,report){
  // idle time, tab switching, loading the scene and changing the light.
  let dragging=false,continuous=false,frameEnd=Infinity,frameProbe=0
  let resolution=1,lastInput=0,movingFrames=0,misses=0,settle=0,still=false
+ // Only move the normals when water is on screen. Stop presenting
+ // extra frames once the camera has been idle or the tab is hidden.
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+ let waves=0,until=0
  const observer=new ResizeObserver(resize)
  function dispose(){
    if(!alive)return
    alive=false
    store.prime=null
+   clearTimeout(waves)
    cancelAnimationFrame(raf)
    cancelAnimationFrame(frameProbe)
    clearTimeout(settle)
@@ -271,12 +276,22 @@ export async function createViewer(canvas,site,config,signal,report){
      }
      return
    }
+   const water=context?.water
+   if(water){
+     clearTimeout(waves)
+     if(!previous.equals(camera.matrixWorldInverse))until=t+4800
+     water.userData.drawn=false
+     water.material.uniforms.time.value=reduce.matches?0:t*.00072
+   }
    budget(t)
    if(sizePending)pixels()
    if(statues?.update(camera))renderer.shadowMap.needsUpdate=true
    setting?.update(renderer)
    render(scene,camera)
    tape.draw()
+   if(water?.userData.drawn&&!reduce.matches&&!dragging&&t<until&&camera.position.y<19){
+     waves=setTimeout(()=>{if(!document.hidden&&alive)invalidate()},62)
+   }
  }
  function invalidate(){
    if(alive&&(ready||preview&&!preset)&&!raf)raf=requestAnimationFrame(draw)
@@ -310,7 +325,7 @@ export async function createViewer(canvas,site,config,signal,report){
    }else if(fit&&preset==='early'){
       factor=Math.min(2.96,Math.max(1,1.36/camera.aspect))
       rel.y*=Math.sqrt(factor)
-   }else if(fit&&(preset==='close'||preset==='carving')&&site.id!=='lalibela'&&camera.aspect<.9)factor=Math.min(1.63,.9/camera.aspect)
+   }else if(fit&&(preset==='close'||preset==='carving'||preset==='portal')&&site.id!=='lalibela'&&camera.aspect<.9)factor=Math.min(1.63,.9/camera.aspect)
    rel.x*=factor;rel.z*=factor
    orbit.maxDistance=Math.max(orbit.maxDistance,rel.length())
    rig.position.copy(orbit.target).add(rel)
@@ -673,6 +688,26 @@ export async function createViewer(canvas,site,config,signal,report){
    const phases=new Map([['1500',Promise.resolve(main)]])
    return {
      nudge,light,
+     async paint(show){
+       if(site.id!=='moscow')return
+       const task=++selection
+       if(show&&!paintings){
+         if(!phases.has('paint'))phases.set('paint',res.model('moscow-paint').catch(error=>{
+           phases.delete('paint')
+           throw error
+         }))
+         const overlay=await phases.get('paint')
+         if(!alive||task!==selection)return
+         overlay.traverse(obj=>{obj.castShadow=false})
+         paintings=overlay
+         scene.add(overlay)
+       }
+       if(paintings)paintings.visible=show
+       anchor=null
+       tape.clear()
+       invalidate()
+       return true
+     },
      async phase(year){
        if(site.id!=='istanbul'||!['537','562','1500'].includes(year))return
        const task=++selection

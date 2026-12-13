@@ -29,3 +29,9 @@ The evidence is more specific in the cruciform gallery. [Uchida and colleagues (
 ## Terrace paving
 
 The model shows individual sandstone slabs beside the libraries. Broad changes in colour now extend across the joints. Shorter variations follow the edges of each slab. The joint pattern, chipped corners and staining illustrate possible wear. They do not map the condition of individual stones in 1500.
+
+## The approach and courts
+
+[Glaize’s description of the western approach](https://cisark.mcfa.gov.kh/Documentation/Glaize_M.%2C%20Guide%20%28trad.%20anglaise%29.pdf#page=76) gives a length of 350 m, an overall width of 9.4 m and a rise above the ground of 1.5 m. The model sets the walk on fill between sandstone faces. The [six lateral descents](https://www.tourismcambodia.com/attractions/angkor/angkor-wat.htm) open through the balustrades. The intervals and serpent terminals are estimates. At the western limit of the model the paving merges into the surrounding ground. The outer entrance and moat are omitted.
+
+In the four courts the foundations follow the outer half galleries. The moulding profiles and individual courses interpret the structure. The water in the western pools represents an illustrative season. Each reflection uses the actual skyline and the distance from the surface to the reflected object.

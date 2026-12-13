@@ -1,3 +1,4 @@
+import {imageFor} from '../src/assets.js'
 import {figures} from '../src/figures.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -99,8 +100,9 @@ for(const folder of ['models','scale'])for(const {id,height} of [...sites,{id:'m
      }
      assert.ok(part.step>0)
      triangles+=part.triangles;o+=a+b
-     if(!['plain','tile','bronze'].includes(part.kind)){
-       for(const suffix of ['','-n'])assert.ok(existsSync('public/textures/'+part.kind+suffix+'.webp'))
+     const image=imageFor(part.kind,id)
+     if(image){
+       for(const suffix of ['','-n'])assert.ok(existsSync('public/textures/'+image+suffix+'.webp'))
      }
    }
    assert.equal(o,packed.length)
@@ -108,7 +110,7 @@ for(const folder of ['models','scale'])for(const {id,height} of [...sites,{id:'m
    const ceiling=folder==='scale'?75000:({angkor:1550000,thanjavur:1300000,moscow:1200000,gao:1100000,
      pisa:1140000,istanbul:1400000,gyantse:685000,gonbad:630000,uxmal:1280000,raqchi:1340000,nanmadol:1400000,
      kaifeng:1100000,tulum:950000,andria:720000,trowulan:660000,wudang:650000,
-     strasbourg:1100000,sanchi:1300000,borobudur:1500000})[id]??610000
+     strasbourg:1200000,sanchi:1300000,borobudur:1500000})[id]??610000
    assert.ok(triangles>(folder==='scale'?2000:10000)&&triangles<ceiling,id+' has '+triangles+' triangles in '+folder)
    if(!id.startsWith('person-')){
      assert.equal(dimensions.base.height,5)

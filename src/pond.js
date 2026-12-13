@@ -419,7 +419,20 @@ const waterShader={
       float distanceToEye=length(eye);
       vec3 viewDir=eye/distanceToEye;
       vec2 p=world.xz;
-      vec4 bank=texture2D(bed,(p+vec2(84.,27.))/vec2(144.,122.));
+      #ifdef KHMER
+        vec2 edgeDist=vec2(32.5,25.)-abs(vec2(abs(p.x)-52.,p.y-177.));
+        float shore=min(edgeDist.x,edgeDist.y);
+        float silt=texture2D(bed,p*.021).r;
+        float windShadow=texture2D(bed,p*.043+.17*silt).r;
+        vec4 bank=vec4(.019+.935*smoothstep(1.65,6.7,shore+.43*silt),
+            smoothstep(.35,4.,shore)*(.54+.78*windShadow),silt,smoothstep(0.,3.4,shore));
+      #elif defined(LAGOON)
+        float shoal=texture2D(bed,p*.019).r;
+        float tide=texture2D(bed,p*.056+.14*shoal).r;
+        vec4 bank=vec4(.107+.33*shoal+.18*tide,.82+tide,shoal,.84+.14*tide);
+      #else
+        vec4 bank=texture2D(bed,(p+vec2(84.,27.))/vec2(144.,122.));
+      #endif
       float depthM=1.32*bank.r;
       vec2 drift=vec2(-.019,.041)*time;
       vec2 a=texture2D(waves,p*.127+drift).rg-.5;
@@ -429,6 +442,11 @@ const waterShader={
       vec2 broad=texture2D(waves,p*.047+drift*.59).ba-.5;
       float shelter=(.47+.65*bank.g)*(.63+.37*bank.a)*(.45+.55*smoothstep(.0,.65,depthM));
       vec2 slope=(a*.98+b*.64+transpose(turn)*c*.39+broad*.54)*.027*shelter;
+      #ifdef KHMER
+        slope*=1.88;
+      #elif defined(LAGOON)
+        slope*=3.2;
+      #endif
       vec3 normal=normalize(vec3(slope.x,1.,slope.y));
       vec3 ray=reflect(-viewDir,normal);
       float mu=max(.001,dot(viewDir,normal));
@@ -456,6 +474,12 @@ const waterShader={
       // reveals the submerged plinths and shallows near the bank.
       float transmission=exp(-3.31*depthM/sqrt(.437+.563*mu*mu));
       vec3 scattering=mix(vec3(.023,.044,.040),vec3(.054,.075,.047),bank.b);
+      #ifdef LAGOON
+        scattering=mix(vec3(.026,.146,.171),vec3(.092,.322,.291),shoal);
+        scattering=mix(scattering,vec3(.16,.309,.413),smoothstep(46.,260.,length(p)));
+      #elif defined(KHMER)
+        scattering=mix(vec3(.018,.052,.046),vec3(.077,.104,.052),silt);
+      #endif
       scattering*=ambient*(.49+.51*bank.a)*(1.+slope.y*2.);
       float opacity=max(.0001,1.-(1.-f)*transmission);
       vec3 radiance=f*mirrored+(1.-f)*(1.-transmission)*scattering;
@@ -495,17 +519,24 @@ function reflectionRows(matrix,h) {
 
 export function pond(scene,own,small,terrainHeight,rockMat) {
   bank(scene,own,terrainHeight,rockMat,small)
-  const water=own(new Reflector(own(new T.PlaneGeometry(144,122)),{
-    textureWidth:small?512:1024,textureHeight:small?384:768,multisample:0,clipBias:0,shader:waterShader
+  return reflectingSurface(scene,own,small,own(new T.PlaneGeometry(144,122)),[-12,level,34],shallows(own,terrainHeight,small))
+}
+
+// Horizontal surfaces share one optical model. The two Angkor tanks
+// occupy the same plane so a single mirror is sufficient for both.
+export function reflectingSurface(scene,own,small,geometry,position,bed,site=''){
+  const shader=site?{...waterShader,name:site,fragmentShader:'#define '+site+' 1\n'+waterShader.fragmentShader}:waterShader
+  const water=own(new Reflector(geometry,{
+    textureWidth:small?512:1024,textureHeight:small?384:768,multisample:0,clipBias:0,shader
   }))
   water.rotation.x=-Math.PI/2
-  water.position.set(-12,level,34)
+  water.position.set(...position)
   water.material.transparent=true
   const target=water.getRenderTarget(),u=water.material.uniforms
   target.depthTexture=new T.DepthTexture(target.width,target.height,T.UnsignedIntType)
   u.depth.value=target.depthTexture
   u.waves.value=ripples(own)
-  u.bed.value=shallows(own,terrainHeight,small)
+  u.bed.value=bed
   const mirror=water.onBeforeRender
   const lastView=new T.Matrix4(), lastLens=new T.Matrix4()
   const inverse=new T.Matrix4(), size=new T.Vector2(), viewProjection=new T.Matrix4()
@@ -515,6 +546,7 @@ export function pond(scene,own,small,terrainHeight,rockMat) {
   // Time only moves the surface normals. When the view, model and light
   // stand still the reflection is valid across every animated frame.
   water.onBeforeRender=function(renderer,scene,camera){
+    water.userData.drawn=true
     const source=scene.children.find(obj=>obj.isDirectionalLight)
     renderer.getDrawingBufferSize(size)
     const scale=Math.min(1,Math.sqrt((small?290000:920000)/(size.x*size.y)))
@@ -524,7 +556,7 @@ export function pond(scene,own,small,terrainHeight,rockMat) {
     for(let i=0;i<children.length&&same;i++)same=visible[i]===(children[i].visible?children[i]:null)
     if(same&&(!source||lastSun.equals(source.position))&&sky===scene.environment&&lastView.equals(camera.matrixWorld)&&
       lastLens.equals(camera.projectionMatrix)&&w===target.width&&h===target.height)return
-    const rows=reflectionRows(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),h)
+    const rows=site?h:reflectionRows(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),h)
     if(!rows)return
     if(!inited){
       if(!renderer.extensions.has('EXT_color_buffer_float')&&!renderer.extensions.has('EXT_color_buffer_half_float')){

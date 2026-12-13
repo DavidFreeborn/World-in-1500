@@ -35,3 +35,7 @@ The east tower uses dimensions of the surviving brick tower as an analogy only. 
 At the corners of the galleries, thin bricks alternate with broad pink mortar beds. [R. A. Livingston, “Materials analysis of the masonry of the Hagia Sophia Basilica, Istanbul”, p. 16](https://www.witpress.com/Secure/elibrary/papers/STR93/STR93002FU.pdf#page=2), describes mortar joints 5–7 cm thick and the use of crushed brick in the mix. The model gives each course a height of about 9.6 cm, including roughly 5.7 cm of mortar. These figures give a sense of scale. The extent of exposed brickwork at each date is uncertain.
 
 Medieval buttresses are schematised. The brick and stone colours, door panels and window grilles are illustrative. The model omits the atrium, tombs and outbuildings.
+
+## Materials
+
+The [Hagia Sophia symposium proceedings, p. 74](https://openaccess.marmara.edu.tr/server/api/core/bitstreams/fc65de44-55dd-48d9-847e-5de3b43cb70d/content#page=74) give brick widths of 35–40 cm and thicknesses of 4–5 cm. The model gives the walls a nominal 98 mm lift including mortar. It turns the masonry radially over window arches. The proportions of surviving render, bare brick and weathered lead are illustrative, particularly for the earlier dates.

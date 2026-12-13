@@ -49,5 +49,11 @@
   #visit:has(.era) output{font-size:12px}
 }
 @media(max-width:435px){
-  #visit .controls .jumps:has([data-pose=carving],[data-pose=approach]){display:grid;grid-template-columns:repeat(3,1fr)}
+  #visit .controls .jumps:has([data-pose=portal],[data-pose=carving],[data-pose=approach]){display:grid;grid-template-columns:repeat(3,1fr)}
+}
+
+/* Leave the centre of the south portal clear even at 320px. */
+#visit:has(#paint) #settingNote{width:auto;max-width:calc(100% - 70px);padding:4px 7px;top:6px}
+@media(max-width:435px){
+  #visit:has(#paint) #settingNote{top:4px;left:4px;font-size:11px}
 }

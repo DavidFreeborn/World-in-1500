@@ -73,6 +73,22 @@ test('The two Byzantine domes use different profiles and share the masonry palet
  }
 })
 
+test('The portal paintings stay separate from the early cathedral',async()=>{
+ const base=header('moscow'),paint=header('moscow-paint')
+ assert.ok(base.parts.every(p=>p.kind!=='fresco'))
+ assert.ok(paint.parts.length&&paint.parts.every(p=>p.kind==='fresco'))
+ assert.ok(paint.min[1]>0&&paint.min[1]+paint.size[1]<base.size[1]/2)
+ assert.ok(!sites.some(s=>s.id==='moscow-paint'))
+ for(const suffix of ['','-n']){
+    const image=await sharp('public/textures/fresco'+suffix+'.webp').metadata()
+    assert.ok(image.width>=1024&&image.height>=1024)
+ }
+ for(const phase of ['istanbul','istanbul-537','istanbul-562']){
+    const fabric=header(phase).parts.map(p=>imageFor(p.kind,phase))
+    assert.ok(fabric.includes('fired')&&fabric.includes('enamel'))
+ }
+})
+
 test('The five glazed finishes have matching colour and relief at full resolution',async()=>{
  for(const [id,kind,w,h] of [['kaifeng','song',1536,768],['samarkand','timurid',768,1152],
    ['samarkand','girih',1024,1024],['samarkand','banai',896,896],['kaifeng','votive',576,1056]]){

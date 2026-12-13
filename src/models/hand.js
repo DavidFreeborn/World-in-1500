@@ -180,20 +180,7 @@ function palm(pose,high){
     const ix=cells[i]=vertices.length/4
     if(!y)rim.push(ix)
     const u=start[0]+h*(x+X/count),v0=start[1]+h*(y+Y/count),w=start[2]+h*(z+Z/count)
-    let relief=0
-    if(high&&w>.043){
-      const groove=(b,s)=>Math.exp(-sq((v0-b)/s))
-      const e=Math.exp(-sq(u/.192))
-      relief+=e*(.0041*groove(.107-.067*u,.009)+.0044*groove(.354+.13*u-.78*u*u,.012))
-      relief+=.0057*groove(.037+.304*u*u,.009)*e
-      if(v0>.5)for(const path of tips){
-        for(const j of [3,6]){
-          const q=path[j]
-          if(Math.abs(u-q[0])<q[3]&&w>q[2]+.009)relief+=.0034*groove(q[1],.008)
-        }
-      }
-    }
-    vertices.push(u,v0,w-relief,.978-relief*15)
+    vertices.push(u,v0,w,.978)
     for(let t=0;t<3;t++){
       if((!y&&t!==1)||inside===(field[i+step[t]]<0))continue
       const a=step[(t+1)%3],b=step[(t+2)%3]
@@ -215,6 +202,71 @@ function palm(pose,high){
     }
     for(let a=0;a<vertices.length;a+=4)if(vertices[a+1]>-.18&&sums[a+3]){
       for(let n=0;n<3;n++)vertices[a+n]+=.541*(sums[a+n]/sums[a+3]-vertices[a+n])
+    }
+  }
+  if(high){
+    // Carve in each finger's local frame, after smoothing the hand.
+    // Preserve a single indexed surface through the nail beds, creases
+    // and the tendons which run back from the metacarpal heads.
+    const bell=(x,w)=>Math.abs(x)>w*3?0:Math.exp(-sq(x/w))
+    for(let i=0;i<vertices.length;i+=4){
+      const x=vertices[i],y=vertices[i+1],z=vertices[i+2]
+      let gain=.986,cut=0
+      if(y<.515&&y>-.12){
+        if(z>.036){
+          const edge=bell(x,.209)
+          const wrist=bell(y-.044-.43*x*x,.009)+.41*bell(y-.068-.41*x*x,.008)
+          const life=bell(x-.049+1.17*sq(y-.294)-.19*(y-.214),.008)*bell(y-.216,.11)
+          const head=bell(y-.292-.311*x+.491*x*x,.009)*bell(x,.145)
+          const heart=bell(y-.388-.132*x+.917*x*x,.008)*edge
+          const fold=.71*edge*wrist+.77*life+.714*head+heart
+          cut+=.006*fold+.003*bell(y-.448,.017)*edge
+          gain-=.137*fold
+        }else if(z<-.042){
+          for(let j=0;j<4;j++){
+            const axis=(.165-.113*j)*(.44+1.24*y)
+            const sinew=bell(x-axis,.016)*bell(y-.261,.221)
+            const head=bell(x-axis,.048)*bell(y-.418+.013*j,.039)
+            cut+=.0082*sinew+.009*head
+            gain+=.045*head+.031*sinew
+          }
+        }
+      }
+      if(y>.339)for(let n=0;n<tips.length;n++){
+        const path=tips[n],last=path.length-1,tip=path[last]
+        const thumb=n===4,loop=teach&&n===0
+        if(!thumb&&!loop&&Math.abs(x-tip[0])>.104)continue
+        if(y>tip[1]+.075&&!loop)continue
+        for(const a of loop?[2,4]:thumb?[2,4]:[3,6]){
+          const [u,v,w,r]=path[a]
+          const edge=bell(x-u,r*.781)
+          const fold=(z>w?.0058:-.0043)*edge
+          const ridge=bell(y-v+.71*sq(x-u),.008)+.546*bell(y-v-.021,.006)
+          cut+=ridge*fold
+          gain-=.162*ridge*edge
+        }
+        if(Math.abs(x-tip[0])>.093||Math.abs(y-tip[1])>.157)continue
+        const [tx,ty,tz]=path[last-1]
+        const dx=tip[0]-tx,dy=tip[1]-ty,dz=tip[2]-tz
+        const len=Math.sqrt(dx*dx+dy*dy+dz*dz)
+        const plane=Math.sqrt(dx*dx+dy*dy)
+        const u=x-tip[0],v=y-tip[1],w=z-tip[2]
+        const s=(dx*u+dy*v+dz*w)/len
+        const d=(dy*u-dx*v)/plane
+        const normal=(dz*(dx*u+dy*v)-plane*plane*w)/(len*plane)
+        if(normal<.011||s<-.129)continue
+        const width=thumb?.044:.033-n*.001
+        const nail=(Math.abs(d/width)**3.6+Math.abs((s+.032)/.054)**3.6)**.278
+        const rim=bell(nail-1,.167)
+        const bed=clamp((.894-nail)*4.5,0,1)
+        const engrave=(.0071*rim-.0048*bed)*clamp((normal-.01)/.022,0,1)
+        vertices[i]-=engrave*dx*dz/(plane*len)
+        vertices[i+1]-=engrave*dy*dz/(plane*len)
+        cut-=engrave*plane/len
+        gain+=.06*bed-.208*rim
+      }
+      vertices[i+2]-=cut
+      vertices[i+3]=gain
     }
   }
   const angle=i=>Math.atan2(vertices[4*i],vertices[4*i+2])

@@ -21,7 +21,11 @@ At [Monks Mound](https://davidfreeborn.github.io/World-in-1500/#cahokia), **Aeri
 
 At [Hagia Sophia](https://davidfreeborn.github.io/World-in-1500/#istanbul), change **Year** to compare the first dome of 537 with its taller replacement in 562 and the Ottoman mosque of 1500. The camera stays in place as you change the building. The [research note](research/istanbul.md) explains where the evidence leaves room for more than one interpretation.
 
-Choose **West pools** at [Angkor Wat](https://davidfreeborn.github.io/World-in-1500/#angkor) for a view across the water. **Sculpture** takes you to a seated figure at Thanjavur or Borobudur and to a portal at Strasbourg. There are also close views of sculpture at Bajang Ratu, Wudang, Kaifeng, Sanchi, Uxmal and Tulum. The [latest illustrated review](research/detail-audit.md) pairs 46 views of 17 monuments with the same angles from the previous edition. The [architectural review](research/architectural-review.md) and [earlier comparisons](research/details.md) show how the reconstructions have changed.
+Choose **West pools** at [Angkor Wat](https://davidfreeborn.github.io/World-in-1500/#angkor) for a view across the water. **Sculpture** takes you to a seated figure at Thanjavur or Borobudur and to a portal at Strasbourg. There are also close views of sculpture at Bajang Ratu, Wudang, Kaifeng, Sanchi, Uxmal and Tulum. The [previous illustrated review](research/detail-audit.md) pairs 46 views of 17 monuments with the same angles from the previous edition. The [architectural review](research/architectural-review.md) and [earlier comparisons](research/details.md) show how the reconstructions have changed.
+
+At [Dormition Cathedral](https://davidfreeborn.github.io/World-in-1500/#moscow), choose **South portal** and change **Exterior** to **Later frescoes**. The camera stays in place. The painting subjects follow seventeenth-century records. The appearance of the exterior in 1500 is unknown.
+
+[Portals, stonework and water](research/close-study.md) pairs 33 views before and after revision. They include the sunken courts and western approach at Angkor Wat, the tower at Strasbourg and close studies of individual carvings.
 
 ## Comparing sizes
 
@@ -96,6 +100,7 @@ node tools/orbit.mjs
 node tools/zoom.mjs
 node tools/chronology.mjs
 node tools/epochs.mjs
+node tools/exterior.mjs
 node tools/closeups.mjs
 node tools/speed.mjs
 node tools/travel.mjs

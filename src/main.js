@@ -102,8 +102,10 @@ function launch(site,signal){
           <button data-pose="close">${site.detail}</button>
           ${site.carving?'<button data-pose="carving">Sculpture</button>':''}
           ${site.approach?'<button data-pose="approach">West pools</button>':''}
+          ${site.portal?'<button data-pose="portal">South portal</button>':''}
           ${site.early?'<button data-pose="early">Summit c. 1150</button>':''}
         </div>
+        ${id==='moscow'?'<label class="era">Exterior <select id="paint"><option value="1500">1500</option><option value="later">Later frescoes</option></select></label>':''}
         ${id==='istanbul'?'<label class="era">Year <select id="year"><option value="537">537</option><option value="562">562</option><option value="1500" selected>1500</option></select></label>':''}
         <label class="sun" title="Illustrative daylight from sunrise to sunset">Time <input type="range" id="hour" aria-label="Time of day" min="360" max="1080" step="1" value="600"><output for="hour" id="clock">10:00</output></label>
         <div class="options">
@@ -287,6 +289,30 @@ function launch(site,signal){
          note.hidden=false
          note.textContent='Could not load '+value+'. Still showing '+last+'.'
        }finally{clearTimeout(wait)}
+     }
+   }
+   const paint=$('#paint')
+   if(paint){
+     const note=$('#settingNote')
+     note.setAttribute('role','status')
+     let last='1500',change=0
+     paint.onchange=async()=>{
+       const value=paint.value,token=++change
+       if(value==='later'){
+         note.hidden=false
+         note.textContent='Loading the paintings…'
+       }
+       try{
+         if(!await api.paint(value==='later')||token!==change||signal.aborted)return
+         stage.dataset.exterior=last=value
+         note.textContent='17th-century paintings · conjectural'
+         note.hidden=last==='1500'
+       }catch{
+         if(token!==change||signal.aborted)return
+         paint.value=last
+         note.hidden=false
+         note.textContent='The paintings could not load. Select Later frescoes to retry.'
+       }
      }
    }
    const tape=$('#tape')

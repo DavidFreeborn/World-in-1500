@@ -28,75 +28,120 @@ export function build({mat}){
    for(let j=0;j<2;j++)rect(bronze,x+(j-.5)*r*.79,(b+y+r*.75)/2,z+.012,.026,y-b+r*.75)
    for(let i=b+.39;i<y+.01;i+=.42)rect(iron,x,i,z+.01,r*2,.041)
  }
+ // The door leaves hinge nearly a metre behind the façade. Work out
+ // from their plane to the outer roll. Each order has a solid return
+ // against the next one and carries the corresponding archivolt.
  function door(principal){
-   const y=4.18,r=1.23,N=principal?96:48
-   // Plain plated leaves. The mouldings sit on the backing plate and
-   // the hoops at hand height pass through forged eyes in the bosses.
-   rect(iron,0,(y+.46)/2,.055,r*2,y-.46)
-   arch(iron,0,y,.055,0,r,y,0,N)
-   function bead(m,R,w,Z){
-     grid(m,N,8,(u,v)=>[(R+w*cos(v*tau))*cos(u*PI),y+(R+w*cos(v*tau))*sin(u*PI),Z+w*sin(v*tau)],R*PI,tau*w)
+   const sill=1.252,y=3.97,r=.993,t=.392,N=principal?92:72,z=-1.068
+   const metalwork=metal(0x554734)
+   const depth=i=>-.784+i*.314
+   function arc(m,R,D,w,d,c=1){
+     grid(m,N,1,(u,v)=>{
+       const a=u*PI,q=R+(1-v)*w
+       return [q*cos(a),y+q*sin(a),D+d*(1-v),mix(c,1,v)]
+     },PI*R,Math.hypot(w,d))
    }
-   for(const R of [.292,.351,.935,1.018,1.211])bead(bronze,R,.016,.068)
-   arch(bronze,0,y,.058,.943,.059,y,.024,N)
-   for(let i=0;i<7;i++){
-     const a=PI*(i+.5)/7,X=.656*cos(a),Y=y+.656*sin(a)
-     orb(bronze,X,Y,.055,.044,.044,.023,16,8)
-     if(i>0){
-       const t=PI*i/7
-       rod(bronze,[.347*cos(t),y+.347*sin(t),.065],[.942*cos(t),y+.942*sin(t),.065],.015,.012,8)
+   function bead(m,R,Z,w){
+     grid(m,N,8,(u,v)=>{
+        const a=u*PI,b=v*tau,D=R+w*cos(b)
+        return [D*cos(a),y+D*sin(a),Z+w*sin(b)]
+     },PI*R,tau*w)
+   }
+   // A pair of plated leaves, a continuous head and sill, with the
+   // plated edges seated below metal rebates. The ironwork is inferred.
+   rect(iron,0,(y+sill)/2,z-.034,r*2+.02,y-sill+.02)
+   arc(iron,0,z-.024,r+.005,0)
+   for(const R of [.256,.308,.804,.886,.97])bead(bronze,R,z-.014,.015)
+   arc(metalwork,.812,z-.016,.069,.012)
+   for(let j=0;j<11;j++){
+     const a=(j+.5)*PI/11
+     orb(bronze,.591*cos(a),y+.591*sin(a),z-.019,.034,.034,.022,10,6)
+     if(j){
+       const t=j*PI/11
+       rod(bronze,[.303*cos(t),y+.303*sin(t),z-.013],[.81*cos(t),y+.81*sin(t),z-.013],.014,.013,8)
      }
    }
-   for(let j=0;j<17;j++){
-     const q=(j+.5)*PI/17
-     orb(bronze,1.115*cos(q),y+1.115*sin(q),.056,.024,.024,.014,10,6)
+   for(let j=0;j<21;j++){
+     const a=(j+.5)*PI/21
+     orb(bronze,.927*cos(a),y+.927*sin(a),z-.023,.023,.023,.018,9,6)
    }
-   for(let j=0;j<8;j++){
-     const q=(j+.5)*PI/8
-     orb(bronze,.215*cos(q),y+.215*sin(q),.058,.031,.031,.018,10,6)
-   }
-   box(bronze,0,y,.108,2.467,.064,.104)
-   box(iron,0,y+.024,.157,2.467,.015,.024)
+   box(bronze,0,y,z+.012,2*r+.021,.068,.104)
+   box(iron,0,y+.016,z+.062,2*r+.006,.017,.018)
    for(const k of [-1,1]){
-     box(bronze,k*.607,2.421,.079,1.202,3.439,.054)
+     box(bronze,k*.5,(y+sill)*.5,z,.982,y-sill-.012,.066)
+     const pitch=(y-sill-.091)/5
      for(let i=0;i<5;i++)for(let j=0;j<2;j++){
-       const x=k*(.309+j*.591),Y=1.041+i*.688
-       box(iron,x,Y,.118,.527,.617,.039)
+       const x=k*(.257+j*.483),Y=sill+.046+(i+.5)*pitch
+       box(iron,x,Y,z+.044,.431,pitch-.054,.034)
        for(const a of [-1,1]){
-         box(bronze,x+.25*a,Y,.142,.016,.587,.024)
-         box(bronze,x,Y+.289*a,.143,.496,.016,.027)
-         for(const b of [-1,1])orb(bronze,x+.286*a,Y+.301*b,.107,.02,.02,.016,14,8)
+         box(metalwork,x+.202*a,Y,z+.06,.017,pitch-.081,.019)
+         box(metalwork,x,Y+(pitch-.078)*.5*a,z+.06,.406,.014,.021)
+         for(const b of [-1,1])orb(bronze,x+.231*a,Y+(pitch-.029)*.5*b,z+.033,.016,.016,.012,9,6)
+         for(const b of [-1,1])orb(bronze,x+.168*a,Y+(pitch-.169)*.5*b,z+.061,.012,.012,.008,9,5)
        }
-       if(j===0&&i===1){
-         pull(gilt(0x93794e),bronze,x,Y,.141,.126,principal?2:1)
-       }else{
-         // Hammered heads along the edges of the individual iron plates.
-         for(let side of [-1,1]){
-           for(let k=-1;k<=1;k++)orb(bronze,x+.212*side,Y+k*.241,.138,.012,.012,.008,10,5)
-           orb(bronze,x,Y+.241*side,.138,.012,.012,.008,10,5)
-         }
+       if(j===0&&i===1)pull(gilt(0x93794e),bronze,x,Y,z+.068,.111,principal?2:1)
+     }
+   }
+   // The shell section changes continuously from a hollow through a
+   // narrow fillet, convex roll and outer quirk to the next reveal.
+   const shape=[[0,-.184],[.026,-.155],[.048,-.139],[.061,-.082],[.068,-.047],[.09,-.031],
+     [.106,-.036],[.12,-.028],[.126,.009],[.143,.056],[.173,.092],[.21,.114],
+     [.25,.121],[.29,.116],[.333,.092],[.368,.05],[.381,.01],[.381,-.014],[t,-.011]]
+   for(let i=0;i<4;i++){
+     const R=r+i*t,D=depth(i),start=i?depth(i-1)-.011:z-.063
+     arc(wall,R,start,0,D+shape[0][1]-start,.86)
+     // Physical arc length for the grain of the stone.
+     const length=[0]
+     for(let j=1;j<shape.length;j++)length.push(length[j-1]+Math.hypot(shape[j][0]-shape[j-1][0],shape[j][1]-shape[j-1][1]))
+     const uv=trim.data.uv
+     const first=uv.length
+     grid(trim,N,shape.length-1,(u,v,b,j)=>{
+       const [s,d]=shape[shape.length-1-j],q=R+s
+       return [q*cos(u*PI),y+q*sin(u*PI),D+d,.996-.154*(d<-.01?1:0)]
+     },PI*(R+.21),.55)
+     for(let j=0;j<shape.length;j++)for(let n=0;n<=N;n++)uv[first+2*(j*(N+1)+n)+1]=length[shape.length-1-j]
+     for(const k of [-1,1]){
+       const x=k*(R+.249),m=i%2?lime:trim
+       // Full-depth masonry behind the engaged shafts, carried up to
+       // the curved returns. All stepped jambs run back into the wall.
+       const back=-1.227,front=D-.069
+       box(wall,k*(R+t/2),(y+sill)/2,(back+front)/2,t+.002,y-sill+.009,front-back)
+       box(trim,k*(R+.071),2.465,D-.146,.139,2.461,.196)
+       box(trim,k*(R+.214),1.334,D-.085,.407,.166,.384)
+       lathe(m,x,D,[[.167,1.399],[.174,1.447],[.168,1.477],[.133,1.499],[.139,1.536],
+         [.138,1.566],[.118,1.603],[.119,2.069],[.144,2.099],[.145,2.142],
+         [.122,2.171],[.127,2.199]],22)
+       // The fluted bolster is turned from one surface. Its convex ribs
+       // merge into the neck rings at each end.
+       grid(trim,42,10,(u,v)=>{
+         const a=tau*u,b=sin(PI*v),q=.115+b*(.044+.021*cos(a*14))
+         return [x+q*sin(a),2.182+v*.328,D+q*cos(a),1-.077*b*(1-cos(a*14))]
+       },1,.34)
+       lathe(m,x,D,[[.12,2.498],[.149,2.514],[.153,2.544],[.127,2.572],[.118,2.638],
+         [.117,3.609],[.139,3.625],[.148,3.647],[.143,3.664],[.127,3.683],
+         [.134,3.706],[.164,3.742],[.17,3.773]],24)
+       // Stepped abaci bed each roll individually. They meet their
+       // neighbours along the stepped seam rather than a bridging slab.
+       const planes=[[3.759,.16],[3.796,.189],[3.824,.197],[3.841,.168],
+         [3.867,.165],[3.909,.213],[3.933,.226],[3.949,.198],[3.974,.197]]
+       for(let j=0;j<planes.length-1;j++){
+         const [v,a]=planes[j],[w,b]=planes[j+1]
+         box(j===3?base:trim,k*(R+t/2),(v+w)/2,D-.164,t+.001,w-v,.328+2*a,t+.001,.328+2*b)
        }
      }
    }
-   for(let j=0;j<=6;j++){
-     const R=r+j*.27,Z=.07+j*.112
-     arch(j%2?ochre:wall,0,y,Z,R,0,.55,.1,N)
-     arch(j%2?base:trim,0,y,Z+.1,R,.27,.55,.012,N)
-     if(j===2||j===5){
-       for(const [d,z,t] of [[.06,.114,.029],[.137,.123,.048],[.218,.12,.026]]){
-         bead(trim,R+d,t,Z+z)
-         for(const k of [-1,1])rod(trim,[k*(R+d),.61,Z+z],[k*(R+d),y,Z+z],t,t,12)
-       }
-     }else{
-       grid(trim,N,14,(u,v)=>{const q=PI*u,s=PI*v,R1=R+.135*(1+cos(s));return [R1*cos(q),y+R1*sin(q),Z+.11+.121*sin(s)]},PI*R,.38)
-       for(const k of [-1,1]){
-         const X=(R+.135)*k,D=Z+.11
-         lathe(trim,X,D,[[.212,.55],[.212,.81],[.16,.87],[.149,.98],[.178,1.02],[.132,1.11],[.132,3.76],[.17,3.82],[.14,3.9],[.217,4.06],[.217,4.18],[0,4.18]],24)
-       }
+   arc(trim,r+4*t,depth(3)-.011,0,-.189)
+   // Cut the staircase back to the threshold inside the reveal.
+   const n=9
+   for(let i=0;i<n;i++){
+     const rise=sill/n,Y=(i+1)*rise,Z=3.294-.299*i,W=8.176-.161*i
+     const block=stone(0xc8bba1,.954+.072*(i%3)/2)
+     box(block,0,Y-rise*.5,(-1.25+Z)/2,W,rise,Z+1.25)
+     for(let j=1;j<6;j++){
+       const X=W*((j+(i%2)*.395)/6-.5)
+       rect(dark,X,Y-rise*.5,Z+.0017,.005,rise)
      }
    }
-   for(const k of [-1,1])box(trim,k*2.153,4.191,.5,2.02,.16,1.11)
-   for(let j=0;j<4;j++)box(stone(0xc4b79f,1+.036*j),0,.082+j*.164,1-j*.153,7.5-.35*j,.164,2.31-j*.3)
  }
  function belt(w,bayDoor){
    for(const [y,d,t] of [[7.17,.115,.23],[7.35,.14,.16],[11.67,.112,.13],[11.82,.16,.22],[12.1,.31,.137],[12.32,.115,.25]]){
@@ -113,7 +158,7 @@ export function build({mat}){
      arch(base,X,11.08,.14,step*.327,.046,11.08,.143,12)
      arch(trim,X,11.08,.283,step*.327+.046,.071,11.08,-.106,12)
      arch(wall,X,11.08,.177,step*.327+.117,step*.173-.117,11.08,-.155,12)
-     if(j===3)slit(X,8.09,10.72,.047,.206)
+     if(j===3)slit(X,bayDoor?7.537:8.09,10.72,.047,bayDoor?.264:.206)
    }
    for(let j=-13;j<=13;j++)box(ochre,j*.239,12.02,.155,.127,.165,.124)
  }
@@ -123,6 +168,14 @@ export function build({mat}){
      const x=(i+.5-n/2)*pitch
      const hasDoor=!isEast&&(n===3?i===1:i===(aisle===0?2:1))
      local(0,x,0,0,()=>{
+       // A genuine opening through the face and its backing. The small
+       // overlap at the arris is hidden under the outer archivolt.
+       const jamb=2.493,spring=3.97,head=jamb+spring
+       if(hasDoor){
+         for(const k of [-1,1])box(base,k*(4.25+jamb)/2,head/2,-.731,4.25-jamb,head,1.462)
+         box(base,0,(h+head)/2,-.731,pitch,h-head,1.462)
+         grid(base,96,1,(u,v)=>[jamb*cos((1-u)*PI),mix(spring+jamb*sin(u*PI),head,v),0],jamb*2,jamb)
+       }else box(base,0,h/2,-.731,pitch,h,1.462)
        for(let j=0;j<47;j++){
          const y=j*h/47
          for(let a=-4.25;a<4.24;){
@@ -130,7 +183,20 @@ export function build({mat}){
            // Distinct stone courses with shallow raked joints.
            const col=stone(j<4?0xc4bba7:0xe8d7b8,.954+rnd()*.091)
            const z=.008+.009*rnd(),p=a+.005,q=b-.005
-           face(col,[p,y+.006,z,.83],[q,y+.006,z,.83],[q,y+h/47-.005,z],[p,y+h/47-.005,z],a,y)
+           const low=y+.006,high=y+h/47-.005
+           if(hasDoor&&low<head&&q>-jamb&&p<jamb){
+             const limit=sqrt(max(0,jamb*jamb-max(0,high-spring)**2))
+             for(const k of [-1,1]){
+               const start=max(limit,k<0?-q:p),end=k<0?-p:q
+               if(end<=start)continue
+               const width=end-start
+               grid(col,high<=spring?1:10,1,(u,v)=>{
+                 const X=mix(start,end,k>0?u:1-u)
+                 const arch=X<jamb?spring+sqrt(jamb*jamb-X*X):low
+                 return [k*X,mix(max(low,arch),high,v),z,.83+.17*v]
+               },width,high-low,a,y)
+             }
+           }else face(col,[p,low,z,.83],[q,low,z,.83],[q,high,z],[p,high,z],a,y)
            a=b
          }
        }
@@ -151,7 +217,7 @@ export function build({mat}){
          face(trim,xy(3.52,-.02),xy(3.727,-.02),xy(3.727,.02),xy(3.52,.02))
        }
        // The three east sills clear the high return of the apse roofs.
-       slit(0,isEast?16.657:15.883,21.997,.042,.353)
+       slit(0,isEast?16.657:hasDoor?17.742:15.883,21.997,.042,.353)
      })
    }
    for(let i=0;i<=n;i++){
@@ -224,7 +290,7 @@ export function build({mat}){
    })
  }
  for(let i=0;i<4;i++)for(let j=0;j<3;j++)local(0,(i-1.5)*pitch,0,(j-1)*pitch,()=>vault([j===2,i===3,j===0,i===0]))
- box(base,0,h/2,0,34,h,25.5)
+ box(base,0,h/2,0,31.1,h,22.6)
  for(let i=0;i<4;i++)local(i*PI/2,[0,17,0,-17][i],0,[12.75,0,-12.75,0][i],()=>front(i%2?3:4,i))
  local(PI/2,17,0,0,()=>{
    for(let k=-2;k<=2;k++){

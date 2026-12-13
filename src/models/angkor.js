@@ -1,3 +1,4 @@
+import {naga} from './naga.js'
 // Angkor Wat. The west entrance is local +z. Gallery axes are offset
 // along the approach. See Glaize pp. 62–65 and Nafilyan's sections.
 import {atelier,PI,sin,cos,abs,mix,round} from './carving.js'
@@ -75,15 +76,27 @@ export function build({mat}){
   }
   function pillar(x,z,h,r,rich=false){
     const m=shade()
-    pier(m,x,h*.48,z,.832*h,r*1.771,r*1.634)
-    pier(earth,x,.106*h,z,.166*h,r*2.321,r*1.82)
-    box(cream,x,h*.052,z,r*2.556,h*.104,r*2.556)
-    box(dark,x,h*.842,z,r*1.989,h*.057,r*1.989)
-    pier(tan,x,h*.902,z,h*.107,r*1.833,r*2.716)
-    box(m,x,h*.978,z,r*3.003,h*.077,r*3.003)
+    // The foot, torus, taper and neck are a single continuous cut,
+    // including the usually shaded return on the back of each pier.
+    const profile=[
+      [-.006,2.56,m],[.054,2.56,grey],[.062,2.47,dark],[.067,2.19,tan],
+      [.081,2.36,m],[.097,2.36,grey],[.106,2.25,m],[.139,1.89,earth],
+      [.152,1.86,tan],[.162,1.96,m],[.17,1.755,m],[.808,1.64,earth],
+      [.813,1.79,tan],[.832,1.79,m],[.842,1.681,m],[.889,2.036,grey],
+      [.931,2.66,tan],[.944,2.72,dark],[.951,2.53,m],[.968,3,m],[1.007,3]
+    ]
+    for(let i=1;i<profile.length;i++){
+      const [a,w,colour]=profile[i-1],[b,u]=profile[i]
+      pier(colour,x,(a+b)*h/2,z,(b-a)*h,w*r,u*r)
+    }
+    // Seal the exposed top and bottom of free-standing plinths.
+    if(rich||h<3.5){
+      box(m,x,.008*h,z,2.531*r,.028*h,2.531*r)
+      box(m,x,.997*h,z,2.99*r,.02*h,2.99*r)
+    }
     if(rich){
-      box(honey,x,h*.188,z,2.08*r,.126,2.08*r)
-      for(const k of both)rect(cream,x+k*r*.621,h*.511,z+.877*r,.046,.526*h)
+      box(grey,x,h*.188,z,1.91*r,.018*h,1.91*r)
+      for(const k of both)box(grey,x+k*r*.621,h*.511,z+.833*r,.031,.526*h,.104)
       for(const q of [.287,.736]){
         const y=h*q
         leaf(tan,x,y-r*.769,z+.863*r,.919*r,1.483*r,.193*r,0,4,3)
@@ -295,8 +308,8 @@ export function build({mat}){
     around(4,j=>{
       if(cross||j%2===0){
         doorway(width*.313,high*.87,a+.053,rich)
-        if(rich&&!j)for(const k of both)devata(k*width*.413,a+.061,k)
-        for(const k of both)pillar(k*width*.349,a+1.286,high,.446,rich)
+        if(rich&&!j)for(const k of both)devata(k*(width*.5-.482),a+.061,k)
+        for(const k of both)pillar(k*width*(rich?.278:.349),a+1.286,high,.446,rich)
         box(tan,0,high+.177,a+.446,width+.513,.486,3.214)
         local(PI*.5,0,0,a*.766,()=>roof(a*.997+2.367,width+.902,high+.458,width*.446,false,rich))
         pediment(width+.153,high+.442,a*1.265+1.279,width*.451,rich)
@@ -568,24 +581,54 @@ export function build({mat}){
   // The western cloister has three east-west passages and a crossing
   // aisle. The four spaces between them are left open to the sky.
   const start=43.609,end=101.609,mid=(start+end)/2
-  for(const x of [-16.319,0,16.319]){
-    const deck=front+2.123
-    local(0,x,front,0,()=>{
-      box(dull,0,1.0615,mid,x?7.361:8.899,2.123,46.64)
-      local(0,0,0,end-6.124,()=>stair(4.345,2.123,6.1,11))
-      local(0,0,2.123,start,()=>stair(3.427,middle-deck,6.79,19))
+  // Form the four sunken courts around a continuous crossing. The
+  // foundations follow the outside column lines, including both half
+  // galleries. Widths include the flared foot and an exposed margin.
+  function causeway(length,width,height){
+    const z=width/2
+    box(dark,0,-height*.5-.018,0,length,height-.092,width-.31)
+    for(const k of both)local(k>0?0:PI,0,0,z*k,()=>{
+      blocks(length,height-.518,-.147,0,.204-height,1.188,.394)
+      box(earth,0,.078-height,-.104,length,.167,.283)
+      box(grey,0,.19-height,-.109,length,.074,.208)
+      box(grey,0,-.267,-.114,length,.134,.158)
+      box(tan,0,-.181,-.08,length,.063,.161)
+      const n=round(length/1.43)
+      for(let j=0;j<n;j++){
+        const x=length*((j+.5)/n-.5)
+        box(shade(),x,-.093,-.248,length/n-.009,.186,.496)
+      }
     })
-    for(const [a,b,h] of [[start,start+6,2.257],[start+6,start+11.63,1.164],[start+11.63,end-5,.022],[end-5,end,-.893]]){
-      local(-PI*.5,x,deck+h,(a+b)/2,()=>gallery(b-a,x?0:3))
-      if(h>1)local(0,x,deck+h,b+.055,()=>pediment(4.76,4.872,0,2.167,false))
+    box(dull,0,-.096,0,length,.192,width-.986)
+  }
+  const span=16.319,level=front+2.145
+  for(const x of [-span,0,span]){
+    const side=Math.sign(x),width=x?6.703:9.674
+    // Side galleries face inward. Their inner aisle shifts the centre
+    // of the supporting masonry 1.135 m towards the tank.
+    const axis=x-side*1.135
+    for(const [a,b,rise] of [[start,49.5,2.235],[49.5,start+11.63,1.142],[start+11.63,end-5,0],[end-5,end,-.915]]){
+      const y=level+rise
+      local(PI*.5,axis,y,(a+b)/2,()=>causeway(b-a,width,y-front))
+      local(-PI*.5*(side||1),x,y,(a+b)/2,()=>gallery(b-a,x?0:3))
+      if(rise>1)local(0,x,y,b+.055,()=>pediment(4.76,4.872,0,2.167,false))
+    }
+    // Each short stair starts on the lower landing. Its top nosing
+    // meets the next cut-stone threshold exactly at the change of level.
+    for(const [z,y,dh,n,run] of [[49.5,level+2.235,middle-level-2.235,9,2.97],
+        [start+11.63,level,1.142,6,2.032],[end-5,level-.915,.915,5,1.86],
+        [end,front,level-.915-front,7,2.404]]){
+      local(0,x,y,z,()=>stair(2.364,dh,run,n))
     }
   }
-  local(0,0,front,mid,()=>{
-    box(earth,0,1.068,0,34.27,2.136,8.449)
-    galleryAt(0,2.142,0,33.678)
-    for(const k of both)local(k*PI*.5,k*17.02,0,0,()=>stair(3.31,2.136,4.206,11))
-  })
-  function galleryAt(x,y,z,len){local(0,x,y,z,()=>gallery(len,3))}
+  // Butt the transverse foundations into the longitudinal ones instead
+  // of superimposing a second, nearly coplanar deck.
+  const edge=span-1.135-6.703/2,inside=9.674/2
+  for(const k of both){
+    local(0,k*(inside+edge)/2,level,mid,()=>causeway(edge-inside,9.674,level-front))
+    local(k*PI*.5,k*(span+2.2165),front,mid,()=>stair(3.31,level-front,4.206,11))
+    local(0,k*(span+inside)/2,level,mid,()=>gallery(span-inside,3))
+  }
   function library(x,y,z,small=false){
     local(0,x,y,z,()=>{
       const w=small?6.751:9.941,d=small?11.046:20.038,h=small?1.276:2.49
@@ -686,50 +729,7 @@ export function build({mat}){
   }
   function serpent(x,z){
     local(0,x,0,z,()=>{
-      box(earth,0,.328,0,1.189,.656,1.063,1.029,.89)
-      for(const [w,h] of [[1.308,.076],[1.223,.168],[1.127,.451],[1.269,.551],[1.369,.663]]){
-        box(shade(1.06),0,h,0,w,.112,w*.77)
-      }
-      // The seven hoods meet in a broad fan. Carved seams radiate from
-      // the neck and the scales turn at the edge of the stone.
-      const crown=t=>2.763-.588*abs(t)**1.411
-      const hood=(t,v)=>[t*(.273+1.123*v),mix(.659,crown(t),v),-.139+.114*v]
-      grid(grey,28,9,(u,v)=>[...hood((u-.5)*2,v),.934+.107*cos(u*PI*12)],2.65,1.877)
-      grid(dull,14,7,(u,v)=>{const [x,y,z]=hood(1-2*u,v);return [x,y,z-.178]},2.65,1.877)
-      for(let i=-3;i<=3;i++){
-        const t=i/3,h=crown(t),u=1.222*t
-        const m=shade(1.081)
-        grid(m,12,8,(s,v)=>{
-          const a=2*PI*s,rx=.074+.127*v
-          const x=t*(.252+.973*v)+rx*sin(a)
-          const y=mix(.675,h,v)-t*.124*sin(a)*v
-          const z=.013+.116*v+cos(a)*(.123+.036*v)
-          return [x,y,z,.983+.099*cos(8*PI*v)]
-        },.929,h-.663)
-        for(let j=0;j<7;j++){
-          const v=.173+.109*j,x=t*(.252+.973*v),w=.081+.119*v
-          ribbon(grey,[[-1,.047],[0,-.053],[1,.047]].map(([a,b])=>
-            [x+w*a,mix(.675,h,v)+b-t*.117*a*v,(a?.049:.131)+.155*v,.034]),1.267,3)
-        }
-        volume(m,[[u*.869,h-.302,.119,.112,.137],[u*.913,h-.193,.136,.188,.183],
-          [u,h-.076,.152,.232,.201],[u,h+.037,.161,.228,.218],
-          [u*1.012,h+.124,.124,.209,.171],[u*1.039,h+.207,.069,.159,.126],
-          [u*1.088,h+.279,.019,.113,.083],[u*1.153,h+.459,-.033,.016,.017]],12)
-        orb(dull,u,h-.137,.354,.166,.078,.157,10,5)
-        orb(recess,u,h-.084,.414,.137,.031,.093,10,4)
-        orb(tan,u,h-.034,.391,.171,.064,.182,10,5)
-        leaf(cream,u,h+.054,.323,.172,.298,.073,t*.474,6,7)
-        for(const k of both){
-          rod(cream,[u+k*.093,h-.044,.484],[u+k*.082,h-.159,.503],.025,.003,7)
-          orb(earth,u+k*.123,h+.074,.31,.074,.063,.068,10,5)
-          orb(tan,u+k*.124,h+.069,.358,.041,.043,.032,9,5)
-          orb(dark,u+k*.058,h+.014,.493,.026,.018,.021,7,4)
-          ribbon(cream,[[u+k*.021,h+.106,.341,.027],[u+k*.119,h+.147,.314,.032],
-            [u+k*.185,h+.142,.258,.041],[u+k*.217,h+.213,.129,.008]],1.36,4)
-          scroll(grey,u+k*.174,h-.074,.29,.082,k,.25)
-          leaf(tan,u+k*.076,h+.081,.287,.134,.247,.074,k*.633+t*.211)
-        }
-      }
+      naga(shop,{earth,grey,dull,cream,tan,dark,recess,shade})
     })
   }
   local(0,0,0,117.284,()=>{

@@ -13,7 +13,7 @@ await Promise.all([encoder.ready,decoder.ready,reducer.ready])
 mkdirSync('public/scale',{recursive:true})
 const textures=new Map()
 async function tone(kind){
- const key=kind==='tile'?'stone':kind
+ const key=({tile:'stone',lead:'enamel',byzantine:'fired'})[kind]??kind
  if(key==='plain'||key==='bronze')return null
  if(textures.has(key))return textures.get(key)
  const size=['delhi','jerusalem'].includes(key)?384:key.startsWith('visitor-')?96:1

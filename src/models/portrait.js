@@ -1,3 +1,4 @@
+import {visage} from './visage.js'
 // Profiles use the height of an individual sculpture as their unit.
 // Stations on the limbs follow the bone, then roll into the adjacent
 // joint. Extra sections are inserted over short bends such as the thumb.
@@ -28,24 +29,42 @@ export function sculptureGeometry(type,variant,lod){
   const {leaf}=relief(shop)
   const paint=shop.material()
   const stone=paint(0xffffff,.937),raised=paint(0xffffff,1.09),faded=paint(0xfffaf4,.829)
-  const warm=paint(0xfff7ed,.94),recess=paint(0xeee7df,.524),deep=paint(0xede9e3,.267)
+  const warm=paint(0xfff7ed,.94)
   const n=high?26:medium?12:7
   const chola=type==='chola'||type==='guardian',gothic=type==='saint',khmer=type==='devata'
   const marble=chola?warm:stone
   function oval(m,x,y,z,rx,ry=rx,rz=rx,count=high?14:8){
     orb(m,x,y,z,rx,ry,rz,count,Math.ceil(count*.625))
   }
-  function swell(m,rows,N=n,steps=high?3:1,map=null){
+  function swell(m,rows,N=n,steps=high?3:1,map=null,warp=null){
     // Stations are y, radius x, radius z, centre z, centre x.
     const R=(rows.length-1)*steps
     const stations=Array.from({length:R+1},(_,i)=>between(rows,i/R))
+    const start=m.data.uv.length
     grid(m,N,R,(u,v,i,j)=>{
-      const [y,rx,rz,z,x]=stations[j],a=u*tau
+      const a=u*tau
+      let row=stations[j]
+      if(warp){
+        const y=warp(a,v)
+        let low=0,upper=R
+        while(upper>low+1){
+          const mid=(upper+low)>>1
+          if(stations[mid][0]<y)low=mid
+          else upper=mid
+        }
+        const from=stations[low],to=stations[upper]
+        const t=(y-from[0])/(to[0]-from[0])
+        row=from.map((x,i)=>mix(x,to[i],t))
+      }
+      const [y,rx,rz,z,x]=row
       const p=[x+max(0,rx)*sin(a),y,z+max(0,rz)*cos(a)]
       return map?map(p,a,y,v):p
     },tau*max(...rows.map(q=>q[1])),rows.at(-1)[0]-rows[0][0])
+    // The texture follows physical height even where geometry follows a fold.
+    if(warp)for(let j=0;j<=R;j++)for(let i=0;i<=N;i++)
+      m.data.uv[start+2*(j*(N+1)+i)+1]=warp(i*tau/N,j/R)-rows[0][0]
   }
-  function tube(m,curve,N=high?12:7,steps=high?3:1){
+  function tube(m,curve,N=high?12:7,steps=high?3:1,fold=null){
     const points=curve.map(([x,y,z,r,s=r])=>[x,y,z,r,s])
     const R=(curve.length-1)*steps
     const stations=Array.from({length:R+1},(_,i)=>between(points,i/R))
@@ -64,7 +83,8 @@ export function sculptureGeometry(type,variant,lod){
     }
     grid(m,N,R,(u,_,i,j)=>{
       const [o,X,Z]=frames[j],a=tau*u
-      const s=sin(a)*max(stations[j][3],0),t=cos(a)*max(stations[j][4],0)
+      const f=fold?fold(a,j/R):0
+      const s=sin(a)*max(stations[j][3]+f,0),t=cos(a)*max(stations[j][4]+f,0)
       return [o.x+s*X.x+t*Z.x,o.y+s*X.y+t*Z.y,o.z+s*X.z+t*Z.z]
     },curve[0][3]*tau,len)
   }
@@ -85,50 +105,23 @@ export function sculptureGeometry(type,variant,lod){
       const line=(m,rows,N=8,k=3)=>tube(m,rows.map(q=>q.map(a=>a*r)),N,k)
       const lump=(m,a,b,c,d,e,f,g=12)=>oval(m,...p(a,b,c),d*r,e*r,f*r,g)
       const form=(m,rows,N,K,map)=>swell(m,rows.map(row=>row.map(v=>v*r)),N,K,map)
-      // The nose, chin and cheek planes grow out of a single face.
-      const head=[[-1.125,.063,.188,.369,0],[-1.058,.351,.482,.277,0],[-.935,.566,.643,.184,0],
-        [-.723,.767,.771,.095,0],[-.411,.911,.851,.037,0],[-.167,.978,.937,-.021,0],
-        [.157,.973,.974,-.046,0],[.473,.945,.981,-.066,0],[.779,.864,.914,-.072,0],
-        [1.039,.643,.759,-.091,0],[1.23,.262,.44,-.134,0],[1.261,.002,.008,-.126,0]]
-      form(marble,head,high?56:medium?20:10,high?5:1,([X,Y,Z],a)=>{
-        if(far||cos(a)<0)return [X,Y,Z]
-        const u=abs(X/r),v=Y/r
-        const g=(cx,cy,wx,wy)=>Math.exp(-sq((u-cx)/wx)-sq((v-cy)/wy))
-        const eye=g(.38,.045,.267,.136),brow=g(.372,.241,.354,.122)
-        const nose=g(0,-.106,.121,.428)
-        const d=.118*brow-.104*eye+.18*nose+.115*g(.469,-.224,.263,.192)
-          +.066*g(.285,-.544,.358,.289)+.075*g(.01,-.931,.273,.153)
-        return [X,Y-r*.045*cos(a)**2,Z+r*d,.981-.179*eye+.055*brow]
-      })
+      visage(grid,marble,type,variant,lod,r)
       if(!far){
-        const bridge=gothic?.138:.159
-        form(stone,[[-.429,.032,.043,1.026,0],[-.364,bridge,.107,1.091,0],[-.309,.148,.125,1.114,0],
-          [-.191,.128,.171,1.048,0],[.046,.101,.137,.987,0],[.254,.141,.079,.876,0],[.303,.144,.061,.79,0]],high?22:10,high?3:1)
         for(const k of sides){
-          // A narrow carved slit separates two convex almond-shaped lids.
-          const lid=(t,b)=>{
-            const w=sin(PI*t),s=.142+.518*t
-            return [k*s,.033+.033*t-(buddha?.048:.012)*w+w*b,.936-.246*t*t+.042*w]
-          }
-          const rim=(a,s)=>Array.from({length:8},(_,i)=>[...lid(i/7,a),.007+s*sin(i*PI/7)])
-          line(deep,rim(-.023,buddha?.011:.023),high?8:5,1)
-          line(stone,rim(.031,.052),high?10:5,high?2:1)
-          if(high){
-            if(!buddha)lump(warm,k*.359,.021,.886,.194,.042,.052,15)
-            line(raised,rim(-.067,.023),7,2)
-            line(faded,rim(.122,.017),7,2)
-            line(faded,[[.063*k,.148,1.061,.009],[.194*k,.234,1.004,.034],[.401*k,.256,.966,.04],[.603*k,.226,.811,.04],[.768*k,.145,.613,.003]])
-            lump(recess,.144*k,-.396,1.141,.054,.025,.029)
-            line(faded,[[k*.069,-.43,1.016,.024],[k*.073,-.508,1.012,.019],[k*.076,-.56,1.01,.008]])
-          }
-          lump(marble,k*.184,-.341,1.053,.096,.072,.093)
           // Helix, hollow of the ear and a pendant lobe.
-          const e=buddha?.826:.553
-          lump(marble,k*.942,-.206,.033,.167,e*.742,.171)
+          const e=buddha?.989:.596
+          grid(marble,high?36:15,high?17:6,(u,v)=>{
+            const a=-k*u*tau,w=v*sin(a)
+            const z=.077+.141*Math.exp(-sq((v-.744)/.148))-.089*sin(PI*v)-.171*v**15
+            const rim=.93+.171*v*cos(a)*(.931+.339*w)-.089*w+.049*sin(w*PI)
+            const y=-e*.397+e*.613*w+.03*v*cos(a)
+            return [...p(k*rim,y,z-.083*w),.784+z]
+          },r*1.09,r*.287)
+          lump(marble,k*.937,-.307,.003,.127,.347,.121)
           if(high){
-            lump(faded,k*1.021,-.16,.173,.083,.237,.043)
-            line(stone,[[k*.9,.046,.18,.046],[k*1.096,.131,.137,.069],[k*1.142,-.054,.151,.066],[k*1.039,-.334,.157,.054],[k*.987,-e,.156,.053],[k*.907,-e+.082,.166,.04]])
-            line(raised,[[k*1.003,-.305,.213,.017],[k*.98,-.137,.211,.037],[k*1.043,-.002,.19,.027]])
+            line(stone,[[.862*k,.122,.146,.033],[.96*k,.041,.151,.044],[.99*k,-.121,.113,.048],[.924*k,-.276,.101,.036],[.891*k,-.308,.147,.008]])
+            lump(raised,k*.962,-e*.832,.159,.099,e*.197,.096)
+            if(buddha)line(marble,[[k*.967,-.317,.093,.041],[k*.959,-.564,.158,.043],[k*.951,-.818,.16,.047],[k*.994,-e,.138,.029]])
           }
           if(chola||khmer){
             lump(raised,k*.982,-.593,.179,.092,.093,.082)
@@ -139,15 +132,7 @@ export function sculptureGeometry(type,variant,lod){
             }
           }
         }
-        for(const [offset,width,m] of [[-.021,.018,recess],[.025,.047,marble],[-.084,.049,raised]]){
-          const pts=[]
-          for(let i=-5;i<=5;i++){
-            const t=i/5,u=abs(t),lip=.972-.149*u*u
-            pts.push([t*.357,-.593+.033*u*u+offset*(1-u*u)+.016*sin(PI*u*1.483)*(offset>0?1:.375),lip,.006+(1-u*u)*width])
-          }
-          line(m,pts,high?10:5,high?2:1)
-        }
-        if(buddha)lump(raised,0,.297,.998,.043,.048,.031)
+        if(buddha)lump(raised,0,.303,.977,.047,.047,.069)
       }
       if(buddha){
         form(faded,[[.49,.929,.947,-.096,0],[.668,1.014,1.065,-.114,0],[.975,.908,.982,-.126,0],
@@ -157,9 +142,18 @@ export function sculptureGeometry(type,variant,lod){
           levels.forEach(([v,radius,count],j)=>{
             for(let i=0;i<count;i++){
               const a=tau*(i+.5*(j%2))/count
-              const u=radius*sin(a),w=-.108+radius*1.071*cos(a)
-              lump(stone,u,v,w,.13,.114,.131,8)
-              lump(raised,u+.079*sin(a),v+.053,w+.086*cos(a),.069,.072,.067,6)
+              // Each lock rolls inwards, on a tangent plane which
+              // follows the turn of the skull up to the ushnisha.
+              const slope=[-.07,.14,.47,.66,.793,.59,.517,.86][j]
+              const c=Math.sqrt(1-slope*slope),pitch=.105-j*.004
+              grid(faded,11,8,(u,v)=>{
+                const q=-u*tau,H=v*1.486
+                const cut=sin(q-9.764*v+.33)*sin(PI*v)
+                const z=.088*cos(H)+.022*cut-.021*v**9
+                const x=pitch*sin(H)*cos(q),y=.105*sin(H)*sin(q)
+                const R=radius+z*c-slope*y
+                return [...p(R*sin(a)+x*cos(a),levels[j][0]+z*slope+c*y,-.101+R*1.061*cos(a)-x*sin(a)),.91+.16*cut-.101*v]
+              },.546*r,.139*r)
             }
           })
         }
@@ -224,21 +218,60 @@ export function sculptureGeometry(type,variant,lod){
           }
         }
       }else{
-        const beard=variant%3===0
-        form(faded,[[.47,1,.999,-.097,0],[.833,.964,.961,-.133,0],[1.171,.698,.685,-.152,0],
-          [1.348,.417,.408,-.151,0],[1.377,0,0,-.143,0]],n,2)
-        for(let i=-5;i<=5;i++){
-          const a=i*PI/10,c=cos(a),s=sin(a)
-          const rows=[[s*.535,1.301,.428*c,.091],[s*.836,1.009,.698*c,.154],[s,.719,.833*c,.148],[s*1.058,.546+.097*cos(i*4.661),.721*c,.125]]
-          if(abs(i)>=3)rows.push([s*1.088,.187,.391*c,.148],[s*1.022,-.309,.301*c,.167],[s*1.172,-.812,.284*c,.206],[s*.969,-1.378,.111*c,.159],[s*.927,-1.478,.156*c,.022])
-          line(stone,rows,high?10:6,high?3:1)
-          if(high&&beard){
-            const x=.125*i,L=1.715-.329*abs(x)
-            line(i%2?warm:faded,[[x,-.707+.315*x*x,.976-.352*x*x,.08],[x*.871,-.952,.969-.348*x*x,.088],
-              [x*.781+.038*cos(i),-1.149,.893+.033*cos(i),.093],[x*.735,-1.307,.843,.096],
-              [x*.621+.076*sin(i),-L+.11,.77,.069],[x*.591+.087*cos(i),-L,.719,.016]],9,3)
-            if(abs(i)===1)line(raised,[[.031*i,-.465,1.052,.041],[.226*i,-.489,1.063,.052],
-              [.413*i,-.541,.994,.061],[.556*i,-.747,.947,.049],[.539*i,-.858,.918,.007]],10,4)
+        // A centre part sweeps into the temples. Carve a continuous
+        // surface along the whole hairline. Smaller striations follow
+        // the curl of the larger locks, changing with each head.
+        const beard=variant%3===0,veil=variant%3===2
+        const phase=.73*variant
+        grid(stone,high?160:far?20:52,high?36:far?6:13,(u,v)=>{
+          const a=(u-.5)*tau,w=sin(a),f=max(0,cos(a)),c=cos(a)
+          const side=abs(w),t=1-v
+          const hairline=(veil?.673:beard?.565:.629)+.152*sin(PI*side)-.271*side**4+.038*cos(6*a+phase)
+          const y=mix(mix(hairline,-1.124+.234*sin(9*a+phase),min(1,(1-f)**3*1.36)),1.487,v)
+          const shape=1.016*Math.sqrt(max(0,1-(max(0,y-.667)/.82)**2))
+          const lock=21*a+.93*sin(y*5.4+phase)+.45*sin(a*4)+1.1*y
+          const lobes=cos(lock)+.482*cos(2*lock+.76)+.319*cos(3*lock+.21)
+          const d=shape*(1.056+.071*(1-f)+.034*lobes+.162*max(0,-y)+.045*cos(a*9+phase))
+          const R=d*(1-.214*t**15)
+          return [...p(R*w,y,R*c-.032),.866+.119*lobes]
+        },r*6.456,r*2.671)
+        for(const k of sides){
+          // A change of direction over each ear. Keep both edges under
+          // the adjacent face, even where the wave meets the temples.
+          const L=veil?1.19:beard?1.477:1.24
+          grid(stone,high?50:far?8:21,high?53:far?8:18,(u,v)=>{
+            const a=k*u*tau,t=1-v,b=sin(a)
+            const x=mix(.844,1.037,min(1,t*3))+.095*sin(11*t+phase)*t
+            const section=.113+.112*sin(t*PI*.78)+.031*sin(21*t)
+            const groove=cos(9*a+1.131*sin(t*11+phase)+t*5)
+            const d=section*(1+.132*groove+.06*sin(19*a+9*t))*(1-.89*t**13)
+            return [...p(k*(x+d*b),.794-(.79+L)*t,.172+.177*cos(8.225*t+phase)+d*1.335*cos(a)),.917+.105*groove]
+          },r*1.76,r*2.199)
+          if(!far)for(let j=0;j<(veil?3:5);j++){
+            const q=j*.108
+            const path=[[.034,.728+q,.736-.328*q,.025],[.282,.622+q*.76,1.018-.293*q,.068],
+              [.668,.562+q*.52,.867-.317*q,.093],[.909,.263+q*.49,.508-.138*q,.092],
+              [1.14,.051+q,.273-q*.6,.032]]
+            line(j%2?stone:warm,path.map(([x,y,z,w])=>[x*k,y+.034*k,z,w]),high?11:6,high?5:2)
+          }
+        }
+        if(beard&&!far){
+          grid(stone,high?98:28,high?44:16,(u,v)=>{
+            const t=1-v,m=u*2-1,q=abs(m)
+            const twist=29*m+1.32*sin(t*8-6*q)+.619*sin(11*m)+phase
+            const hair=cos(twist)+.358*sin(2*twist)+.289*cos(3*twist)
+            const w=.819*(1-.276*t-.258*t**9)
+            const d=(.037+.034*t)*hair+.032*cos(12*m+phase)
+            const top=-.827+.634*q**2
+            const chin=-1.826+.297*q**2+.12*cos(13*m+phase)
+            return [...p((m+.036*t*sin(t*7))*w,mix(top,chin,t),
+              1.058-.497*t*t-.806*q*q+d-.32*(t**27+v**23+q**14)),.881+.126*hair]
+          },r*1.654,r*1.38)
+          for(const k of sides)for(let j=0;j<3;j++){
+            const h=.037*j
+            line(stone,[[k*.017,-.569+h,1.001,.029],[k*.194,-.599+h,1.053,.049],
+              [k*.351,-.672+h,1.012,.057],[k*.48,-.744+h,.913,.045],
+              [k*.539,-.927+h,.845,.013]],high?12:6,high?5:2)
           }
         }
         if(variant%3===2){
@@ -272,10 +305,17 @@ export function sculptureGeometry(type,variant,lod){
     const X=buddha?.401:.358
     const bias=buddha?0:(variant-1.5)*.013
     const p=(u,v,d,r,b=r)=>[u,v,Z+d,r,b]
+    // Fit the actual contour to the grid so both sides of the
+    // selvedge have uninterrupted profiles at glancing angles.
+    const rim=a=>.342+.226*min(1,max(0,(sin(a)+.722)/1.257))**1.762
+    const align=(a,t)=>{
+      const y=rim(a)
+      return t<.5?mix(.027,y-.049,t*2):t<.75?mix(y-.049,y+.032,t*4-2):mix(y+.032,.703,t*4-3)
+    }
     swell(marble,[[.027,.216,.144,Z+.022,0],[.082,.243,.182,Z+.018,0],[.164,.208,.146,Z+.011,0],
       [.238,.151,.116,Z,0],[.311,.145,.116,Z-.011,0],[.382,.171,.127,Z-.008,0],
       [.467,.199,.134,Z-.012,0],[.517,.213,.115,Z-.022,0],[.551,.167,.098,Z-.026,0],
-      [.581,.097,.083,Z-.023,0],[.61,.084,.078,Z-.016,0],[.657,.077,.08,Z-.009,0],[.703,.063,.071,Z-.012,0]],high?56:n,high?6:1,([x,y,z],a,v)=>{
+      [.581,.097,.083,Z-.023,0],[.61,.084,.078,Z-.016,0],[.657,.077,.08,Z-.009,0],[.703,.063,.071,Z-.012,0]],high?(buddha?109:56):n,high?(buddha?8:6):1,([x,y,z],a,v)=>{
       const fold=Math.exp(-sq((y-.292)/.047)),t=.022*fold*sin(2*PI*v*4.116)
       const chest=.012*Math.exp(-sq((abs(x)-.102)/.066)-sq((y-.454)/.061))
       const navel=.004*Math.exp(-sq(x/.015)-sq((y-.294)/.009))
@@ -290,8 +330,19 @@ export function sculptureGeometry(type,variant,lod){
         return [x*(1+t-waist)+bias*(y-.316)*2,y+.139*bias*sin(a),
           z+(back+collar-sternum-navel+throat)*front,.941+.06*cos(3*a)+.89*front*back]
       }
-      return [x*(1+t)+neck*sin(a),y,z+.005*sin(a*5)*fold+(chest-navel+neck)*max(0,cos(a)),.953+.06*cos(3*a)]
-    })
+      // Carry the robe on the torso itself. Its edge sweeps up
+      // towards the left shoulder, returning round the back.
+      const pos=sin(a),front=max(0,cos(a))
+      const edge=rim(a)
+      const gap=edge-y
+      const hem=.009*Math.exp(-sq((gap-.008)/.008))+.003*Math.exp(-sq((gap-.027)/.006))
+      const trim=.004*Math.exp(-sq((gap-.02)/.006))
+      const cloth=min(1,max(0,gap*69))
+      const foldZ=.0032*sin(72*gap+1.648*cos(2*a)+sin(17*y))
+      const wrap=.006*cloth+hem-trim+cloth*foldZ
+      const r=wrap*min(1,max(0,(y-.139)/.082))+neck
+      return [x*(1+t)+r*pos,y,z+.004*sin(a*5)*fold+(chest-navel)*front+r*cos(a),.95+.034*cos(3*a)+(hem-2*trim+cloth*foldZ)*10]
+    },buddha&&high?align:null)
     for(const k of sides){
       const b=k>0?(chola?.026:.019):0
       tube(warm,[p(k*.087,.135,-.022,.095,.088),p(k*.213,.112,.054,.121,.096),
@@ -355,24 +406,7 @@ export function sculptureGeometry(type,variant,lod){
       }
     }
     if(buddha){
-      // Drapery rises over the left shoulder. A doubled, rolled edge
-      // follows the chest and descends into the bare right underarm.
-      grid(warm,high?32:12,high?18:8,(u,t)=>{
-        const x=mix(-.15,.163,u)
-        const top=.314+.263*(u**1.368)-.073*sq(max(0,(u-.729)*3.69))
-        const y=mix(.164+.023*u,top,t)
-        const r=.165+.052*sq((y-.302)/.262)
-        const z=.126*Math.sqrt(max(0,1-sq(x/r)))-.021*sq((y-.308)/.241)-.051*sq(max(0,(u-.808)*5.21))
-        const crease=.004*sin(29*t+5*u+.386*sin(6*t))
-        const tuck=-.044*Math.exp(-sq(t/.17))
-        return [x,y,Z+z+crease+tuck,.926+crease*9]
-      },.277,.252)
-      for(let i=0;i<(high?6:2);i++){
-        const t=.006*i
-        tube(i===0?raised:marble,[p(.061,.583-t,.025,.007),p(.081,.533-t,.089,.009),p(.057,.478-t,.119,.012),
-          p(-.064,.382-t,.108,.009),p(-.149,.344-t,.026,.003)],high?9:5,high?4:1)
-      }
-      for(const q of [.581,.601])band(warm,0,q,Z-.018,.081,.077,.0045)
+      if(!far)for(const q of [.584,.602])band(warm,0,q,Z-.018,.081,.077,.003)
       portrait(0,.761,Z,.132,.014)
     }else{
       if(!far){
@@ -442,17 +476,49 @@ export function sculptureGeometry(type,variant,lod){
     const Z=.065
     const p=(x,y,z,a,b=a)=>[x,y,z+Z,a,b]
     const waist=sign*.016
+    // The relief returns to the slab along the spine and down the
+    // weight-bearing leg. Shape the front from clavicle to iliac crest.
+    if(khmer)swell(faded,[[.024,.07,.051,-.004,0],[.36,.086,.059,-.009,0],[.528,.049,.067,-.012,waist],
+      [.63,.087,.072,-.014,0],[.701,.034,.057,-.009,0],[.768,.055,.051,-.006,0],[.845,.037,.042,-.003,0]])
     swell(warm,[[.394,.078,.059,Z,waist],[.444,.097,.068,Z,waist],[.489,.079,.058,Z,waist],
       [.518,.068,.06,Z,.014*sign],[.567,.08,.063,Z,0],[.624,.108,.069,Z,-.006*sign],
-      [.65,.12,.054,Z,-.011*sign],[q,.051,.038,Z,-.007*sign],[q+.044,.042,.044,Z,0],[q+.081,.041,.041,Z,0]],n,high?4:2)
-    // A fitted waistband and several courses of beads lie over a
-    // single continuous, pleated skirt.
-    const hem=indian?.295:.045
-    swell(stone,[[hem,.132,.074,Z,.007],[hem+.037,.128,.083,Z,.011],[.377,.122,.078,Z,.009],[.423,.114,.073,Z,.015*sign],
-      [.466,.084,.065,Z,.017*sign],[.484,.079,.059,Z,.014*sign]],high?70:24,high?5:2,([x,y,z],a,u,v)=>{
-        const k=.008*(1-.49*v)*sin(23*a+v*4)
-        return [x+k*sin(a),y+.019*cos(2*a)*(1-v),z+k*cos(a),.921+14*k]
+      [.65,.12,.054,Z,-.011*sign],[q,.051,.038,Z,-.007*sign],[q+.044,.042,.044,Z,0],[q+.081,.041,.041,Z,0]],
+      high?73:23,high?8:3,([x,y,z],a)=>{
+        const bell=(X,Y,w,h)=>Math.exp(-sq(X/w)-sq(Y/h))
+        const neck=bell(x,y-q-.024,.05,.022)*.0013*cos(365*y)
+        const line=.0032*bell(x-.009*sign,y-.493,.005,.007)
+        const rib=bell(abs(x)-.045,y-.57,.026,.036)
+        const sternum=.005*bell(x,y-.643,.013,.039)
+        const chest=(indian?.013:.018)*bell(abs(x+.006*sign)-.046,y-.616,.038,.037)
+        const ridge=.004*bell(abs(x)-.048,y-.659-.101*abs(x),.042,.0052)
+        const surface=neck+.004*rib+ridge-line+chest-sternum
+        return [x,y+.083*x*sign,z+surface*max(0,cos(a)),.956+surface*3.21]
       })
+    // Set pleats in the wrapped skirt and open them around the forward
+    // knee. A long front fall passes under a short overlapping fold.
+    const hem=indian?.281:.036
+    swell(stone,[[hem,.126,.074,Z,.007],[hem+.041,.125,.083,Z,.011],[.377,.118,.078,Z,.009],[.423,.112,.073,Z,.015*sign],
+      [.466,.084,.065,Z,.017*sign],[.484,.079,.059,Z,.014*sign]],high?125:32,high?7:2,([x,y,z],a,u,v)=>{
+        const line=26*a+1.198*sin(a*3+v*2)+.413*sin(a*6-2*v)
+        const pleat=sin(line)+.457*sin(2*line+.881)
+        const turned=Math.exp(-sq((u-hem-.015)/.004))
+        const k=.0061*(1-.59*v)*pleat+.003*turned
+        const knee=.018*Math.exp(-sq((x*sign-.055)/.05)-sq((u-.235)/.097))
+        return [x+k*sin(a),u+.018*cos(2*a)*(1-v)+.007*sign*sin(a),z+(k+knee)*cos(a),.924+17*k]
+      })
+    if(!far){
+      const fold=(u,v)=>{
+        const d=u*2-1
+        const width=.048-.02*v+.005*cos(PI*2*v)
+        const y=mix((indian?.243:.071)+.032*d*d,.453,v)
+        const x=d*width+.012*sign*cos(6*v)+.014*sign
+        const creases=.0049*(sin(6.4*PI*d-.648*sin(7*v))+.366*sin(12.8*PI*d))
+        const seam=.004*Math.exp(-sq((v-.038)/.028))
+        const z=.099+.016*sin(PI*v)+creases+seam-.035*d**10-.034*v**20-.046*(1-v)**19
+        return [x,y,Z+z,.939+19*creases+23*seam]
+      }
+      grid(stone,high?60:20,high?43:12,fold,.114,indian?.211:.391)
+    }
     for(const k of sides){
       const j=k===sign
       const foot=k*(j?.106:.078)
@@ -487,8 +553,25 @@ export function sculptureGeometry(type,variant,lod){
         if(high)chain(raised,a,22+j*3,.0054)
         else tube(faded,a.map(p=>[...p,.007]),6,2)
       }
-      for(let j=-3;j<=3;j++)tube(warm,[p(.013*j,.458,.078,.005),p(.012*j,.392,.098,.006),
-        p(.007*j,.328,.116,.006),p(.015*j,indian?.239:.061,.107,.003)],7,3)
+      // The front fall, cord and belt overlap. The knot projects
+      // a little further than the raised embroidery on the waistband.
+      for(const k of sides){
+        tube(raised,[p(.017*k+waist,.451,.096,.007),p(.053*k+waist,.422,.097,.01),
+          p(.061*k,.379,.093,.005),p(.041*k,.339,.102,.003)],9,4)
+        if(high)for(let j=1;j<=9;j++){
+          const a=j*.141
+          oval(raised,waist+k*.109*sin(a),.449,Z+.081*cos(a),.0067,.009,.0053,8)
+        }
+      }
+      if(high){
+        for(let i=0;i<12;i++){
+          const a=i*tau/12
+          oval(raised,waist+.023*sin(a),.45+.021*cos(a),Z+.099,.005,.005,.005,9)
+        }
+        oval(raised,waist,.451,Z+.103,.013,.012,.009)
+        tube(raised,[p(.076,.655,.031,.004),p(.079,.616,.072,.004),p(.033,.566,.079,.003),
+          p(-.056,.493,.049,.004),p(-.078,.445,-.001,.003)],9,4)
+      }
       for(const w of [.436,.452,.465])band(raised,waist,w,Z,.107,.078,.007)
       oval(raised,waist,.452,Z+.084,.023,.022,.013)
     }
@@ -497,42 +580,52 @@ export function sculptureGeometry(type,variant,lod){
 
   function robed(){
     const lean=variant%2?1:-1
-    const drape=(a,t)=>{
-      const f=(.016-.011*t)*(sin(11*a+2*t+.386*sin(4*a))+.5*cos(19*a+2.704*t))
-      const pull=.011*sin(7*a+3.801*t)*sin(PI*t)
-      return f+pull
-    }
-    swell(marble,[[.01,.147,.111,.007,0],[.033,.161,.117,.004,0],[.149,.141,.109,.005,0],
-      [.284,.115,.107,.008,-.017*lean],[.441,.098,.083,.009,-.014*lean],[.571,.097,.076,.002,.011*lean],
-      [.683,.12,.071,-.002,.018*lean],[.75,.133,.061,-.001,.005*lean],[.791,.104,.056,0,0],
-      [.807,.046,.036,0,0],[.863,.042,.044,.008,0]],high?104:medium?44:14,high?6:medium?2:1,([x,y,z],a,v,t)=>{
-        const f=drape(a,t)
-        return [x+f*sin(a),y+.009*cos(11*a)*Math.exp(-sq(y/.055)),z+f*cos(a),.946+f*8]
+    // Twisted pleats hanging clear of a bent knee, then gathering at
+    // the girdle. The knee and the hanging side alternate at the door.
+    swell(marble,[[.01,.147,.104,.007,0],[.033,.163,.109,.004,0],[.149,.139,.108,.005,0],
+      [.284,.126,.095,.011,-.016*lean],[.441,.103,.081,.009,-.019*lean],[.571,.106,.079,.002,.011*lean],
+      [.683,.123,.07,-.002,.018*lean],[.75,.133,.062,-.001,.005*lean],[.791,.104,.056,0,0],
+      [.807,.046,.036,0,0],[.863,.042,.044,.008,0]],high?108:medium?40:16,high?6:medium?2:1,([x,y,z],a)=>{
+        const knee=Math.exp(-sq((y-.246)/.107)-sq((x*lean+.047)/.052))*max(0,cos(a))
+        const q=a+.133*sin(a*4+.618)+lean*(.48*y+.382*sin(y*8+.137*variant))
+        const roll=.012*cos(12*q)+.006*sin(6*q+9*y)+.005*sin(24*q+3*y)
+        const hem=Math.exp(-sq((y-.032)/.007))
+        const f=roll*(1-.795*y)*(1-.896*knee)+.0031*hem
+        return [x+f*sin(a),y+.008*cos(12*q)*Math.exp(-sq(y/.08)),z+f*cos(a)+.042*knee,.956+f*9+.053*hem]
       })
     if(!far){
-      // Deep transverse folds gather at the opposite hip and at the
-      // wrists, with a narrower raised roll where the cloth turns.
-      for(let j=0;j<4;j++){
-        const t=j/4
-        const p=[[-.107,.754,-.005],[-.091,.641-.117*t,.054],[-.047,.581-.198*t,.069],
-          [.034,.586-.224*t,.075],[.088,.637-.164*t,.056],[.118,.689-.11*t,.027]]
-        tube(j%2?marble:raised,p.map(([x,y,z],i)=>[x*lean,y,z+.005*j,[.013,.016,.012,.013,.014,.005][i]]),high?10:6,high?5:1)
-      }
-      // One corner of the cloak is carried over the opposite arm.
-      grid(stone,high?58:27,high?29:14,(u,v)=>{
-        const t=lean>0?u:1-u,tension=sin(PI*t)
-        const x=lean*mix(-.126+.047*v,.069+.017*v,t)
-        const c=.016*(1-v)*sin(8.6*PI*t+.51*sin(PI*v))
-        const top=.672+.066*t-.072*tension
-        const bottom=.41*t+.096-.097*tension
+      // A single continuous mantle. The pleats start under tension
+      // between the shoulders and fan out towards the unsupported hem.
+      const fold=(u,v)=>{
+        const t=lean>0?u:1-u,pull=sin(PI*t)
+        const end=.435+.059*cos(variant*1.847)
+        const bottom=.036+end*t**1.8+.063*t-.029*pull
+        const top=.789-.011*t-.083*pull
+        const x=lean*mix(-.145+.064*v,.108-.034*v,t)
         const y=mix(bottom,top,v)
-        const z=mix(.119,.086,v)-.059*(2*t-1)**2+.021*tension+c
-        return [x,y,z,.92+5*c]
-      },.237,.452)
-      const hem=[[-.111,.757,.041,.016],[-.124,.591,.043,.025],[-.11,.468,.088,.027],[-.041,.237,.147,.018],[.031,.044,.144,.014]]
-      tube(warm,hem.map(([x,y,z,r])=>[lean*x,y,z,r]),n,high?6:1)
-      for(let j=0;j<3;j++)tube(stone,[[-.077,.783,.038,.009],[-.049,.751-j*.022,.071,.011],[0,.749-.028*j,.079,.011],[.077,.781,.043,.01]],high?11:6,high?4:1)
-      oval(raised,0,.734,.081,.021,.018,.013)
+        const phase=tau*(5.2*v+.18*pull+.27*t-.333*sin(PI*v)*sin(3.234*t+.3*variant))
+        const slack=.313+.687*pull
+        const ripple=sin(phase)+.459*sin(2*phase-.921)+.187*cos(3*phase)
+        const bunch=(sin(23*t-6*v)+.52*sin(47*t-7*v))
+        const billow=(.017*ripple+.008*bunch)*slack*(1-.537*v)
+        const piping=Math.exp(-sq((v-.041)/.016))+Math.exp(-sq((v-.966)/.017))
+        const edge=Math.exp(-sq((v-.09)/.009))+Math.exp(-sq((v-.912)/.009))
+        const seam=(Math.exp(-sq((t-.045)/.021))+Math.exp(-sq((t-.962)/.019)))
+        const z=.084-.051*v+.075*pull+billow+.0061*piping-.0031*edge+.011*seam
+          -.053*(t**9+(1-t)**10)-.023*v**22-.058*(1-v)**33
+        return [x,y,z,.965+billow*8.6+.11*piping-.166*edge+.069*seam]
+      }
+      grid(stone,high?46:20,high?84:23,fold,.268,.607)
+      // The clasp is sunk into a folded collar. A round cabochon is
+      // surrounded by a cut rim and a row of little pointed petals.
+      for(const k of sides)tube(stone,[[k*.097,.785,.011,.011],[k*.075,.777,.053,.014],[k*.046,.753,.073,.012],
+        [k*.021,.743,.096,.011],[0,.738,.103,.008]],high?14:7,high?5:2)
+      oval(warm,0,.73,.098,.031,.03,.021)
+      oval(raised,0,.73,.118,.013,.013,.008)
+      if(high)for(let i=0;i<10;i++){
+        const a=tau*i/10
+        tube(raised,[[.009,.008,.008],[.017,.006,.012],[.026,.001,.004]].map(([r,d,h])=>[r*sin(a),.73+r*cos(a),.108+h,d]),9,3)
+      }
     }
     for(const k of sides){
       const pray=variant%3===2,palm=k===lean
@@ -544,17 +637,13 @@ export function sculptureGeometry(type,variant,lod){
         [k*.142,.583,.033,.052],[k*.132,.548,.069,.048],[k*.107,.568,.111,.044],
         [x+k*.037,mix(.58,y,.647),z-.028,.034],[x+k*.029,mix(.58,y,.741),z-.022,.037],
         [x+k*.025,mix(.58,y,.799),z-.019,.039],[x+k*.021,mix(.58,y,.832),z-.016,.023]]
-      tube(marble,path,n,high?5:2)
+      tube(marble,path,high?44:16,high?7:2,(a,t)=>{
+        const gathering=.008*Math.exp(-sq((t-.448)/.197))*sin(58*t+2*a)
+        const pleat=.0041*(sin(8*a+2*t)+.62*cos(13*a-6*t))
+        return (gathering+pleat)*sin(PI*t)
+      })
       tube(warm,[[x+k*.039,mix(.58,y,.622),z-.029,.024],
         [x+k*.017,mix(.58,y,.846),z-.013,.02],[...hand,.017]],high?16:8,3)
-      if(!far){
-        for(let j=0;j<5;j++){
-          const a=(j-2)*.593,dx=.037*sin(a),dz=.034*cos(a)
-          tube(j%2?marble:stone,[[k*(.115+dx),.716,.012+dz,.007],[k*(.127+dx),.621,.024+dz,.008],
-            [k*(.133+dx),.569+.019*sin(a),.062+dz,.01],[k*(.103+dx*.74),.559+.024*sin(a),.109+dz,.011],
-            [x+k*.03+dx*.41,mix(.58,y,.697)+.018*sin(a),z-.021+dz,.004]],high?9:6,high?4:1)
-        }
-      }
       fingers(hand,k,pray?'prayer':palm?'raise':'lap',.094)
       oval(stone,k*.058,.021,.089,.046,.019,.063,9)
     }

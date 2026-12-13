@@ -10,6 +10,8 @@ const rock={
 }
 export function imageFor(k,id){
  if(id?.startsWith('istanbul-'))id='istanbul'
+ if(k==='byzantine')return 'fired'
+ if(k==='lead')return 'enamel'
  if(k==='ashlar')return 'cutstone' // courses follow the structure, never a rotated wall photograph
  if(k==='wood'&&id==='gao')return 'bark'
  if(k==='plain')return null

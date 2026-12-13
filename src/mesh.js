@@ -1,3 +1,4 @@
+import {byzantine,leadSheet} from './fabric.js'
 import {turf} from './meadow.js'
 import {lalibelaStone} from './models/lalibelaStone.js'
 import * as T from 'three'
@@ -56,17 +57,17 @@ const ceramic=`
   diffuseColor.rgb*=1.-.63*oxide;
   gritH+=fine*(.42*(flecksGlass-.5)-.62*oxide)+.49*(sediment-.47);
 `
-const normalPower={timurid:.72,girih:.86,banai:.85,votive:.94,song:.91,bark:1.22,granite:.84,cutstone:.77,fired:.94,enamel:.19,earthwork:1.01,jerusalem:.62,coral:.94,marble:.22,stone:.67,wood:.44,plaster:.38,ashlar:.96,delhi:.78,gold:.23}
-const styleFor=id=>['chichen','marrakesh','zimbabwe','wudang','giza','tonga','lalibela','lalibela-court','gao','raqchi','gonbad','trowulan','nanmadol'].includes(id)?id:'base'
+const normalPower={fresco:.25,timurid:.72,girih:.86,banai:.85,votive:.94,song:.91,bark:1.22,granite:.84,cutstone:.77,fired:.94,enamel:.19,earthwork:1.01,jerusalem:.62,coral:.94,marble:.22,stone:.67,wood:.44,plaster:.38,ashlar:.96,delhi:.78,gold:.23}
+const styleFor=id=>['istanbul','chichen','marrakesh','zimbabwe','wudang','giza','tonga','lalibela','lalibela-court','gao','raqchi','gonbad','trowulan','nanmadol'].includes(id)?id:'base'
 // Fade accumulated dirt up from the ground. Mineral patina is continuous across
 // blocks and uses object metres, independent of the stone or carving UVs.
 function weather(m,map,micro,strength,frequency,id,kind,retention){
- const mineral=['stone','ashlar','plaster','marble','tile','coral'].includes(kind)
+ const mineral=['byzantine','stone','ashlar','plaster','marble','tile','coral'].includes(kind)
  const coat=id==='chichen'&&['ashlar','stone','plaster'].includes(kind)
  const ornament=kind==='plaster'
  const rock=kind==='ashlar'
  const glazed=['tile','timurid','song','girih','banai','votive'].includes(kind)
- const gloss=glazed||['bronze','gold','marble'].includes(kind)
+ const gloss=glazed||['lead','bronze','gold','marble'].includes(kind)
  const finish=glazed?'glazed':rock?'coursed':kind==='delhi'?'inscription':kind==='wood'?'wood':gloss?'polished':mineral?'mineral':'base'
  // Programs depend on shader source, not the colour or roughness of a site.
  m.customProgramCacheKey=()=> 'weather'+styleFor(id)+(rock?'ashlar':'')+(styleFor(id)!=='base'?kind:finish+(mineral?'stone':''))
@@ -129,6 +130,7 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
      float gritH=(reliefH-.5)*fine+.33*(freckles-.5)*(1.-smoothstep(.019,.12,footprint));
      diffuseColor.rgb*=1.+gritH*min(.88,amplitude*790.);
 
+     ${kind==='byzantine'?byzantine:kind==='lead'?leadSheet:''}
      ${rock?bedding:''}
      ${glazed?ceramic:''}
      ${id==='giza'&&mineral?`
@@ -352,7 +354,7 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity,prepared)
    if(reuse&&store.materials.has(key))return store.materials.get(key)
    const material=await surface(kind,opts,true,id)
    if(id==='cahokia'&&kind==='grass_ground')turf(material,await texture('patina'),await texture('meadow'))
-   if(wear&&material.map&&kind!=='grass_ground')weather(material,await texture('patina'),await texture('micro'),wear,id==='giza'?.55:1,id,kind,retention)
+   if(wear&&kind!=='fresco'&&material.map&&kind!=='grass_ground')weather(material,await texture('patina'),await texture('micro'),wear,id==='giza'?.55:1,id,kind,retention)
    if(reuse&&!dead){
       if(store.materials.has(key))return store.materials.get(key)
       live.delete(material)
@@ -399,7 +401,7 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity,prepared)
      const parts=await (prepared?.take(id)??readMesh((scale?'scale/':'models/')+id+'.bin',signal))
      signal.throwIfAborted()
      items=parts.map(geometry)
-     if(store&&!id.startsWith('istanbul-')&&cacheModel(store,id,items))items.forEach(x=>live.delete(x.geometry))
+     if(store&&id!=='moscow-paint'&&!id.startsWith('istanbul-')&&cacheModel(store,id,items))items.forEach(x=>live.delete(x.geometry))
    }
    const group=new T.Group()
    group.name=id

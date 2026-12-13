@@ -1,11 +1,11 @@
-import {openings,fieldColour,gardens} from './angkorGarden.js'
+import {field as westField,fieldLevel,fieldColour,gardens} from './angkorGarden.js'
 import {prairie} from './floodplain.js'
 import {meadow,pastureNormal} from './meadow.js'
 import {bedFor,contactFor} from './assets.js'
 import * as T from 'three'
 import {chips,grass,groundShader,shelf,stones} from './ground.js'
 import {passageFloor} from './navigation.js'
-import {pond,pondTerrain,lakebank} from './pond.js'
+import {reflectingSurface,pond,pondTerrain,lakebank} from './pond.js'
 import {surroundings} from './precinct.js'
 import {woodland} from './woodland.js'
 import {terrainMaterials} from './data/land.js'
@@ -87,14 +87,13 @@ async function floorMesh(site,res){
    hole.closePath();outline.holes.push(hole)
  }
  const khmer=site.id==='angkor'
- if(khmer)openings(outline)
- const geo=own(new T.ShapeGeometry(outline))
+ const geo=own(khmer?westField(radius):new T.ShapeGeometry(outline))
  geo.rotateX(-Math.PI/2)
  const uv=geo.attributes.uv
  const unit=bed==='grass_ground'?2.51:bed==='gravelly_sand'?2.48:2.7
  for(let j=0;j<uv.count;j++)uv.setXY(j,geo.attributes.position.getX(j)/unit,geo.attributes.position.getZ(j)/unit)
  const m=own(new T.MeshStandardMaterial({roughness:.92,color:0xcfcac0,map,normalMap,normalScale:new T.Vector2(.56,.56)}))
- if(site.id==='nanmadol')m.roughness=.35
+ if(site.id==='nanmadol')m.roughness=.93
  m.userData.contactWeight={value:1}
  m.customProgramCacheKey=()=> 'ground'+(khmer?'angkor':pit?'pit':site.id==='nanmadol'?'lagoon':site.terrain?'grass':'court')
  m.onBeforeCompile=s=>{
@@ -161,7 +160,7 @@ async function floorMesh(site,res){
    s.uniforms.stain={value:stain}
  }
  const plane=new T.Mesh(geo,m)
- plane.position.y=pit?12:-.005;plane.receiveShadow=true
+ plane.position.y=pit?12:site.id==='nanmadol'?-1.64:-.005;plane.receiveShadow=true
  return plane
 }
 
@@ -174,6 +173,7 @@ export async function landscape(scene,site,res,small){
  let env,loading,enabled=false
  const state={contactWeight:floor?.material.userData.contactWeight,water:null,setting:null,
    terrainHeight(x,z){
+     if(site.id==='angkor'&&Math.abs(x)>4.7)return fieldLevel(z)
      if(site.id==='nanmadol'||site.id==='trowulan')return passageFloor(site.id,x,z)
      if(pit&&Math.abs(x)<1.01&&z>10.35&&z<38)return passageFloor(site.id,x,z)
      if(pit&&Math.max(Math.abs(x),Math.abs(z))<11.9)return 0
@@ -198,6 +198,10 @@ export async function landscape(scene,site,res,small){
  if(jp){
    env=await environment(scene,surround,site,res,small)
    state.water=env.water
+ }
+ if(site.id==='nanmadol'){
+   const water=res.own(new T.PlaneGeometry(site.horizon*24,site.horizon*24))
+   state.water=reflectingSurface(scene,res.own,small,water,[0,-.005,0],await res.texture('patina'),'LAGOON')
  }
  if(site.id==='angkor')state.water=await gardens(scene,site,res,small,floor)
  if(site.terrain)Object.assign(state,await prairie(scene,site,res,small,floor))

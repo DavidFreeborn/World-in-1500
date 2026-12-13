@@ -1,6 +1,8 @@
 // West is +z, north is -x. Dimensions in metres. All reliefs share
 // the same centre lines, from the glass to the outer stone screen.
 import {atelier,PI,sin,cos,abs,max,min,mix,tau,sqrt} from './carving.js'
+import {stairsAndLantern} from './strasbourgSpire.js'
+import {westBays} from './strasbourgGallery.js'
 import {westRose} from './strasbourgRose.js'
 import {figurePlan} from './figurePlan.js'
 export function build({mat}){
@@ -54,7 +56,7 @@ export function build({mat}){
          const q=R*(sqrt(4-3*max(0,(t-h)*lites/H)**2)-1)
          box(timber(0x382621,.7+rnd()*.47),X,t,z+.081,q*1.98,.227,.135)
        }
-     }else for(let y=b+.558;y<h;y+=.759)rect(grey,X,y,z+.026,R*2,.04)
+     }else for(let y=b+.558;y<h;y+=.759)box(grey,X,y,z+.043,R*2+.069,.041,.137)
    }
    const R=r*(lites===2?.257:.319)
    circle(pale,x,h+H*.602,z+.145,R,.098,15)
@@ -65,7 +67,7 @@ export function build({mat}){
  // Return the recess through the stone at the narrow cusps of each foil.
  function parapet(y,z,half,rise,count,large){
    const step=2*half/count
-   const n=large?40:32
+   const n=large?32:24
    const section=large?[[1,.128],[.789,.168],[.738,.181],[.693,.164],
      [.642,.125],[.553,.153],[.519,.123],[.498,.067],[.498,-.114],[.553,-.154],[1,-.154]]:
      [[1,.118],[.791,.165],[.71,.148],[.661,.101],[.58,.136],[.537,.114],[.503,-.117],[1,-.117]]
@@ -119,7 +121,7 @@ export function build({mat}){
  }
  function pinnacle(x,b,z,R,H,rich=false){
    const p=(r,h)=>[R*r,b+H*h]
-   lathe(red(),x,z,[p(1.19,0),p(1.19,.047),p(.853,.097),p(.853,.37),p(1.157,.404),p(.896,.456),p(.111,.941),p(.317,.96),p(.018,1)],4,PI/4,PI/4+tau)
+   lathe(red(),x,z,[p(0,-.005),p(1.19,0),p(1.19,.047),p(.853,.097),p(.853,.37),p(1.157,.404),p(.896,.456),p(.111,.941),p(.317,.96),p(.018,1)],4,PI/4,PI/4+tau)
    if(rich){
      local(0,x,b,z,()=>around(4,side=>{
        // The handrails meet the side faces. Keep those returns solid
@@ -136,8 +138,8 @@ export function build({mat}){
        }
        for(let k=0;k<4;k++){
          const y=.502+k*.099
-         const a=R*(.67-k*.111)
-         beam(edge,[0,y*H,a*.86],[0,(y+.028)*H,a+R*.225],R*.091,R*.142)
+         const a=R*(.622-k*.111)
+         beam(edge,[0,y*H,a*.659],[0,(y+.028)*H,a+R*.225],R*.091,R*.142)
        }
      }))
    }
@@ -219,7 +221,7 @@ export function build({mat}){
      const n=rich?26:H>3?10:4
      for(let i=1;i<n;i++){
        const X=x+s*r*(1-i/n),Y=b+H*i/n
-       if(rich||H>3)crocket(red(),X,Y,z,s,t)
+       if(rich||H>3)crocket(red(),X-s*.423*t,Y,z,s,t)
        else beam(red(),[X,Y,z],[X+s*t*1.431,Y+t*1.86,z],t*.614,t*.37)
      }
    }
@@ -265,7 +267,7 @@ export function build({mat}){
      lathe(pale,x,3.012,p,8)
      for(const q of signs){
        rod(edge,[x+q*.637*r,B,3.09],[x+q*.637*r,B+h*.449,3.09],r*.239,r*.229,7)
-       for(let i=0;i<14;i++)crocket(pale,x+q*r*(.795-i*.042),B+h*(.479+i*.032),3.012,q,.097-.003*i)
+       for(let i=0;i<14;i++)crocket(pale,x+q*r*(.712-i*.041),B+h*(.479+i*.032),3.012,q,.097-.003*i)
      }
    }
  }
@@ -323,7 +325,7 @@ export function build({mat}){
          lancet(X,B-.284,B+.614,z-.15,.207,.287,.061,false)
        }
      }
-     lathe(pale,0,z,[[0,step+.041],[.69,step+.087],[.719,step+.227],[.491,step+.366],[.116,step+.948]],8)
+     lathe(pale,0,z,[[0,step-.216],[.446,step-.183],[.479,step+.036],[.69,step+.087],[.719,step+.227],[.491,step+.366],[.116,step+.948]],8)
      if(upper)box(pale,0,23.164,z-.197,1.536,2.673,.513,.034,.156)
      local(0,0,step,z,()=>around(7,()=>{
        lancet(0,-.133,.018,.605,.193,.153,.056,false)
@@ -405,24 +407,16 @@ export function build({mat}){
    }
    gate(0,true)
    for(const k of signs)gate(k*16.361,false)
+   westBays(shop,{rock,rose,pale,edge,shade,grey,glass,timber,archGlass,crocket})
    westRose(shop,rock,pane,0,30.175,49.12,6.8)
    for(const k of signs){
      box(pale,k*8.217,30.13,49.65,.337,17.45,1.344)
      box(pale,0,30.135+k*8.347,49.65,16.914,.392,1.344)
-     const X=k*16.36
-     tracery(X,16.643,31.152,49.081,4.16,6.68,4)
-     for(let j=-2;j<=2;j++){
-       lancet(X+j*1.529,20.47,33.546,50.19,.647,2.537,.142,false)
-       pinnacle(X+j*1.529,36.323,50.16,.267,3.167)
-       beam(rose,[X+j*1.529,36.384,49],[X+j*1.529,36.384,50.231],.134)
-     }
-     for(let j=-1;j<=1;j++)tracery(X+j*2.742,44.377,57.429,49.04,1.082,3.767,2,true)
-     gable(X,56.153,49.636,4.56,6.814)
-     tracery(k*3.714,44.348,56.766,49.047,3.013,5.146,2,true)
    }
    for(let i=-6;i<=6;i++){
      const X=i*1.238
      box(shade,X,40.479,49.117,1.168,2.847,.224)
+     box(pale,X,39.305,49.59,.692,.077,.684)
      effigy(X,39.317,49.586,1.883)
      lancet(X,39.216,41.061,49.912,.498,.862,.098,false)
      pinnacle(X,41.985,49.834,.201,1.311)
@@ -435,6 +429,7 @@ export function build({mat}){
        for(const k of signs){
          const X=x+k*(w*.5-.279),Z=48.468+D
          lathe(pale,X,Z,[[.254,y],[.176,y+.935],[.176,y+H-.577],[.349,y+H-.278]],6)
+         box(rose,X,y+H-.211,Z,.639,.2,.663,.774,.776)
          pinnacle(X,y+H-.127,Z,.461,4.521)
        }
        if(y<43){
@@ -453,24 +448,7 @@ export function build({mat}){
    // A second layer of pointed arches stands clear of the west wall.
    for(const s of signs){
      const X=s*16.363
-     for(let i=-4;i<=4;i++){
-       const x=X+i*.889
-       lancet(x,17.072,32.277-abs(i)*.741,50.618,.394,2.803,.073,false)
-       pinnacle(x,35.04-abs(i)*.741,50.613,.158,2.074)
-       lancet(x,43.713,58.448-abs(i)*.32,49.774,.371,2.357,.084,false)
-       pinnacle(x,60.766-abs(i)*.32,49.827,.167,2.193)
-       for(const y of [18.732,30.073,44.173,56.731])beam(rose,[x,y,49.11],[x,y,y<34?50.63:49.813],.076)
-     }
-     for(let i=-5;i<=5;i++){
-       const x=X+i*.799
-       lancet(x,39.209,41.049,49.419,.316,.862,.095)
-       lancet(x,13.814,15.777,49.553,.316,.789,.093)
-     }
-     for(let j=-3;j<=3;j++){
-       const x=3.811*s+j*.881
-       lancet(x,44.491,56.746,49.782,.344,1.766,.074,false)
-       beam(red(),[x,56.71,49.052],[x,56.71,49.817],.079)
-     }
+     for(let i=-5;i<=5;i++)lancet(X+i*.799,13.814,15.777,49.553,.316,.789,.093)
      for(let j=0;j<6;j++){
        const x=s*(7.877+j*.175)
        box(j%2?pale:rose,x,30.091,49.872+j*.11,.112,16.172,.198)
@@ -480,7 +458,7 @@ export function build({mat}){
    for(let j=-14;j<=14;j++)lancet(j*.539,18.721,20.748,49.532,.18,.767,.067)
    for(const y of [18.651,21.442,38.611,42.991,63.128]){
      box(pale,0,y,49.697,47.61,.179,1.361)
-     for(let i=-56;i<=56;i++)box(red(),i*.412,y-.189,50.057,.188,.196,.278)
+     for(let i=-56;i<=56;i++)box(red(),i*.412,y-.181,50.057,.188,.201,.278)
    }
    // Returns of the tower and its back, including the balustrade.
    for(const s of signs){
@@ -522,8 +500,16 @@ export function build({mat}){
      face(pale,A,D,C,B)
      face(m,P,Q,U,V)
      face(m,V,U,C,D)
-     face(m,P,V,D,A)
-     face(m,Q,B,C,U)
+     // Only the first and last radial faces are entirely exposed.
+     // At intermediate joints, leave the visible riser and the one
+     // step return beneath it. No coincident stone inside the joint.
+     if(mirror>0){
+       face(m,i?q(t,core*.96,0):P,i?q(t,R,0):V,D,A)
+       face(m,Q,i===n-1?B:q(f,core*.96,-.35),i===n-1?C:q(f,R,-.35),U)
+     }else{
+       face(m,P,V,i===n-1?D:q(t,R,-.35),i===n-1?A:q(t,core*.96,-.35))
+       face(m,i?q(f,core*.96,0):Q,B,C,i?q(f,R,0):U)
+     }
    }
  }
  function highTower(){
@@ -537,7 +523,7 @@ export function build({mat}){
      const a=PI*v/2,r=5.759*cos(a)
      return [-r*sin(tau*u),85.817+5.32*sin(a),r*cos(tau*u)]
    },36,8.65)
-   around(8,()=>{
+   around(8,index=>{
      for(const k of signs){
        // Solid arched spandrels with deep reveals and a second order
        // of narrower mouldings on the inner face.
@@ -600,8 +586,13 @@ export function build({mat}){
        lathe(rose,0,5.692,[[.18,68.426],[.18,85.473],[.327,85.689],[.335,85.847]],9)
      })
      // Balustrade of the short storey between the tower and the spire.
-     parapet(92.632,7.409,2.841,1.188,7,true)
-     for(let k=-1;k<=1;k++)tracery(k*1.505,94.017,97.465,6.199,.509,1.367,2)
+     if(index%2){
+       // Leave a clear landing at each diagonal bridge.
+       for(const k of signs)local(0,k*1.827,0,0,()=>parapet(92.632,7.409,1.014,1.188,2,true))
+       lancet(0,92.477,95.038,6.204,.691,.751,.116)
+       lancet(0,95.842,97.468,6.204,.561,1.372,.211)
+     }else parapet(92.632,7.409,2.841,1.188,7,true)
+     for(let k=-1;k<=1;k++)if(k||index%2===0)tracery(k*1.505,94.017,97.465,6.208,.509,1.367,2)
      gable(0,97.225,6.822,2.372,3.327)
      pinnacle(X*.881,97.154,6.32,.481,6.048,true)
    })
@@ -620,21 +611,20 @@ export function build({mat}){
      const b=66.019,H=26.476,N=144,per=18
      winding(b,H,1.682,N,per)
      const section=[[1.538,-.162],[1.759,-.164],[1.797,.103],[1.754,.218],[1.754,.831],[1.805,.88],[1.799,1.021],[1.574,1.022],[1.542,.917],[1.559,.816],[1.538,-.162]]
-     grid(red(),N*3,section.length-1,(u,v,i,l)=>{
+     grid(red(),N*2,section.length-1,(u,v,i,l)=>{
        const [r,y]=section[l],a=tau*u*N/per
        return [r*sin(a),b+H*u+y,r*cos(a)]
      },83,2.74)
      around(8,()=>{
        // The columns stand at the octagon's vertices. Each lancet
        // lies in the plane connecting two adjacent corner columns.
-       box(red(),0,b+H*.512,1.961,.386,H*1.026,.464)
+       box(red(),0,b+H*.501,1.961,.386,H*1.004,.464)
        lathe(pale,0,2.184,[[.148,b],[.118,b+.751],[.102,b+H-.418],[.18,b+H]],9)
        for(let i=0;i<5;i++){
          const y=b+i*5.262
-         lathe(red(),0,2.136,[[.136,y+.462],[.211,y+.744],[.167,y+.806],[.118,y+.93],[.118,y+3.464],[.174,y+3.658],[.172,y+3.718]],8)
-         if(i%2===0)pinnacle(0,y+4.732,2.221,.177,1.909)
+         lathe(red(),0,2.136,[[.136,y+.462],[.211,y+.744],[.167,y+.806],[.118,y+.93],[.118,y+3.464],[.174,y+3.658],[.172,y+3.718]],7)
+         if(i===0||i===2)pinnacle(0,y+4.732,2.221,.177,1.909)
        }
-       pinnacle(0,92.462,1.982,.265,3.817)
      },A)
      around(8,()=>{
        for(let i=0;i<5;i++){
@@ -642,110 +632,54 @@ export function build({mat}){
          lancet(0,y+.543,y+3.643,1.913,.524,1.279,.124,false)
          for(const k of signs){
            const q=(u,v,d)=>[k*mix(.524*(sqrt(4-3*v*v)-1),.777,u),y+3.643+v*1.279,d]
-           grid(rose,1,10,(u,v)=>q(k>0?u:1-u,v,1.904),.783,1.276)
-           grid(shade,1,10,(u,v)=>q(0,v,k>0?1.89-.147*u:1.743+.147*u),.147,1.276)
+           grid(rose,1,8,(u,v)=>q(k>0?u:1-u,v,1.904),.783,1.276)
+           grid(shade,1,8,(u,v)=>q(0,v,k>0?1.89-.147*u:1.743+.147*u),.147,1.276)
          }
          box(red(),0,y+5.073,1.832,1.542,.321,.146)
          box(pale,0,y+5.24,1.911,1.582,.088,.246)
-         for(const k of signs)beam(rose,[k*.52,y+3.671,2.074],[k*.619,y+3.377,2.111],.058,.029)
+         for(const k of signs)beam(rose,[k*.52,y+3.671,1.988],[k*.659,y+3.387,1.897],.067,.093)
        }
      })
      for(let i=0;i<6;i++){
        const Y=b+i*5.262
        ring(pale,[[1.693,Y],[2.151,Y+.283],[2.167,Y+.451],[2.136,Y+.512],[1.745,Y+.643]])
      }
-     ring(red(),[[0,92.401],[2.13,92.401],[2.074,92.848],[1.888,93.098],[1.819,96.029],[1.979,96.308],[1.984,96.511],[.151,101.864]])
-     around(8,()=>{
-       lancet(0,93.382,94.693,1.787,.417,.756,.101)
-       box(pale,0,93.287,1.706,1.107,.106,.274)
+     // The four towers finish with a platform. The pierced pyramid
+     // caps shown in the alternative medieval design were never built.
+     ring(red(),[[1.361,92.221],[2.082,92.243],[2.118,92.478],[1.862,92.564],[1.416,92.564]])
+     winding(92.453,3.326,1.573,18,18)
+     ring(rose,[[.021,95.516],[1.646,95.516],[1.877,95.433],[2.067,95.492],[2.138,95.581],[2.132,95.654],[2.221,95.706],[2.228,95.841],[0,95.841]])
+     around(8,(side)=>{
+       const s=side*PI/4
+       const entry=k*sin(s)+j*cos(s)<-1.39
        local(A,0,0,0,()=>{
-         beam(pale,[0,96.372,1.974],[0,101.927,.156],.101,.048)
-         for(let i=0;i<6;i++)orb(edge,0,96.696+i*.779,1.922-i*.255,.134,.179,.128,6,3)
+         lathe(pale,0,1.923,[[.212,92.413],[.272,92.536],[.257,92.809],[.177,92.956],[.159,94.524],[.224,94.59],[.224,94.663],[.266,94.701],[.266,95.494]],10)
+         lathe(red(),0,2.091,[[.203,95.747],[.159,95.946],[.127,96.689],[.182,96.751],[.182,96.819],[0,96.85]],8)
        })
+       for(const q of signs){
+         const point=(u,v,d)=>[q*mix(.558*(sqrt(4-3*v*v)-1),.734,u),94.611+.862*v,d]
+         grid(rose,1,12,(u,v)=>point(q>0?u:1-u,v,1.871),.738,.87)
+         grid(shade,1,12,(u,v)=>point(q<0?u:1-u,v,1.647),.738,.87)
+         grid(grey,1,12,(u,v)=>point(0,v,q<0?1.871-.224*u:1.647+.224*u),.224,.87)
+       }
+       arch(pale,0,94.611,94.611,1.863,.554,.861,.123,.111,12)
+       arch(edge,0,94.611,94.611,1.974,.677,.999,.057,-.112,12)
+       if(!entry){
+         parapet(95.964,1.957,.739,.642,2,false)
+         for(const y of [92.997,93.354])beam(grey,[-.73,y,1.771],[.73,y,1.771],.031)
+       }
      })
-     pinnacle(0,101.264,0,.456,2.428)
    })
    around(4,()=>{
      for(const y of [92.316,95.697]){
-       box(pale,0,y,7.579,1.327,.313,2.703)
-       for(const k of signs)box(rose,k*.578,y+.514,7.579,.144,.822,2.748)
+       box(pale,0,y,6.918,1.437,.313,1.557)
+       for(const k of signs){
+         box(rose,k*.655,y+.544,6.98,.167,.792,1.581)
+         box(pale,k*.655,y+.936,6.98,.221,.131,1.664)
+       }
      }
    },PI/4)
-   // A polygonal pyramid rises through the stair cages. Its upper
-   // panels are solid, the lower bays pierced between deep stone ribs.
-   const b=100.633,H=31.943,N=8
-   const level=i=>b+H*i/N
-   const radius=i=>mix(6.587,1.421,i/N)
-   around(8,()=>{
-     const p=(u,i,d=0)=>[u*radius(i)*sin(A),level(i),radius(i)*cos(A)+d]
-     for(let i=0;i<N;i++){
-       beam(red(),p(-1,i),p(1,i),.213)
-       beam(edge,p(-1,i+.101,.107),p(1,i+.101,.107),.074)
-       if(i>=2){
-         face(red(),p(-1,i),p(1,i),p(1,i+1),p(-1,i+1))
-         for(let j=1;j<6;j++){
-           const t=i+j/6
-           beam(grey,p(-1,t,.009),p(1,t,.009),.016)
-           beam(grey,p(j%2?.21:-.31,t-1/6,.009),p(j%2?.21:-.31,t,.009),.011)
-         }
-       }
-       const R=radius(i)*sin(A)
-       for(const k of signs){
-         if(i<4)beam(pale,p(.61*k,i+.03,.113),p(.61*k,i+.647,.112),.092)
-         for(let j=0;j<10;j++){
-           const a=t=>p(k*(sqrt(4-3*t*t)-1)*.625,i+.647+t*.293,.111)
-           beam(red(),a(j/10),a((j+1)/10),.109)
-         }
-       }
-       if(i<3){
-         beam(rose,p(0,i),p(0,i+.904),.128)
-         const [x,y,z]=p(0,i+.622,.132)
-         circle(pale,x,y,z,.36*R,.084,18)
-         for(const k of signs)circle(edge,x+k*R*.369,y-.772,z+.131,R*.172,.065,12)
-       }
-     }
-   })
-   // On each arris a succession of stepped, hooded flights. The projecting
-   // hexagonal cages overlap as they climb towards the central lantern.
-   around(8,()=>{
-     beam(rose,[0,b,6.587],[0,b+H,1.421],.609,.314)
-     for(let i=0;i<N;i++){
-       const Y=level(i),d=radius(i)+.431,r=.889-i*.038,h=H/N
-       local(0,0,Y,d,()=>{
-         const a=PI/6
-         const rim=(m,p)=>lathe(m,0,0,p,6,a,a+tau)
-         rim(red(),[[0,-.21],[r,-.21],[r*1.184,.016],[r*1.198,.181],[r*1.133,.284],[r,.384],[0,.384]])
-         winding(.244,h,r*.884,19,19,i%2?1:-1)
-         around(6,()=>{
-           const X=r*.499,D=r*.865
-           box(rose,X,h*.47,D,.177,h*.886,.225)
-           box(pale,X,h*.49,D+.118,.092,h*.845,.099)
-           lancet(0,.45,h-.918,D,.351*r,.584,.114,false)
-           lathe(pale,X,D+.145,[[.116,.304],[.097,.466],[.067,.572],[.065,h-1.12],[.104,h-.97],[.108,h-.884]],6)
-           if(i<7)beam(pale,[0,h-.837,D+.101],[0,h+.106,.099],.095,.05)
-           box(rose,0,.553,D,r*.997,.099,.189)
-           box(pale,0,1.364,D,r*.997,.119,.211)
-           for(const k of signs)beam(red(),[k*X,.544,D],[-k*X,1.358,D],.044)
-         })
-         rim(pale,[[r*.774,h-.382],[r*1.151,h-.309],[r*1.176,h-.16],[r*1.052,h-.062],[r*.121,h+.902]])
-         pinnacle(0,h-.959,r*.984,.226,2.316)
-         for(const k of signs)pinnacle(k*r*.787,h-.547,r*.419,.154,1.482)
-       })
-     }
-   },A)
-   ring(pale,[[0,132.265],[1.633,132.265],[2.257,132.484],[2.319,132.779],[2.146,132.962],[1.492,133.073],[0,133.073]])
-   winding(133.067,3.292,1.231,16,16)
-   around(8,()=>{
-     box(pale,.518,134.811,1.251,.252,3.622,.257)
-     lancet(0,133.318,135.221,1.384,.355,.819,.121,false)
-     beam(rose,[0,136.39,1.383],[0,138.51,.161],.176,.123)
-     pinnacle(0,135.263,1.383,.296,2.279)
-     box(pale,0,133.828,2.048,1.698,.131,.119)
-     for(let i=-1;i<=1;i++)circle(rose,.514*i,133.459,2.041,.248,.074,12)
-   })
-   lathe(rose,0,0,[[1.332,136.124],[1.698,136.348],[1.431,136.617],[.384,138.687],[.692,138.887],[.317,139.227],[.202,141.687],[.01,142.11]],8)
-   box(pale,0,140.739,0,2.195,.351,.358)
-   for(const k of signs)orb(red(),k*1.037,140.739,0,.267)
+   stairsAndLantern(shop,{pale,rose,grey,shade,rock,lead,red},winding)
  }
  local(0,-16.11,0,41,highTower)
  // Seven bays, with paired slopes over the side aisles and masonry
