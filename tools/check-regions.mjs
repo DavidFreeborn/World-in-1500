@@ -76,6 +76,12 @@ try{
        const frame=box('#viewport')
        if(document.documentElement.scrollWidth>innerWidth+1||document.documentElement.scrollHeight>innerHeight+1)out.push('document overflow')
        if(!document.querySelector('#boundaries path.active[data-region="'+id+'"]'))out.push('wrong outline')
+       const active=document.querySelector('#boundaries path.active')
+       if(active){
+         const css=getComputedStyle(active)
+         if(css.outlineStyle!=='none'||css.boxShadow!=='none')out.push('rectangular focus indicator')
+         if(css.stroke==='none'||parseFloat(css.strokeWidth)<1.5)out.push('missing geographic focus indicator')
+       }
        if(document.querySelector('#placeCard')||!document.querySelector('#mapGallery').offsetHeight)out.push('gallery obscured')
        const name=document.querySelector('#lettering .chosen')
        if(!name||name.hidden||name.dataset.region!==id||name.textContent!==document.querySelector('#boundaries path.active').getAttribute('aria-label'))out.push('missing direct label')

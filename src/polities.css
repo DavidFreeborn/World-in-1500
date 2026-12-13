@@ -116,7 +116,10 @@
 
 #ink .pin .seal{fill:#fffdf4;stroke:#813c2b;stroke-width:1.65}
 #ink .pin:is(:hover,.lit,:focus-visible) .seal{fill:#fce6b0;stroke-width:3;stroke:#5f190b}
-#boundaries path:focus-visible{outline:none;stroke:#73261b!important;stroke-width:3!important}
+/* Trace the selected geography. The shared form-control ring would
+   otherwise outline the rectangular SVG bounds of the entire territory. */
+.tool-page #boundaries path:focus{outline:none!important;box-shadow:none!important}
+#boundaries path:focus-visible{stroke:#73261b!important;stroke-width:3!important}
 #pinName{position:absolute;z-index:4;padding:5px 9px;line-height:1.2;font-size:17px;background:#fffdf4;color:var(--ink);border:1px solid #9a7258;pointer-events:none;box-shadow:0 2px 7px #36241036;max-width:98%}
 
 @media(max-width:660px){
@@ -127,5 +130,4 @@
 }
 
 #lettering .chosen{z-index:2;color:#592114;font-weight:650;font-style:normal;text-shadow:0 0 2px #fffbec,0 0 5px #fffbec,0 0 9px #fffbec}
-#boundaries path:focus{outline:none}
 #regionIndex p{margin-bottom:1em}
