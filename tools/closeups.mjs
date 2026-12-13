@@ -9,7 +9,7 @@ const dir='qa/'+(live?'online':'local')
 await mkdir(dir,{recursive:true})
 const browser=await chromium.launch({channel:'chrome'})
 try{
- for(const [width,height] of [[1440,900],[320,568]]){
+ for(const [width,height] of [[1440,900],[320,568],[390,844]]){
    const p=live?await browser.newPage({viewport:{width,height},hasTouch:width<500}):await localPage(browser,width,height,{hasTouch:width<500})
    const errors=[]
    p.on('pageerror',e=>errors.push(e.message))

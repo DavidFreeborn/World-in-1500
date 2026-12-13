@@ -3,7 +3,7 @@ export const site={
  height:19.26,width:36.6,breadth:'diameter of the dome',horizon:173,sky:'clear',radius:28.9,
  light:[-.795,.862,.693],figure:[.523,0,30.651,-.413],
  aerial:[[-37.61,93.71,62.81],[0,4.917,0]],home:[[-27.79,19.16,80.54],[0,6.531,0]],span:69.19,shadow:82,
- carving:[[-2.47,5.26,29.83],[-1.727,5.104,28.981]],
+ carving:[[-2.542,5.273,29.873],[-1.473,5.109,29.204]],
  detail:'Lion capitals',close:[[-5.03,5.922,33.63],[-1.156,5.576,28.877]],near:[[-.83,1.65,41.36],[0,4.286,28.51]],
  tag:'Buddhist monument',period:'Begun in the 3rd century BC',
  intro:'Worshippers could walk around the dome at two levels. Two flights of steps meet on the terrace just inside the south gate. From there a narrow path runs between the stone railing and the curve of the dome.',
