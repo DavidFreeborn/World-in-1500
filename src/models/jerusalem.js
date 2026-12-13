@@ -104,10 +104,10 @@ export function build({mat}){
   // Masonry, spandrel and recessed reveal. Smaller niches use the same
   // round-headed construction as the openings below the rain spouts.
   function niche(x,half,y,Y,s,R,blind=false,tiny=false,gate=false){
-   const n=tiny?18:30,recess=tiny?-.12:-.29
+   const n=tiny?36:64,recess=tiny?-.12:-.29
    const west=x-half,east=x+half,L=x-R,H=x+R
-   const tile=tiny?'blossom':rand()>.47?'vine':'ivy',shade=tone(.2)
-   const cuts=circular?5:1
+   const tile=tiny?'blossom':'vine',shade=tone(.13)
+   const cuts=circular?12:1
    const finish=blind?gold:glass(circular?0x786248:0x475057)
    const grilleBase=gate?6.319:y
    face(finish,L,H,grilleBase,Y,recess,blind?tile:null,tone(.16),[0,0,1,1],circular?5:1)
@@ -122,8 +122,9 @@ export function build({mat}){
     const l=min(inside,outer),r=max(inside,outer)
     const u=h===1?[0,0,.5,1]:[.5,0,1,1]
     // Non-drum piers carry a single composition spanning both half bays.
-    const pattern=tiny?'vine':circular?(h===1?'ivy':'vine'):abs(Math.round(x/(2*half)+.5*h+.5))%2?'ivy':'vine'
-    face(gold,l,r,y,Y,0,pattern,tone(.12),circular?[0,0,1,1]:u,cuts)
+    const bay=Math.round((abs(x/half+h)-1)*.5)
+    const pattern=circular||bay%2?'vine':'ivy'
+    face(gold,l,r,y,Y,0,pattern,null,u,cuts)
     const e=min(inside,edge),f=max(inside,edge)
     patch(gold,P(e,y,.017),P(f,y,.017),P(f,s,.017),P(e,s,.017),ribbon,null,null,
      [[0,0],[0,1],[(s-y)/(f-e)/16,1],[(s-y)/(f-e)/16,0]])
@@ -134,7 +135,7 @@ export function build({mat}){
    ring(gold,x,s,R,R,recess,0,'jewels',n)
    ring(gold,x,s,R,R+(tiny?.064:.11),.017,.017,ribbon,n)
    const arc=k=>[x-R*cos(k*PI/n),s+R*sin(k*PI/n)]
-   const uv=([a,b])=>[(a-L)/(2*R),(b-s)/(Y-s)]
+   const uv=([a,b])=>[(R-abs(a-x))/(2*R),(b-s)/(Y-s)]
    for(let j=0;j<n;j++){
     const A=arc(j),B=arc(j+1),C=[B[0],Y],D=[A[0],Y]
     patch(gold,P(...A),P(...B),P(...C),P(...D),'blossom',shade,null,[A,B,C,D].map(uv))

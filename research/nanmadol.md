@@ -14,4 +14,6 @@ The western entrance faces the viewer. The two smaller tombs flank the inner cou
 
 ## Limits
 
+A [close view of the basalt courses at Nan Madol](https://commons.wikimedia.org/wiki/File:Detail_of_a_wall_constructed_of_columnar_basalt_pieces_at_Nan_Madol.jpg) shows broad, fairly flat sides along each column and irregular breaks at the ends. Cooling fractures gave the basalt its angular cross-sections. The model varies the width of the faces, the slope of each break and the degree of wear at the edges. The photograph shows the stone today. The appearance of its exposed surfaces in 1500 is uncertain.
+
 The west stair, paths, raised inner court, tops of the walls and vault entrances are reconstructions. The model uses the continuous stonework shown by Ayres, with openings in the west. Individual columns of basalt vary in length, colour and cross-section. Their positions are illustrative. The model leaves out minor internal partitions, portable objects, the small pit, vegetation and burials. The waterline is fixed for comparison. Its position relative to the platform in 1500 is uncertain.

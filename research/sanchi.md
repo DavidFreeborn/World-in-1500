@@ -10,6 +10,8 @@ The 10.35 m northern gateway supplies a scale for all four. The [south gateway p
 
 [Marshall’s account of the dome](https://wiswo.org/books/_resources/book-reference-pdfs/Marshall-1983-The%20Monuments%20of%20S%C4%81%C3%B1ch%C4%AB-Vol1.pdf#page=64) distinguishes the sandstone masonry from a concrete facing 2 to 5 inches thick (5 to 13 cm). Large patches survived on three sides at the time of his survey. He inferred a finer coat of plaster that had disappeared. The model shows remnants of the thicker facing on the dome and terrace. Their extent in 1500, the dimensions of individual stones and the colours of the exposed surfaces are estimates.
 
+An [oblique view of the southern gateway’s eastern pillar](https://commons.wikimedia.org/wiki/File:Four_Lions_-_East_Pillar_Top_-_South_Gateway_-_Stupa_1_-_Sanchi_Hill_2013-02-21_4356.JPG) shows the deep curves above the eyes, the open mouths and the rows of locks merging into a single carved mass. These details guide the modelled lions. The two groups share the same design in the model. Damage to individual paws, teeth and ears is uncertain.
+
 ## Sources
 
 - [Archaeological Survey of India](https://asi.nic.in/pages/WorldHeritageBuddhistMonumentsatSanchi)

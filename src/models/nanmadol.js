@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {quarry,random} from './masonry.js'
+import {atelier} from './carving.js'
 
 // Athens' 1985 plan, turned so the western water entrance faces +Z.
 // Dimensions in metres. The maximum western wall height includes the plinth.
@@ -7,7 +8,7 @@ export function build({mat}){
  const root=new T.Group(), rand=random(155682)
  const rock=quarry(root,mat('stone',0xffffff,1.75))
  const reef=quarry(root,mat('coral',0xffffff,2.9))
- const palette=[0x68685e,0x51534f,0x595957,0x66655e,0x5e5c55,0x64665f,0x5c5d5a]
+ const palette=[0x68696c,0x50575f,0x5b636c,0x6f7272,0x625f5a,0x65696f,0x6d6e6b]
  const pick=()=>palette[Math.floor(rand()*palette.length)]
  // Work along each wall. Its outer face is always the near face. Different
  // amounts of lean in the long sides follow the quadrilateral on the plan.
@@ -23,47 +24,83 @@ export function build({mat}){
    for(let i=0;i<4;i++)q.face(lo[i],lo[(i+1)%4],hi[(i+1)%4],hi[i])
    q.face(...hi)
  }
- // Natural five- and six-sided prisms. The two fractured ends have their
- // own normals and small variations in length, set and colour.
+ // Cooling gives a column several broad natural faces. Make the arrises
+ // narrower and irregular, then carry that profile along its full length.
+ // Each end has its own inclined fracture plane and chipped rim.
+ const art=atelier(mat,627),basalt=art.material('stone',1.56)
  function prism(a,b,diam,deep,across=false,weight=1){
-   const n=rand()<.76?5:6,phi=rand()*.78,ring=[[],[]]
-   const tone=pick(),brightness=(.86+rand()*.28)*weight
+   const n=crack()<.69?5:6,phase=crack()*Math.PI*2
+   const m=basalt(pick(),(.817+rand()*.633)*weight)
+   const {indices,uv,p:pos,colour}=m.data
+   const len=across?a[2]-b[2]:b[0]-a[0]
+   const base=pos.length/3,u=1.5*crack(),v=1.5*crack()
+   const ring=[],contour=[]
    for(let i=0;i<n;i++){
-     const angle=phi+2*Math.PI*(i+rand()*.085)/n
-     const dh=Math.cos(angle)*diam*.545,dp=Math.sin(angle)*deep*.55
-     for(const [j,[x,y,z]] of [a,b].entries()){
-       const cut=(rand()-.5)*diam*.27,dis=.94+rand()*.105
-       // Crosswise members run down the wall in -Z, so the thickness
-       // direction becomes +X in the same right-handed frame.
-       ring[j].push(p(x+(across?dp*dis:cut),y+dh*dis,z+(across?-cut:dp*dis)))
+     const angle=phase+2*Math.PI*(i+.319*(crack()-.5))/n
+     const radius=.47+crack()*.168
+     contour.push([Math.cos(angle)*radius,Math.sin(angle)*radius])
+   }
+   for(let i=0;i<n;i++){
+     const [y,r]=contour[i]
+     const chip=.05+crack()**1.29*.207
+     for(const side of [-1,1]){
+       const [Y,R]=contour[(i+n+side)%n]
+       const t=chip*(.67+.72*crack())
+       ring.push([y+(Y-y)*t,r+(R-r)*t,.9+crack()*.18])
      }
    }
-   const [lo,hi]=ring
-   colour(rock,tone,brightness)
-   for(let i=0;i<n;i++){
-     const j=(i+1)%n
-     rock.face(lo[i],lo[j],hi[j],hi[i],.93+rand()*.09)
+   // Put the texture seam beneath the stone. Along each flat, the grain
+   // advances by the actual length of the edge in the cross-section.
+   const count=ring.length,lo=ring.reduce((i,a,j)=>a[0]<ring[i][0]?j:i,0)
+   ring.push(...ring.splice(0,lo))
+   let perimeter=0
+   for(let i=0;i<count;i++){
+     if(i)perimeter+=Math.hypot((ring[i][0]-ring[i-1][0])*diam,(ring[i][1]-ring[i-1][1])*deep)
+     ring[i].push(perimeter)
    }
-   colour(rock,tone,brightness*1.16)
-   // The ends of the long courses are set into the masonry.
-   if(!across){
-     for(let j=1;j<n-1;j++){
-       rock.face(lo[0],lo[j+1],lo[j])
-       rock.face(hi[0],hi[j],hi[j+1])
+   const slope=()=>[(crack()-.5)*.37,(crack()-.5)*.39]
+   const ends=[slope(),slope()],tilt=(crack()-.5)*.247
+   const unit=Math.min(diam,len*.31)
+   const h=across?.145:.125
+   const cut=.051*unit
+   const stations=across?[0,cut,unit*h,len-unit*h,len-cut,len]:
+       [0,unit*h,len*.17,len*.397,len*.607,len*.82,len-unit*h,len]
+   function vertex(s,d,y,r,weather,uz,vz){
+     const z=a[2]+s*(b[2]-a[2]),x=a[0]+s*(b[0]-a[0])
+     pos.push(...p(x+(across?r*deep:d),a[1]+s*(b[1]-a[1])+diam*y,z+(across?-d:r*deep)))
+     uv.push(u+uz,v+vz)
+     colour.push(m.c.r*weather,m.c.g*weather,m.c.b*weather)
+   }
+   for(let j=0;j<stations.length;j++){
+     const s=stations[j]/len
+     const tip=j===0||j===stations.length-1
+     const [A,B]=ends[s<.5?0:1]
+     const lip=across&&(j===1||j===stations.length-2)
+     const end=tip||lip?1:Math.abs(s-.5)>.39?.57:0
+     const k=base+count*j
+     for(let i=0;i<count;i++){
+       const [y,r,shade,arc]=ring[i]
+       const scale=tip?.468+.256*crack():lip?.786+.174*crack():.921+.146*crack()
+       const inset=unit*((y*A+r*B)*end+(crack()-.5)*(tip?.109:lip?.075:.084))
+       const dh=y*scale,dr=r*scale
+       const height=dh-tilt*s*dr,width=dr+tilt*s*dh
+       const lit=shade*(tip?.974+.447*crack():.846+.303*crack())
+       if(tip||lip)vertex(s,inset,height,width,lit,deep*width+perimeter*.5,s*len+diam*height)
+       else vertex(s,inset,height,width,lit,arc,stations[j]+inset)
+       if(j){
+         const f=k+i,g=k+(i+1)%count
+         indices.push(f-count,g-count,g,f-count,g,f)
+       }
      }
-     return
    }
-   // Irregular fractured caps catch the light between the long,
-   // naturally faceted sides. Keep their colour close to the shaft.
-   for(const ring of [lo,hi]){
-     const centre=[0,1,2].map(j=>ring.reduce((s,v)=>s+v[j],0)/n+diam*(crack()-.5)*.14)
-     const lip=ring.map(pt=>pt.map((v,j)=>v+(centre[j]-v)*(.13+.15*crack())+(crack()-.5)*diam*.062))
-     const edge=ring===lo?[...ring].reverse():ring
-     if(ring===lo)lip.reverse()
-     for(let k=0;k<n;k++){
-        const l=(k+1)%n
-        rock.face(edge[k],edge[l],lip[l],lip[k],.81+.22*crack())
-        rock.face(lip[k],lip[l],centre,null,.9+.18*crack())
+   for(let i=0;i<2;i++){
+     const start=base+(stations.length-1)*count*i,centre=pos.length/3
+     vertex(i,(crack()-.5)*unit*.173,(crack()-.5)*.258,(crack()-.5)*.297,
+            .948+crack()*.361,perimeter*.5,i*len)
+     for(let k=0;k<count;k++){
+       const a=start+k,b=start+(k+1)%count
+       if(i)indices.push(centre,a,b)
+       else indices.push(centre,b,a)
      }
    }
  }
@@ -71,7 +108,7 @@ export function build({mat}){
    const count=Math.max(1,Math.round((r-l)/inc))
    let a=l
    for(let k=1;k<=count;k++){
-     const b=k===count?r:l+(k+(rand()-.5)*.42)*(r-l)/count
+     const b=k===count?r:l+(k+(rand()-.5)*.593)*(r-l)/count
      lay(a,b);a=b
    }
  }
@@ -89,7 +126,7 @@ export function build({mat}){
    })
    for(let j=0;j<n;j++){
      const w=j<n/2?thick:.57*thick
-     const y=x=>bed(x,j+.5)+(rand()-.5)*s*.14
+     const y=x=>bed(x,j+.5)+(rand()-.5)*s*.272
      const out=z+(j-n*.5)*.009+(j>n*.81?.09:0)
      // A dark core occupies the space within the two faces and is visible
      // through irregular joints, with loose pieces of coral on the wall walk.
@@ -100,13 +137,13 @@ export function build({mat}){
      if(j%2===0){
        run(l,r,s*1.11,(a,b)=>{
          const x=(a+b)*.5,k=y(x)
-         prism([x,k,out+.18*rand()],[x+(rand()-.5)*.1,k+(rand()-.5)*.08,out-w-.12*rand()],s*1.02,b-a,true,.98)
+         prism([x,k,out+.256*rand()],[x+(rand()-.5)*.17,k+(rand()-.5)*.135,out-w-.162*rand()],s*(.99+.173*rand()),b-a,true,.98)
        })
      }else{
        for(const q of [0,1]){
          const t=q?out-w+s*.52:out-s*.45
          run(l-.08,r+.08,Math.max(1.35,7*s),(a,b)=>{
-           prism([a,y(a),t+rand()*.07],[b,y(b),t-.05+rand()*.12],s*1.04,s*1.23)
+           prism([a,y(a),t-.021+rand()*.159],[b,y(b),t-.05+rand()*.164],s*(1+.154*rand()),s*1.23)
          })
        }
        if(j===n-1||j===Math.floor(n/2)-1)run(l,r,2.5,(a,b)=>{
@@ -192,6 +229,6 @@ export function build({mat}){
    colour(reef,rand()<.2?0x766d58:0xe3d5b8,.55+.5*rand())
    reef.face(B,A,D);reef.face(C,B,D);reef.face(A,C,D)
  }
- rock.finish();reef.finish()
+ rock.finish();reef.finish();root.add(art.finish())
  return root
 }

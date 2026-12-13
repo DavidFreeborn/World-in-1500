@@ -9,6 +9,8 @@ const rock={
  marrakesh:'fired',gao:'earthwork',moscow:'cutstone',istanbul:'fired'
 }
 export function imageFor(k,id){
+ if(id?.startsWith('istanbul-'))id='istanbul'
+ if(k==='ashlar')return 'cutstone' // courses follow the structure, never a rotated wall photograph
  if(k==='wood'&&id==='gao')return 'bark'
  if(k==='plain')return null
  if(k==='tile'||k==='bronze')return 'enamel'
@@ -149,6 +151,7 @@ function fetchSet(site,signal,store){
  const bed=bedFor(site.id),contact=contactFor(site.id)
  if(bed){images.add(bed);images.add(bed+'-n')}
  if(contact)images.add(contact)
+ if(site.id==='angkor')for(const key of ['sprigs','grass_ground','cutstone','cutstone-n'])images.add(key)
  if(site.terrain)for(const key of ['meadow','sprigs','meadow-n','rough_plaster_03','wood'])images.add(key)
  const ids=[site.id,figureId(site)]
  if(site.id==='lalibela')ids.push('lalibela-court')

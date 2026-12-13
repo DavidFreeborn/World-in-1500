@@ -11,8 +11,10 @@ if (!existsSync(font) || !GlobalFonts.registerFromPath(font, 'MinarNaskh')) {
 }
 
 // Horizontal strips tile along the circumference. Each row is used by name in delhi.js.
-const W = 2048, H = 1952, startStone = 1072, endStone = 1536, endScript = 1696
-const canvas = createCanvas(W,H), g = canvas.getContext('2d')
+const scaleAtlas=1.5
+let W = 2048, H = 1952, startStone = 1072, endStone = 1536, endScript = 1696
+const canvas = createCanvas(W*scaleAtlas,H*scaleAtlas), g = canvas.getContext('2d')
+g.scale(scaleAtlas,scaleAtlas)
 const {sin,cos,PI,abs,floor,hypot,min,max} = Math
 let seed = 779
 function random() {
@@ -181,6 +183,7 @@ for(let i=0;i<texts.length;i++) {
 }
 
 // The stone courses have irregular lengths, thin sunken joints and a range of tones.
+W*=scaleAtlas;H*=scaleAtlas;startStone*=scaleAtlas;endStone*=scaleAtlas;endScript*=scaleAtlas
 const baseRGB = new Float32Array(W*H*3)
 const relief = new Float32Array(W*H)
 const field = g.getImageData(0,0,W,H).data
@@ -205,7 +208,7 @@ for(let j=0;j<rows;j++){
     const v=(random()-.5)*.13+.81
     for(let y=0;y<height;y++) for(let x=left;x<right;x++){
       const i=(top+y)*W+((offset+x)%W)
-      const m=max(0,1-min(y+.5,x-left+.5,right-x-.5,height-y-.5)/1.83)
+      const m=max(0,1-min(y+.5,x-left+.5,right-x-.5,height-y-.5)/(1.83*scaleAtlas))
       relief[i]=v-m*.39
       const a=tone*(1-m*.36)
       baseRGB[3*i]=245*a*light**.46
@@ -266,6 +269,6 @@ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
   normal[3*i+2]=clip(128+dz*k)
 }
 for(const [raw,suffix] of [[albedo,''],[normal,'-n']]){
-  await sharp(raw,{raw:{width:W,height:H,channels:3}}).webp({quality:suffix?68:77,effort:5,smartSubsample:true})
+  await sharp(raw,{raw:{width:W,height:H,channels:3}}).webp({quality:suffix?73:82,effort:5,smartSubsample:true})
     .toFile('public/textures/delhi'+suffix+'.webp')
 }

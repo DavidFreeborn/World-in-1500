@@ -10,6 +10,8 @@ The detailed dimensions follow the [plan and roof studies by Carazas Aedo and Ri
 
 ## The lost roof
 
+[Bill Sillar, p. 41](https://discovery.ucl.ac.uk/id/eprint/1311915/1/Journal_of_Material_Culture-2013-Sillar-27-51.pdf#page=16), estimates that the thatchers needed native grasses for about 2,500 square metres of roofing. In the model the grass lies down the slope, with loose tips extending past the rafters. The rolled ridge and the thickness and colour of the thatch are conjectural.
+
 Figure 96 suggests a roof of thatch on a timber frame with triangular end walls. In figure 99 one version has rafters roughly 8.4 m apart. A second scheme halves the spacing. The model uses the closer spacing with a low side wall about 3 m high. The slope puts the roof about 7.8 m above the two rows of supports and the ridge about 13.5 m above the floor. The 1963 report gives 9 m for the surviving column. The later drawing proposes ties at 6.5 m. These figures refer to different parts of a structure whose upper sections remain uncertain.
 
 The exterior is the subject of the reconstruction. The central openings and columns are visible through the doors. Interior niches, movable objects, smaller braces and a possible upper floor are omitted. The number and position of the gable windows, the dimensions of individual stones and timbers, the wall finishes and the bundles of thatch are interpretations. The north entrance repeats the better documented southern one.

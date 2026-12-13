@@ -11,11 +11,14 @@ export function build({mat}){
  function band(g,r,y,d,w,c=trim){box(g,0,y,r-d*.41,2*t*(r+d*.19),d,d*1.34,c)}
  // Follow a sequence of mouldings along a pointed or cusped arch.
  // Widths run from outside to inside, depths from the face of the wall.
+ // Every lobe stays inside its half-bay. The paired cusps turn inward
+ // and the moulded returns meet over the abacus without crossing it.
+ const cusp=a=>1-.202*Math.sin(a)*Math.exp(-6.231*Math.min(Math.abs(a-Math.PI/3),Math.abs(a-2*Math.PI/3)))
  function arc(g,x,y,z,rise,c,section,trefoil=false){
-   const p=[],uv=[],index=[],n=trefoil?30:32
+   const p=[],uv=[],index=[],n=trefoil?96:52
    for(let i=0;i<=n;i++){
      const a=Math.PI*i/n
-     const lobes=trefoil?.83+.17*Math.sqrt(Math.abs(Math.sin(3*a))):1
+     const lobes=trefoil?cusp(a):1
      const u=Math.cos(a),v=Math.sin(a)*Math.sqrt((1+.49*Math.abs(u))/(1+Math.abs(u)))
      for(let j=0;j<section.length;j++){
        const [r,d]=section[j],k=p.length/3,s=section.length
@@ -32,27 +35,45 @@ export function build({mat}){
  }
  function aperture(g,x,y,z,w,h,rise,c,trefoil=false){
    const r=w*.5
-   const pts=Array.from({length:31},(_,i)=>{
-     const a=Math.PI*i/30,u=Math.cos(a)
-     const s=trefoil?.83+.17*Math.sqrt(Math.abs(Math.sin(3*a))):1
+   const N=trefoil?96:52
+   const pts=Array.from({length:N+1},(_,i)=>{
+     const a=Math.PI*i/N,u=Math.cos(a)
+     const s=trefoil?cusp(a):1
      return [r*u*s,h+rise*r*s*Math.sin(a)*Math.sqrt((1+.49*Math.abs(u))/(1+Math.abs(u)))]
    })
-   panel(g,x,y,z,[[r*(trefoil?.83:1),0],...pts,[-r*(trefoil?.83:1),0]],.012,c,0)
+   panel(g,x,y,z,[[r,0],...pts,[-r,0]],.012,c,0)
  }
  function shaft(g,x,y,z,r,h,c){
-   const q=(a,b,u,v=u)=>cylinder(g,x,y+(a+b)/2,z,r*u,b-a,c,12,r*v)
-   box(g,x,y+.041,z,3*r,.082,3*r,c)
-   q(.08,.137,1.6,1.32)
-   q(.137,.168,1.13,1.27)
-   q(.168,h-2.21*r,1.06,.94)
-   q(h-2.31*r,h-2*r,1.11,1.12)
-   q(h-2*r,h-.55*r,1,1.46)
-   for(let i=-2;i<=2;i++){
-     const a=.714*i
-     const l=cylinder(g,x+1.22*r*Math.sin(a),y+h-1.29*r,z+1.22*r*Math.cos(a),.16*r,r*1.39,c,5,.39*r)
-     l.rotation.order='YXZ';l.rotation.y=a;l.rotation.x=.41
+   const material=typeof c==='number'?rock(c):c
+   function turned(list){
+     mesh(g,new T.LatheGeometry(list.map(([w,H])=>new T.Vector2(w*r,H)),24),material,x,y,z)
    }
-   box(g,x,y+h-.265*r,z,3.1*r,.54*r,3.1*r,c)
+   box(g,x,y+.019,z,3.169*r,.038,3.169*r,material)
+   turned([[1.55,.036],[1.589,.049],[1.526,.074],[1.418,.087],[1.273,.093],[1.156,.115],
+     [1.185,.128],[1.322,.131],[1.329,.146],[1.218,.158],[1.053,.171],[.982,h-2.41*r],
+     [1.089,h-2.326*r],[1.096,h-2.217*r],[.993,h-2.143*r],[1.069,h-1.724*r],
+     [1.246,h-.989*r],[1.387,h-.595*r],[1.465,h-.551*r],[1.463,h-.471*r],[0,h-.451*r]])
+   // Curl the leading edges of the leaves back below the square abacus.
+   const positions=[],uv=[],indices=[]
+   for(let i=0;i<9;i++){
+     const a=tau*i/9
+     for(let j=0;j<=6;j++)for(let q=0;q<=4;q++){
+       const u=q*.5-1,v=j/6,angle=a+.303*u*(.61+.39*Math.sin(Math.PI*v))
+       const d=(1.015+.417*v+.197*v*v+.107*Math.cos(Math.PI*u)*v)*r
+       const k=positions.length/3
+       positions.push(d*Math.sin(angle),r*(-2.123+1.971*v-.431*v**5-.301*v*u*u),d*Math.cos(angle))
+       uv.push(r*u*.43,r*1.718*v)
+       if(j&&q)indices.push(k-6,k-5,k,k-6,k,k-1)
+     }
+   }
+   const leaves=new T.BufferGeometry()
+   leaves.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+   leaves.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+   leaves.setIndex(indices)
+   leaves.computeVertexNormals()
+   mesh(g,leaves,material,x,y+h,z)
+   box(g,x,y+h-.348*r,z,2.894*r,.237*r,2.894*r,material)
+   box(g,x,y+h-.124*r,z,3.301*r,.249*r,3.301*r,material)
  }
  function window(g,x,y,z,n,w){
    const triple=n===3,multi=n>1,r=w/2,spring=multi?1.65:1.73
@@ -68,11 +89,11 @@ export function build({mat}){
      shaft(g,x+a*(R+.123),y,z+.139,multi?.113:.088,spring,coral)
    }
    if(multi){
-     const pitch=w/n,p=.528*pitch
+     const pitch=w/n,p=.5*pitch-.077
      for(let j=0;j<n;j++){
        const b=x+(j-(n-1)/2)*pitch
-       aperture(g,b,y,z+.016,2*p,spring,1.129,dark,true)
-       arc(g,b,y+spring,z,1.129,ivory,[[p+.081,.026],[p+.058,.111],[p+.04,.117],[p+.029,.076],[p+.013,.098],[p,.024]],true)
+       aperture(g,b,y,z+.016,2*p,spring,1.397,dark,true)
+       arc(g,b,y+spring,z,1.397,ivory,[[p+.077,.026],[p+.068,.078],[p+.06,.103],[p+.051,.113],[p+.043,.111],[p+.032,.094],[p+.027,.081],[p+.017,.098],[p+.009,.097],[p,.027]],true)
      }
      for(let j=0;j<=n;j++){
        const b=x+w*(j/n-.5)
@@ -83,19 +104,19 @@ export function build({mat}){
        box(g,x,y+2.624,z+.026,.728,.872,.03,dark)
        for(const a of [-1,1]){
          const b=x+.182*a
-         cylinder(g,b,y+3.056,z+.031,.178,.016,rock(dark),18).rotation.x=tau/4
-         arc(g,b,y+3.056,z,1,ivory,[[.221,.026],[.202,.097],[.174,.098],[.171,.038]])
+         cylinder(g,b,y+3.056,z+.031,.141,.016,rock(dark),36).rotation.x=tau/4
+         arc(g,b,y+3.056,z,1,ivory,[[.182,.022],[.178,.058],[.17,.085],[.158,.094],[.143,.086],[.137,.041]])
          shaft(g,x+.39*a,y+2.178,z+.094,.047,.887,ivory)
        }
        box(g,x,y+2.15,z+.074,.917,.064,.148,ivory)
      }else{
        const cy=y+2.642
-       cylinder(g,x,cy,z+.021,.437,.02,rock(0x754f40),24).rotation.x=tau/4
-       mesh(g,new T.TorusGeometry(.435,.049,6,24),ivory,x,cy,z+.078)
+       cylinder(g,x,cy,z+.021,.437,.02,rock(0x754f40),42).rotation.x=tau/4
+       mesh(g,new T.TorusGeometry(.435,.049,10,54),ivory,x,cy,z+.078)
        for(let j=0;j<4;j++){
          const u=x+.236*Math.cos(j*tau/4),v=cy+.236*Math.sin(j*tau/4)
-         cylinder(g,u,v,z+.039,.141,.016,rock(dark),14).rotation.x=tau/4
-         mesh(g,new T.TorusGeometry(.162,.031,5,16),ivory,u,v,z+.077)
+         cylinder(g,u,v,z+.039,.141,.016,rock(dark),36).rotation.x=tau/4
+         mesh(g,new T.TorusGeometry(.141,.024,9,32),ivory,u,v,z+.077)
        }
      }
    }

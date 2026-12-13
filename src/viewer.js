@@ -1,3 +1,4 @@
+import {fitTerrace} from './terrace.js'
 import {sightline,magnify} from './sightline.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
@@ -6,6 +7,7 @@ import {resources} from './mesh.js'
 import {landscape} from './landscape.js'
 import {ruler} from './ruler.js'
 import {finish} from './finish.js'
+import {sculpture} from './sculpture.js'
 import {contact} from './ground.js'
 import {pagodaRadius,stairEdge,wallClearance} from './navigation.js'
 import {figureId} from './sites.js'
@@ -93,7 +95,21 @@ function assemble(downloads,site,signal){
      scene.add(person)
      return {main,person,context,court}
    })
- return {scene,res,loaded}
+ // Chromium can still have program-completion queries in flight after
+ // the scene leaves the screen. Keep this scene's materials alive until
+ // those queries settle. Never make a new visit wait for them.
+ let compiling,disposed=false
+ function prepare(render,camera,lights){
+   compiling=render.prepare(scene,camera,lights).finally(()=>{compiling=null})
+   return compiling
+ }
+ function dispose(){
+   if(disposed)return
+   disposed=true
+   if(compiling)compiling.then(res.dispose,res.dispose)
+   else res.dispose()
+ }
+ return {scene,res,loaded,prepare,dispose}
 }
 
 export async function createViewer(canvas,site,config,signal,report){
@@ -101,7 +117,8 @@ export async function createViewer(canvas,site,config,signal,report){
  const shared={own(obj){store.keep.add(obj);return obj}}
  mark('viewer')
  const renderer=startRenderer(store,canvas)
- const {scene,res,loaded}=config.downloads.draft??assemble(config.downloads,site,signal)
+ const visit=config.downloads.draft??assemble(config.downloads,site,signal)
+ const {scene,res,loaded}=visit
  scene.fog=new T.Fog(0xe5ddc8,0,site.horizon*2.63)
  const render=store.render??=finish(renderer,shared.own,mobile)
  if(!store.sky)store.sky=makeSky(scene,shared)
@@ -146,7 +163,7 @@ export async function createViewer(canvas,site,config,signal,report){
  source.target.position.set(0,site.height*.43,0)
  const hemi=new T.HemisphereLight(0xc9e6ff,0xe5bd9c,1.18)
  scene.add(source,source.target,hemi)
- let main,person,court,setting,context,raf=0,alive=true,ready=false,preset='home'
+ let main,person,court,statues,setting,context,raf=0,alive=true,ready=false,preset='home'
  const tape=ruler(canvas,camera,signal,()=>[main,...(context?.summit?.visible?[context.summit]:[]),...(person.visible?[person]:[])])
  let floor,w=1,h=1
  const stopMotion=navigationKeys(canvas,rig,orbit,site,signal,nudge,shift,()=>{preset=null})
@@ -161,7 +178,8 @@ export async function createViewer(canvas,site,config,signal,report){
    cancelAnimationFrame(raf)
    clearTimeout(settle)
    observer.disconnect()
-   orbit.dispose();scene.remove(source,source.target);res.dispose()
+   statues?.dispose()
+   orbit.dispose();scene.remove(source,source.target);visit.dispose()
    renderer.renderLists.dispose()
    scene.remove(store.sky)
    store.contact?.removeFromParent()
@@ -206,6 +224,7 @@ export async function createViewer(canvas,site,config,signal,report){
    camera.updateMatrixWorld()
    budget(t)
    if(sizePending)pixels()
+   if(statues?.update(camera))renderer.shadowMap.needsUpdate=true
    setting?.update(renderer)
    render(scene,camera)
    tape.draw()
@@ -217,6 +236,8 @@ export async function createViewer(canvas,site,config,signal,report){
    if(!preset)return
    if(context?.summit&&context.summit.visible!==(preset==='early')){
      context.summit.visible=preset==='early'
+     context.setDate(context.summit.visible)
+     tape.clear()
      // The scale figure is dressed for 1500.
      person.visible=config.show&&!context.summit.visible
      changedShadow()
@@ -240,7 +261,7 @@ export async function createViewer(canvas,site,config,signal,report){
    }else if(fit&&preset==='early'){
       factor=Math.min(2.96,Math.max(1,1.36/camera.aspect))
       rel.y*=Math.sqrt(factor)
-   }else if(fit&&preset==='close'&&site.id!=='lalibela'&&camera.aspect<.9)factor=Math.min(1.63,.9/camera.aspect)
+   }else if(fit&&(preset==='close'||preset==='carving')&&site.id!=='lalibela'&&camera.aspect<.9)factor=Math.min(1.63,.9/camera.aspect)
    rel.x*=factor;rel.z*=factor
    orbit.maxDistance=Math.max(orbit.maxDistance,rel.length())
    rig.position.copy(orbit.target).add(rel)
@@ -530,16 +551,9 @@ export async function createViewer(canvas,site,config,signal,report){
    if(!alive)return
    ;({main,person,context,court}=objects)
    setting=context.setting
+   statues=sculpture(site.id,main)
    floor=context.terrainHeight
-   if(site.terrain){
-      const points=main.children[0].geometry.attributes.position,grid=new Float32Array(291*291)
-      for(let i=0;i<points.count;i++)grid[Math.round(points.getX(i))+145+(Math.round(points.getZ(i))+145)*291]=points.getY(i)
-      floor=(x,z)=>{
-        if(Math.max(Math.abs(x),Math.abs(z))>=144)return context.outerHeight?.(x,z)??0
-        const a=Math.floor(x),b=Math.floor(z),i=a+145+(b+145)*291,u=x-a,v=z-b
-        return (1-v)*((1-u)*grid[i]+u*grid[i+1])+v*((1-u)*grid[i+291]+u*grid[i+292])
-      }
-   }
+   if(site.terrain)floor=fitTerrace(main,scene,context,res,store.small)
    person.position.fromArray(site.figure);person.rotation.y=site.figure[3]
    if(!store.contact){
      contact(person,shared.own)
@@ -553,7 +567,7 @@ export async function createViewer(canvas,site,config,signal,report){
    // An existing driver context can use its linked programs directly.
    // Poll asynchronously only for the cold start, when all PBR variants
    // need to be linked together and the graphics driver may still be busy.
-   if(!store.drawn)await render.prepare(scene,camera)
+   if(!store.drawn)await visit.prepare(render,camera)
    if(!alive)return
    mark('compiled')
    ready=true
@@ -562,18 +576,42 @@ export async function createViewer(canvas,site,config,signal,report){
    if(!mobile&&renderer.extensions.has('KHR_parallel_shader_compile')){
      store.prime=(downloads,next,cancel)=>{
        const draft=assemble(downloads,next,cancel)
-       cancel.addEventListener('abort',draft.res.dispose,{once:true})
+       cancel.addEventListener('abort',draft.dispose,{once:true})
        draft.loaded.then(()=>{
          if(!alive||cancel.aborted)return
-         return render.prepare(draft.scene,camera,scene)
+         return draft.prepare(render,camera,scene)
        }).catch(()=>{}) // a foreground draw can still compile on demand
        return draft
      }
    }
    mark('draw')
    report({triangles:renderer.info.render.triangles,calls:renderer.info.render.calls})
+   let selection=0
+   const phases=new Map([['1500',Promise.resolve(main)]])
    return {
      nudge,light,
+     async phase(year){
+       if(site.id!=='istanbul'||!['537','562','1500'].includes(year))return
+       const task=++selection
+       if(!phases.has(year)){
+         phases.set(year,res.model('istanbul-'+year).catch(err=>{
+           phases.delete(year)
+           throw err
+         }))
+       }
+       const next=await phases.get(year)
+       if(!alive||task!==selection)return
+       stopMotion()
+       tape.clear()
+       anchor=null
+       scene.remove(main)
+       main=next
+       scene.add(main)
+       context.contactWeight.value=year==='1500'?1:0
+       person.visible=config.show&&year==='1500'
+       changedShadow()
+       return true
+     },
      view(name){
        stopMotion()
        preset=name

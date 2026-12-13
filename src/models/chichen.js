@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {serpent} from './serpent.js'
 import {random,quarry} from './masonry.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -116,52 +117,10 @@ export function build({mat}){
  const stucco=mat('plaster',0xe2d3b8,1.28)
  const chalk=mat('plaster',0xeee2ce,1.18)
  function carvedHead(x,y,z,scale,atFoot){
-   const parent=new T.Group();root.add(parent)
-   parent.position.set(x,y,z);parent.scale.setScalar(scale)
-   function lump(w,h,d,X,Y,Z,colour){
-      const o=part(parent,new T.SphereGeometry(1,14,9),mat('stone',colour,.7),X,Y,Z)
-      o.scale.set(w,h,d)
-      return o
-   }
-   // Separate jaw, recurved snout, cheek spirals, eyes, teeth and tongue.
-   box(parent,0,.11,.49,.676,.221,1.03,old,.087)
-   const m=box(parent,0,.52,.495,.694,.327,.892,old,.087);m.rotation.x=-.25
-   box(parent,0,.204,.361,.626,.188,.274,stained,.041)
-   box(parent,0,.758,.774,.613,.128,.274,lime,.045).rotation.x=-.15
-   box(parent,0,.168,.864,.544,.117,.354,stained,.025)
-   const lip=box(parent,0,.386,.567,.709,.099,.816,lime,.036);lip.rotation.x=-.244
-   box(parent,0,.141,1.094,.377,.152,.308,old,.043)
-   for(const s of [-1,1]){
-      const tip=box(parent,s*.093,.136,1.238,.178,.137,.258,lime,.045)
-      tip.rotation.y=s*.087
-      tip.rotation.x=.066
-      lump(.069,.165,.195,.326*s,.53,.38,stained)
-      lump(.052,.087,.103,.373*s,.532,.373,lime)
-      lump(.078,.061,.095,.225*s,.726,.894,old)
-      const rim=part(parent,new T.TorusGeometry(.053,.016,6,14),nearStone,.224*s,.724,.962)
-      rim.rotation.x=-.244
-      rim.scale.y=.816
-      lump(.039,.032,.022,.224*s,.724,.968,0x655141)
-      lump(.027,.046,.06,.399*s,.546,.394,0x725f49)
-      lump(.018,.032,.036,.413*s,.561,.394,0x493a2b)
-      const brow=box(parent,.361*s,.655,.36,.092,.065,.34,lime,.028)
-      brow.rotation.x=.32
-      for(let k=0;k<5;k++){
-         const band=box(parent,s*.348,.577,.01-k*.099,.11,.39,.071,old,.022)
-         band.rotation.x=.26
-      }
-      for(let k=0;k<3;k++)box(parent,.225*s,.301+k*.029,.49+k*.075,.104,.088,.082,lime,.021)
-      const curl=[]
-      for(let n=0;n<=24;n++){
-        const a=.355*n-.956,r=.153-.0052*n
-        curl.push(new T.Vector3(s*.349,.26+r*Math.cos(a),.252+r*Math.sin(a)))
-      }
-      part(parent,new T.TubeGeometry(new T.CatmullRomCurve3(curl),26,.023,6),nearStone,0,0,0)
-      const fang=part(parent,new T.CylinderGeometry(.056,.013,.253,8),chalk,s*.22,.363,.866)
-      fang.rotation.x=.246
-      fang.rotation.z=s*.061
-      if(atFoot)box(parent,s*.24,.2,-.16,.25,.376,.56,old,.042)
-   }
+   const head=serpent(mat,atFoot,x<0?1.313:3.401)
+   head.position.set(x,y,z)
+   head.scale.setScalar(scale)
+   root.add(head)
  }
  for(const s of [-1,1])carvedHead(3.935*s,0,31.81,1.74,true)
  // The stepped temple plinth and door reveals. The north portico is deeper

@@ -1,9 +1,11 @@
+import {fittings} from './fittings.js'
 // South (+z) faces Cathedral Square. The 4 by 3 module is read from
 // pilaster centre to pilaster centre, independently of the projecting apses.
 import {atelier,PI,sin,cos,abs,max,min,mix,tau,sqrt} from './carving.js'
 
 export function build({mat}){
  const {material,grid,face,box,rect,lathe,local,around,orb,rod,rnd,flower,finish}=atelier(mat,1479)
+ const {ring,pull,rosette}=fittings(grid,orb)
  const stone=material('stone',2.32),metal=material('bronze',1.89),gilt=material('gold',1.6)
  const glass=material('plain',1)(0x222929),trim=stone(0xf2e9d6),wall=stone(0xe7e1d5)
  const base=stone(0xc2b69e),ochre=stone(0xd4bd97),dark=stone(0x766451)
@@ -26,49 +28,75 @@ export function build({mat}){
    for(let j=0;j<2;j++)rect(bronze,x+(j-.5)*r*.79,(b+y+r*.75)/2,z+.012,.026,y-b+r*.75)
    for(let i=b+.39;i<y+.01;i+=.42)rect(iron,x,i,z+.01,r*2,.041)
  }
- function chain(x,y,z,n,r,w){
+ function chain(x,y,z,n,r,w,fine=false){
    for(let i=0;i<n;i++){
      const a=(i+.5)*PI/n
-     local(0,x+r*cos(a),y+r*sin(a),z,()=>flower(gold,0,0,0,w,6,a))
+     const X=x+r*cos(a),Y=y+r*sin(a)
+     if(fine)rosette(gold,bronze,X,Y,z,w,7,a)
+     else flower(gold,X,Y,z,w,7,a)
    }
  }
- function door(){
-   const y=4.18,r=1.23
-   // Paired doors, raised panel borders, chased rosettes and ring pulls.
+ function door(principal){
+   const y=4.18,r=1.23,N=principal?96:48
+   // Set the panel faces back from a continuous border. The lunette's
+   // ribs pass between the roundels and terminate at concentric beads.
    rect(iron,0,(y+.46)/2,.055,r*2,y-.46)
-   arch(iron,0,y,.055,0,r,y,0)
-   arch(bronze,0,y,.061,.954,.084,y,.039)
-   arch(gold,0,y,.077,.918,.036,y,.018)
-   arch(bronze,0,y,.071,.325,.069,y,.043)
-   chain(0,y,.101,8,.672,.201)
-   chain(0,y,.107,17,1.12,.087)
-   for(let i=1;i<8;i++){
-     const a=PI*i/8
-     rod(bronze,[.39*cos(a),y+.39*sin(a),.081],[.945*cos(a),y+.945*sin(a),.081],.022,.022,5)
+   arch(iron,0,y,.055,0,r,y,0,N)
+   function bead(m,R,w,Z){
+     grid(m,N,8,(u,v)=>[(R+w*cos(v*tau))*cos(u*PI),y+(R+w*cos(v*tau))*sin(u*PI),Z+w*sin(v*tau)],R*PI,tau*w)
    }
-   box(gold,0,y,.103,2.467,.039,.042)
-   for(const k of [-1,1]){
-     for(let i=0;i<5;i++)for(let j=0;j<2;j++){
-       let x=k*(.313+j*.604),Y=1.01+i*.682
-       box(bronze,x,Y,.097,.589,.677,.06)
-       box(iron,x,Y,.126,.496,.57,.035)
-       flower(gold,x,Y,.154,.191,8,PI/8)
-       for(const a of [-1,1])for(const b of [-1,1])orb(gold,x+.254*a,Y+.29*b,.145,.03,.03,.02,6,3)
+   for(const R of [.292,.351,.935,1.018,1.211])bead(R===.935?gold:bronze,R,.019,.086)
+   arch(bronze,0,y,.058,.943,.059,y,.024,N)
+   for(let i=0;i<7;i++){
+     const a=PI*(i+.5)/7,X=.656*cos(a),Y=y+.656*sin(a)
+     if(principal){
+       ring(bronze,X,Y,.083,.132,.008,38,8)
+       rosette(gold,bronze,X,Y,.088,.114,8,a,true)
+     }else flower(gold,X,Y,.087,.127,8,a)
+     if(i>0){
+       const t=PI*i/7
+       rod(bronze,[.347*cos(t),y+.347*sin(t),.078],[.942*cos(t),y+.942*sin(t),.078],.015,.012,8)
      }
-     const x=.18*k
-     orb(gold,x,1.79,.19,.072)
-     grid(bronze,22,7,(u,v)=>[x+(.109+.016*cos(v*tau))*cos(u*tau),1.69+(.109+.016*cos(v*tau))*sin(u*tau),.25+.016*sin(v*tau)],.72,.1)
+   }
+   chain(0,y,.087,17,1.115,.075,principal)
+   for(let j=0;j<8;j++){
+     const q=(j+.5)*PI/8
+     orb(gold,.215*cos(q),y+.215*sin(q),.077,.031,.031,.018,10,6)
+   }
+   box(bronze,0,y,.108,2.467,.064,.104)
+   box(gold,0,y+.024,.157,2.467,.015,.024)
+   for(const k of [-1,1]){
+     box(bronze,k*.607,2.421,.079,1.202,3.439,.054)
+     for(let i=0;i<5;i++)for(let j=0;j<2;j++){
+       const x=k*(.309+j*.591),Y=1.041+i*.688
+       box(iron,x,Y,.118,.527,.617,.039)
+       for(const a of [-1,1]){
+         box(bronze,x+.25*a,Y,.142,.016,.587,.024)
+         box(bronze,x,Y+.289*a,.143,.496,.016,.027)
+         for(const b of [-1,1])orb(gold,x+.286*a,Y+.301*b,.113,.02,.02,.016,14,8)
+       }
+       if(j===0&&i===1){
+         pull(gold,bronze,x,Y,.148,.126,principal?2:1)
+       }else if(principal){
+         ring(bronze,x,Y,.148,.219,.009,54,9)
+         rosette(gold,bronze,x,Y,.139,.195,8,PI/8,true)
+         for(let j=0;j<8;j++){
+           const a=PI*j/4
+           orb(bronze,x+.176*cos(a),Y+.176*sin(a),.149,.018,.018,.014,7,4)
+         }
+       }else rosette(gold,bronze,x,Y,.139,.189,6,PI/8)
+     }
    }
    for(let j=0;j<=6;j++){
      const R=r+j*.27,Z=.07+j*.112
-     arch(j%2?ochre:wall,0,y,Z,R,0,.55,.1)
-     arch(j%2?base:trim,0,y,Z+.1,R,.27,.55,.012)
-     if(j===2||j===5)chain(0,y,Z+.123,38,R+.135,.108)
+     arch(j%2?ochre:wall,0,y,Z,R,0,.55,.1,N)
+     arch(j%2?base:trim,0,y,Z+.1,R,.27,.55,.012,N)
+     if(j===2||j===5)chain(0,y,Z+.118,32,R+.135,.083,principal)
      else {
-       grid(trim,32,8,(u,v)=>{const q=PI*u,s=PI*v,R1=R+.135*(1+cos(s));return [R1*cos(q),y+R1*sin(q),Z+.11+.121*sin(s)]},PI*R,.38)
+       grid(trim,N,14,(u,v)=>{const q=PI*u,s=PI*v,R1=R+.135*(1+cos(s));return [R1*cos(q),y+R1*sin(q),Z+.11+.121*sin(s)]},PI*R,.38)
        for(const k of [-1,1]){
          const X=(R+.135)*k,D=Z+.11
-         lathe(trim,X,D,[[.212,.55],[.212,.81],[.16,.87],[.149,.98],[.178,1.02],[.132,1.11],[.132,3.76],[.17,3.82],[.14,3.9],[.217,4.06],[.217,4.18],[0,4.18]],12)
+         lathe(trim,X,D,[[.212,.55],[.212,.81],[.16,.87],[.149,.98],[.178,1.02],[.132,1.11],[.132,3.76],[.17,3.82],[.14,3.9],[.217,4.06],[.217,4.18],[0,4.18]],24)
          flower(ochre,X,4,D+.209,.11,5)
        }
      }
@@ -113,7 +141,7 @@ export function build({mat}){
          }
        }
        if(!isEast)belt(pitch,hasDoor)
-       if(hasDoor)door()
+       if(hasDoor)door(aisle===0)
        else if(!isEast){
          slit(0,1.49,4.29,.052,.26)
          for(let j=0;j<4;j++)box(j===3?trim:base,0,[.28,.69,.913,1.04][j],.123,pitch,[.56,.26,.185,.08][j],[.47,.378,.326,.401][j])

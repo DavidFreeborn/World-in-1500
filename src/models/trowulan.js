@@ -1,7 +1,10 @@
 // Bajang Ratu. A brick gate with a passage through the tower, open at both ends.
 import {atelier,PI,cos,sin,round} from './carving.js'
+import {relief} from './stonework.js'
+
 export function build({mat}){
-  const {rnd,material,box,rect,rod,orb,flower,boss,local,around,finish}=atelier(mat,1340)
+  const shop=atelier(mat,1340),{leaf,ribbon}=relief(shop)
+  const {rnd,material,box,rect,orb,flower,grid,local,around,finish}=shop
   const stone=material('stone',1.75), brick=()=>stone([0xbb7750,0xa55439,0xa4543b,0xa55f47,0xad6847,0xc47348,0x98553b,0xb17558][Math.floor(rnd()*8)],.9+rnd()*.14)
   const edge=stone(0xb66a45),earth=stone(0x864430),deep=stone(0x5c3429),ash=stone(0x605753),rust=stone(0x98472e),carve=stone(0xc67950)
   // Bonding varies from courses of headers to alternating stretchers.
@@ -24,29 +27,150 @@ export function build({mat}){
     local(0,x,y,z,()=>around(4,i=>bond(i%2?d:w,0,h,(i%2?w:d)*.5)))
   }
   function scroll(x,y,z,r,k){
-    let prev
-    for(let j=0;j<=24;j++){
-      const t=j/24,a=t*2.3*PI,s=r*(1-.82*t),p=[x+k*s*cos(a),y+s*sin(a),z+.04*t]
-      if(prev)rod(carve,prev,p,r*.143,r*.151,8)
-      prev=p
+    const pts=[]
+    for(let j=0;j<=36;j++){
+      const t=j/36,a=t*2.514*PI,s=r*(1-.821*t)
+      pts.push([x+k*s*cos(a),y+s*sin(a),z-.011+r*.073*t,r*(.257-.171*t)])
+    }
+    ribbon(carve,pts,1.381,8)
+    for(let j=-2;j<=2;j++){
+      leaf(edge,x+k*.91*r,y,z-.011,r*.497,r*.986,.056,k*(j*.53),7,8)
+      leaf(carve,x-k*.78*r,y,z-.009,r*.466,r*.939,.052,k*(PI+j*.416),7,8)
     }
   }
-  function mask(x,y,z,s){
+  // The same gesture runs from a full crown on the portal to the
+  // smaller heads high on the roof. All elements are rounded in relief,
+  // including the corners of the teeth and the bends of the foliage.
+  function mask(x,y,z,s,portal=false){
     local(0,x,y,z,()=>{
-      orb(earth,0,0,0,.58*s,.21*s,.15*s)
-      orb(edge,0,.108*s,0,.38*s,.19*s,.16*s)
-      for(const k of [-1,1]){
-        orb(deep,.189*s*k,.036*s,.134*s,.109*s,.079*s,.041*s)
-        orb(carve,.189*s*k,.043*s,.159*s,.076*s,.06*s,.035*s)
-        rod(rust,[.035*s*k,.11*s,.16*s],[.329*s*k,.181*s,.11*s],.049*s,.035*s)
-        orb(rust,.055*s*k,-.052*s,.18*s,.08*s,.067*s,.064*s)
-        for(let j=0;j<4;j++)box(carve,k*s*(j+.5)*.063,-.143*s,.149*s,.054*s,.078*s,.033*s)
-        scroll(k*.44*s,.021*s,.106*s,.152*s,k)
-        scroll(k*.75*s,.06*s,.014*s,.167*s,-k)
-        const tip=[[.79*s*k,-.09*s],[1.06*s*k,.19*s],[.62*s*k,.075*s]]
-        boss(edge,k===1?tip:tip.reverse(),.02*s,.12*s)
+      const N=portal?38:16,R=portal?20:9
+      const p=(a,b,c)=>[s*a,s*b,s*c]
+      const dome=(m,x,y,z,w,h,d,n=N,j=R)=>orb(m,...p(x,y,z),s*w,s*h,s*d,n,j)
+      const petal=(m,x,y,z,w,h,d,a,b=0)=>leaf(m,...p(x,y,z),s*w,s*h,s*d,a,portal?10:5,portal?10:5,s*b)
+      // The width and thickness roll continuously around the catmull
+      // spline. Every carved edge returns behind the adjoining brick.
+      function roll(m,pts,d=.89,n=portal?8:4){
+        const nodes=[]
+        const steps=portal?5:3
+        for(let i=0;i<pts.length-1;i++){
+          const a=pts[Math.max(0,i-1)],b=pts[i],c=pts[i+1],e=pts[Math.min(pts.length-1,i+2)]
+          for(let j=0;j<steps;j++){
+            const t=j/steps
+            nodes.push(b.map((v,k)=>s*(v+.5*t*(c[k]-a[k]+t*(2*a[k]-5*v+4*c[k]-e[k]+t*(3*(v-c[k])+e[k]-a[k]))))))
+          }
+        }
+        nodes.push(pts.at(-1).map(v=>s*v))
+        ribbon(m,nodes,d,n)
       }
-      flower(carve,0,.209*s,.142*s,s*.148)
+      function curl(m,x,y,z,r,k,start=0){
+        const pts=[]
+        for(let i=0;i<=25;i++){
+          const t=i/25,angle=start+2.43*PI*t,a=r*(1.061-.992*t)**.81
+          pts.push([x+k*a*cos(angle),y+a*sin(angle),z+r*.128*sin(PI*t),r*(.204-.124*t)])
+        }
+        ribbon(m,pts.map(q=>q.map(v=>v*s)),1.376,portal?8:4)
+      }
+      function tooth(x,y,z,w,h,k,fang=false){
+        // Rounded corners on the block teeth, a turned tip on a fang.
+        const exp=(v,t)=>Math.sign(v)*Math.abs(v)**t
+        grid(carve,portal?20:9,portal?10:5,(u,t)=>{
+          const a=u*PI*2
+          const q=fang?(.064+.898*t**.771):Math.min(1,Math.sqrt(6*t))
+          const b=fang?.91:.568
+          return p(x+w*q*exp(sin(a),b)-(fang?.028*k*(1-t)**2:0),y-h*(1-t),z+w*q*exp(cos(a),b)+.007*sin(PI*t))
+        },w*6*s,h*s)
+      }
+      dome(rust,0,-.004,-.017,.489,.258,.169)
+      if(portal)for(const k of [-1,1])dome(rust,.89*k,.004,-.021,.594,.21,.081)
+      dome(edge,0,.112,.031,.362,.213,.133)
+      dome(deep,0,-.143,.124,.296,.088,.051)
+      for(const k of [-1,1]){
+        const strip=(m,rows,q)=>roll(m,rows.map(([a,b,c,w])=>[a*k,b,c,w]),q)
+        // The eyes sit behind a continuous overhanging ridge.
+        dome(earth,.163*k,.023,.148,.143,.114,.069)
+        dome(carve,.161*k,.022,.179,.101,.092,.068)
+        dome(rust,.151*k,.018,.234,.046,.048,.018)
+        dome(edge,.151*k,.018,.244,.024,.029,.013)
+        if(portal){
+          for(let j=0;j<2;j++)grid(j?edge:carve,32,7,(u,v)=>{
+            const w=(j?.067:.082)+.007*cos(v*PI*2)
+            return p(.161*k+w*cos(u*PI*2),.026+w*.879*sin(u*PI*2),.219+j*.012+.008*sin(v*PI*2))
+          },.532*s,.051*s)
+        }
+        strip(carve,[[.022,-.002,.183,.014],[.052,.083,.201,.032],[.161,.119,.199,.041],
+          [.254,.087,.186,.035],[.285,.023,.153,.02],[.268,-.024,.159,.009]],1.022)
+        strip(edge,[[.071,-.034,.186,.005],[.149,-.068,.193,.019],[.227,-.043,.188,.021],[.288,.007,.14,.006]])
+        strip(rust,[[.024,.111,.146,.024],[.114,.161,.148,.046],[.211,.164,.144,.042],
+          [.296,.111,.141,.043],[.372,.111,.123,.041],[.421,.162,.074,.013]])
+        strip(carve,[[.009,.12,.17,.013],[.111,.191,.147,.031],[.209,.21,.131,.042],
+          [.331,.185,.116,.039],[.425,.21,.081,.03],[.471,.257,.027,.003]])
+        curl(carve,.354*k,.019,.141,.107,k,-.48)
+        // Incised nostrils, rolled lip and two separate rows of teeth.
+        dome(edge,.066*k,-.052,.218,.079,.048,.053)
+        dome(deep,.066*k,-.064,.255,.037,.019,.022)
+        strip(carve,[[.022,-.077,.263,.01],[.037,-.045,.263,.013],[.077,-.037,.258,.015],[.121,-.064,.239,.004]])
+        strip(carve,[[0,-.102,.194,.022],[.088,-.101,.193,.026],[.166,-.102,.192,.023],
+          [.257,-.078,.177,.028],[.304,-.042,.136,.019]])
+        strip(edge,[[0,-.222,.115,.031],[.139,-.22,.118,.035],[.231,-.199,.116,.037],[.293,-.121,.116,.026],[.328,-.091,.114,.008]])
+        for(let i=0;i<3;i++){
+          tooth(k*(.031+i*.055),-.101,.195,.026,.044+.005*i,k)
+          if(portal)tooth(k*(.027+i*.048),-.177,.161,.022,.041,k)
+        }
+        tooth(k*.202,-.091,.205,.035,.119,k,true)
+        // Crown and lateral locks return over the raised brow.
+        for(let i=0;i<6;i++){
+          const t=i/5
+          petal(i%2?edge:carve,k*(.029+.193*t),.169,.109-.041*t,.096,.204-.043*t,.063,k*(.12+.861*t),.034*k)
+        }
+        for(let i=0;i<4;i++){
+          petal(carve,.292*k,-.033,.088,.124,.182,.067,k*(1.787+.384*i))
+        }
+        if(portal){
+          for(let i=0;i<8;i++){
+            const t=i/7
+            dome(carve,k*(.041+.249*t),.162+.064*sin(PI*t),.169-.043*t,.014,.016,.013,9,5)
+          }
+          // Crowned serpent forms, one to each side, amid the long
+          // coils of foliage carved across the face of the lintel.
+          strip(edge,[[.327,-.114,.034,.023],[.469,-.126,.068,.064],[.554,-.058,.081,.057],
+            [.544,.043,.067,.049],[.518,.094,.065,.051],[.549,.14,.059,.061]])
+          strip(carve,[[.407,-.159,.118,.008],[.519,-.132,.12,.024],[.586,-.048,.112,.019],
+            [.581,.046,.107,.021],[.606,.112,.083,.005]])
+          dome(edge,.531*k,.131,.088,.091,.054,.074)
+          dome(carve,.482*k,.12,.136,.054,.029,.041)
+          strip(carve,[[.398,.083,.119,.004],[.483,.076,.133,.014],[.521,.103,.137,.015],[.541,.139,.114,.003]])
+          dome(deep,.522*k,.146,.157,.014,.009,.009)
+          for(let j=-1;j<2;j++)petal(carve,.556*k,.155,.072,.086,.131-.016*Math.abs(j),.057,k*(.331+j*.332))
+          for(let i=0;i<4;i++){
+            const a=.692+i*.227,b=i%2?.011:.083
+            curl(i%2?edge:carve,a*k,b,.066,.137,k*(i%2?-1:1),.496)
+            curl(i%2?carve:edge,a*k,b,.087,.087,k*(i%2?-1:1),-.35)
+            for(let j=0;j<9;j++){
+              const t=.596+j*.337
+              dome(edge,(a+.095*cos(t))*k,b+.081*sin(t),.104,.009,.01,.013,9,5)
+            }
+            for(const j of [-1,1])curl(carve,(a+.104)*k,b+j*.082,.081,.049,j*k,-.23)
+            for(let j=0;j<4;j++){
+              const q=j/3
+              petal(j%2?edge:carve,(a-.049)*k,b+.069,.037,.093,.147,.058,k*(-1.02+1.957*q),.021*k)
+              petal(j%2?carve:edge,(a+.021)*k,b-.061,.029,.081,.132,.051,k*(2.12+1.927*q),-.032*k)
+            }
+          }
+          strip(carve,[[.382,.197,.041,.014],[.641,.219,.041,.025],[.814,.168,.045,.021],[1.114,.211,.059,.021],[1.409,.174,.033,.023],[1.466,.128,.027,.005]])
+          for(let j=0;j<4;j++){
+            strip(edge,[[.44,.001*j,.123,.006],[.499,.021*j,.142,.009],[.571,.015*j,.121,.011],[.607,.011*j,.093,.003]])
+          }
+          strip(edge,[[.388,-.169,.046,.016],[.633,-.193,.043,.027],[.921,-.138,.066,.024],[1.141,-.192,.052,.02],[1.38,-.147,.049,.003]])
+        }else{
+          curl(carve,.576*k,.019,.036,.141,k,-.713)
+          petal(edge,.46*k,.047,.02,.155,.231,.064,k*.711)
+        }
+      }
+      dome(edge,0,.021,.183,.066,.13,.067)
+      dome(carve,0,-.032,.218,.058,.049,.064)
+      for(let j=-2;j<=2;j++)petal(edge,0,.119,.17,.098,.207,.058,.484*j)
+      dome(rust,0,.149,.206,.046,.061,.029)
+      dome(carve,0,.149,.226,.029,.041,.018)
     })
   }
   // The two flanking walls rise to curved shoulders. The stepped cuts on
@@ -104,11 +228,13 @@ export function build({mat}){
       for(let i=0;i<6;i++)box(brick(),1.435*k,2.07+i*.085,3.223,1.132-i*.06,.086,1.272-i*.064)
       masonry(1.015*k,3.41,1.778,.519,2.75,.297)
       for(const a of [.719,1.264])box(edge,a*k,4.856,1.969,.078,2.6,.119)
-      for(let j=0;j<7;j++)scroll(k*(1.023+.042*cos(j*PI)),3.768+.307*j,1.943,.13,k*(-1)**j)
+      for(let j=0;j<7;j++)scroll(k*(1.023+.035*cos(j*PI)),3.768+.307*j,1.936,.131,k*(-1)**j)
       for(let i=0;i<9;i++)box(brick(),1.688*k,3.508+i*.118,1.63,.518-i*.027,.12,.454-i*.023)
     }
-    mask(0,6.9,2.003,1.22)
-    for(const k of [-1,1])for(let i=0;i<5;i++)flower(edge,k*(1.08+i*.187),6.958,2.004,.081)
+    box(earth,0,6.925,1.981,3.815,.761,.668)
+    for(let j=0;j<5;j++)box(brick(),0,6.579+j*.088,2.113,3.896-j*.04,.091,.421)
+    for(const h of [6.613,7.289])box(edge,0,h,2.105,3.883,.051,.507)
+    mask(0,6.967,2.321,1.258,true)
   })
   // Shouldered cornice under the tall corbelled superstructure.
   for(let i=0;i<10;i++){

@@ -10,5 +10,5 @@ export const site={
 export const notes=[
  'Inside the tower, ramps wind around a stack of rooms. They lead up to the gallery around the narrower upper stage. <a href="https://www.archnet.org/sites/1741" target="_blank" rel="noopener noreferrer">Archnet</a> describes the two successive Almohad mosques that stood here and the orientation of the minaret.',
  'The model follows the <a href="https://di.univ-blida.dz/jspui/bitstream/123456789/20867/1/4.720.278.pdf#page=16" target="_blank" rel="noopener noreferrer">published elevation and dimensions</a>. The shaft measures 12.8 m on each side. The lower parapet reaches about 56.4 m. The metal ornament brings the total to about 77 m.',
- 'The carved screens, glazed tiles and ornament at the summit follow the surviving tower. Later repairs make it hard to tell how much of this detail dates from before 1500.'
+ 'The <a href="https://resources.metmuseum.org/resources/metpublications/pdf/The_Minbar_from_the_Kutubiyya_Mosque.pdf#page=39" target="_blank" rel="noopener noreferrer">Metropolitan Museum of Art</a> describes green and white tiles nailed to the cornices. The screen patterns and the spacing of the fastenings here are estimates. Later repairs make it hard to tell how much of this detail dates from before 1500.'
 ]

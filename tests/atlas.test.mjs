@@ -105,8 +105,9 @@ for(const folder of ['models','scale'])for(const {id,height} of [...sites,{id:'m
    }
    assert.equal(o,packed.length)
    assert.equal(bounds.size,6,id+" coordinate extrema")
-   const ceiling=folder==='scale'?75000:({angkor:1550000,thanjavur:1300000,moscow:900000,gao:1100000,
-     strasbourg:850000,sanchi:1250000,borobudur:1500000})[id]??610000
+   const ceiling=folder==='scale'?75000:({angkor:1550000,thanjavur:1300000,moscow:1150000,gao:1100000,
+     pisa:865000,istanbul:850000,gyantse:685000,gonbad:630000,uxmal:1280000,raqchi:1180000,nanmadol:1400000,
+     strasbourg:850000,sanchi:1300000,borobudur:1500000})[id]??610000
    assert.ok(triangles>(folder==='scale'?2000:10000)&&triangles<ceiling,id+' has '+triangles+' triangles in '+folder)
    if(!id.startsWith('person-')){
      assert.equal(dimensions.base.height,5)

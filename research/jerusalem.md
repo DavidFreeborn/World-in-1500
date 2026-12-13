@@ -37,6 +37,8 @@ The exterior mosaic is the most uncertain part of the rendering. [Adey, pp. 30�
 
 The figure’s robe and turban take a regional cue from the [Venetian reception scene in the Louvre](https://collections.louvre.fr/en/ark%3A/53355/cl010061588), dated 1500–40. The scene is in Damascus. It cannot establish the precise clothes of a visitor to Jerusalem.
 
+The mosaic panels now meet on the axes of the window bays. The model mirrors the foliage to either side of each arch. This symmetry is a design choice. The [replacement of the exterior mosaics with tiles](https://publications-cdn.acorjordan.org/wp-content/uploads/20250508235049/acor-newsletter-vol-21-1.pdf#page=1) in the sixteenth century limits what can be recovered of the earlier pattern.
+
 ## Reproduction
 
 The [model](../src/models/jerusalem.js) uses metre coordinates. The [texture generator](../tools/jerusalem-texture.mjs) draws the mosaics, marble, copper relief and lead from scratch. It contains no photographic samples from the references above. Running `node tools/jerusalem-texture.mjs` creates the two local WebP maps. Running `node tools/bake.mjs jerusalem` then compiles the mesh and comparison views. The [entry](../src/entries/jerusalem.js) contains the public notes and camera positions.

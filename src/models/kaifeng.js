@@ -5,6 +5,7 @@ import {atelier,PI,abs,sin,cos,round} from './carving.js'
 export function build({mat}){
   const {material,rnd,around,local,box,rod,orb,face,grid,lathe,rect,boss,finish}=atelier(mat,1049)
   const glaze=material('tile',1.375,{roughness:.32,metalness:.04})
+  const moulded=material('song',1,{roughness:.434,metalness:.012})
   const bronze=material('bronze',2,{roughness:.43,metalness:.52})
   const dark=glaze(0x3e3030),brown=glaze(0x784d3b),green=glaze(0x46695b),black=glaze(0x1c1718)
   const umber=glaze(0x5e4032),ochre=glaze(0xc48d46),edge=glaze(0x9d6547),gold=glaze(0xe4ad57)
@@ -60,20 +61,20 @@ export function build({mat}){
       arch(ochre,.222,.032,.585,.071,.221)
       arch(gold,.184,.074,.573,.078,.196)
       arch(umber,.165,.078,.573,.088,.172)
-      const body=detail?10:7
-      orb(ochre,0,.578*h,.092,.129*h,.137*h,.024*h,body,4)
+      const body=detail?24:15
+      orb(ochre,0,.578*h,.092,.129*h,.137*h,.024*h,body,9)
       orb(edge,0,.578*h,.105,.114*h,.122*h,.019*h,body,4)
       // Standing figure. The profile widens again towards the hem.
       lathe(ochre,0,.126,[[.111*h,.126*h],[.109*h,.161*h],[.075*h,.323*h],[.107*h,.439*h],[.059*h,.488*h],[.045*h,.519*h]],body)
       orb(umber,0,.607*h,.143,.063*h,.058*h,.061*h,body,4)
       orb(umber,0,.657*h,.148,.029*h,.025*h,.031*h,7,3)
-      orb(gold,0,.565*h,.166,.055*h,.067*h,.055*h,body,detail?6:4)
+      orb(gold,0,.565*h,.166,.055*h,.067*h,.055*h,body,detail?14:8)
       for(const s of [-1,1]){
         const arm=[s*.117*h,.302*h,.189]
         rod(ochre,[s*.084*h,.434*h,.143],arm,.039*h,.044*h,6)
         rod(gold,arm,[s*.022*h,.37*h,.126+.106*h],.028*h,.016*h,6)
         if(detail){
-          orb(gold,s*.054*h,.551*h,.163,.011*h,.029*h,.013*h,6,3)
+          orb(gold,s*.054*h,.551*h,.163,.011*h,.029*h,.013*h,11,6)
           rod(umber,[s*.009*h,.571*h,.166+.054*h],[s*.034*h,.566*h,.166+.043*h],.004,.003,4)
           orb(gold,s*.02*h,.373*h,.126+.112*h,.018*h,.022*h,.019*h,6,3)
           for(let i=0;i<2;i++){
@@ -83,7 +84,14 @@ export function build({mat}){
         }
       }
       if(detail){
-        orb(ochre,0,.552*h,.166+.054*h,.009*h,.017*h,.009*h,6,3)
+        for(let i=0;i<5;i++){
+          const height=(.404+.026*i)*h
+          grid(ochre,24,4,(u,v)=>{
+            const theta=PI*(u-.5),d=.080*h*sin(theta),b=.008*h*sin(v*PI)
+            return [d,height-.081*h*cos(theta)+.018*h*v,.126+(.068*h+b)*cos(theta)]
+          },.15*h,.026*h)
+        }
+        orb(ochre,0,.552*h,.166+.054*h,.009*h,.017*h,.009*h,12,7)
         rod(edge,[-.014*h,.532*h,.166+.046*h],[.014*h,.532*h,.166+.046*h],.003,.003,5)
         for(let i=-4;i<=4;i++){
           const a=i*PI/8
@@ -153,21 +161,17 @@ export function build({mat}){
       const n=round(w/.484),m=round((h+shelf)/.236)
       for(let a=0;a<n;a++)for(let b=0;b<m;b++){
         const x=(a+.5-n*.5)*w/n,cy=y+(h+shelf)*(b+.5)/m
-        const l=w/n-.022,k=(h+shelf)/m-.013
-        rect(kiln(),x,cy,r+.003,l,k)
-        rect(umber,x,cy,r+.011,l-.044,k-.032)
-        rect(kiln(),x,cy,r+.019,l-.061,k-.055)
-        if(abs(x)>.56){
-          const s=k*.321
-          boss((a+b)%2===0?edge:green,[[x+s*1.51,cy],[x,cy+s],[x-s*1.51,cy],[x,cy-s]],r+.025,.024)
-          if((a+b+i)%4===0){
-            for(let j=0;j<6;j++){
-              const p=j*PI/3
-              const at=(u,v)=>[x+s*(u*cos(p)-v*sin(p)),cy+s*(u*sin(p)+v*cos(p))]
-              boss(ochre,[at(.05,0),at(.51,-.212),at(.868,0),at(.51,.212)],r+.047,.012)
-            }
-          }
-        }
+        const l=w/n-.008,k=(h+shelf)/m-.007
+        const die=abs(x)<.51?0:Math.floor(rnd()*4)
+        const panel=moulded([0xe5d5c1,0xe6e8d2,0xffe8cf,0xb3d9d4,0xe6dece][Math.floor(rnd()*5)],.91+rnd()*.27)
+        const u=(die%2)*.5+.001,v=Math.floor(die/2)*.5+.001
+        // Sloped arrises carry the glaze back to the joint. The moulded
+        // face clears the rear wall and sits behind the aperture frames.
+        grid(panel,4,4,(a,t)=>{
+          const roll=Math.min(1,Math.min(a,1-a,t,1-t)*4)
+          const bulge=16*a*t*(1-a)*(1-t)
+          return [x+l*(a-.5),cy+k*(t-.5),r+.002+.008*roll+.004*bulge,.68+.32*roll]
+        },.498,.498,u,v)
       }
       lathe(umber,w/2,r,[[.154,y],[.168,y+.097],[.137,y+h+shelf-.123],[.178,y+h+shelf]],9)
       if(j%2===0)opening(y+shelf,r+.031,doorW[i],doorH[i],j===(i===0?0:(28-2*(i-1))%8))

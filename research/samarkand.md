@@ -8,6 +8,8 @@ In a [close view of the dome](https://commons.wikimedia.org/wiki/File:Dome_of_Gu
 
 The large light band on the drum reserves space for the Kufic lettering, which the model omits. [Elena Paskaleva’s photograph](https://edspace.american.edu/silkroadjournal/wp-content/uploads/sites/984/2017/09/SilkRoad_10_2012_paskaleva.pdf#page=15) shows the inscription alongside the one on the Bibi Khanum mosque. The windows, portal recess, brick patterns and finial follow the surviving architecture in general form. The diagrams and photographs do not establish their precise appearance in 1500.
 
+Each of the 64 ribs carries an interpretation of the blue and turquoise tilework. Small pieces of glazed ceramic form the borders and rosettes. A [texture generator](../tools/ceramics.mjs) calculates relief from the joints between them. The repair history leaves the exact medieval pattern uncertain.
+
 ## Sources
 
 - [Archnet](https://www.archnet.org/sites/2127)

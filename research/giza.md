@@ -16,6 +16,8 @@ The model takes 203 elevations from the north-east corner in W. M. Flinders Petr
 
 Petrie recorded remnants of the top two courses only at the north-east corner. The model carries all the north-east levels across the four faces, including those partial courses. This gives a summit about 138.5 m above the base. It is a reference for comparison with the other models. We do not know how much stone was lost between 1500 and Petrie’s survey.
 
+The exposed summit shows how the core masonry might have looked after the upper courses disappeared. The joint patterns, broken corners and wear on individual blocks are estimates. The height of the highest stone on the north-east corner follows the [measured course table](https://pdfs.petrieproject.com/cu31924012038927.pdf#page=138).
+
 ## Details and surroundings
 
 On the north face, the model shows an opening beneath paired stone beams and a lower entrance. [Rainer Stadelmann’s illustrated account](https://gizamedia.rc.fas.harvard.edu/documents/stadelmann_treasures_112-137.pdf#page=18) identifies both features. The [University of Memphis](https://www.memphis.edu/egypt/resources/colortour/giza3.php) discusses the traditional attribution of the lower opening.

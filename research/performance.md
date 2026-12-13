@@ -6,11 +6,26 @@ The viewer keeps the graphics context and common materials between visits. Once 
 
 ## Fine detail and navigation
 
-The nine rebuilt monuments have their own full-size meshes. The largest, Borobudur, takes about 10 MB to download. A phone retains a smaller set of shared textures between visits. Navigating the map requires no full-size meshes.
+Each monument has a full-size mesh. The largest, the Governor’s Palace at Uxmal, takes 9.79 MB to download. At Thanjavur, Borobudur, Strasbourg and Angkor, the viewer reuses detailed carvings across multiple niches. It draws the finest features only when the visitor comes close. The full model at Thanjavur takes 5.15 MB, down from 7.46 MB in the [preceding edition](https://github.com/DavidFreeborn/World-in-1500/tree/1e140c9a1bdd980ef2083ee0744a52755ecaa6ce). A phone retains a smaller set of shared textures between visits. Navigating the map requires no full-size meshes.
 
 The viewer follows the ray from the eye through the pointer when zooming. To keep the eye from crossing a stone, the viewer checks the movement against the visible triangles. It groups the faces by their location in each mesh and skips groups outside the line of travel. The [zoom test](../tools/zoom.mjs) compares camera movement at Borobudur and Sanchi with independent intersections, watches the colour buffer for flashes and exercises mouse and keyboard input at two viewport sizes.
 
-### A local tour of the revised models
+### The first visit to Thanjavur
+
+We opened the temple directly from the map in three fresh Chrome sessions per edition. The files were served locally. The previous edition went first in the first and third pairs, and second in the middle pair. The times start at the selection and end at the first interactive view.
+
+| Edition | Data fetched after selection | Times in seconds | Median in seconds |
+| --- | ---: | --- | ---: |
+| [Previous](https://github.com/DavidFreeborn/World-in-1500/tree/bb22f43e28bf705801f2844201afb06729c60506) | 9,544 KiB | 2.579, 1.844, 1.384 | 1.844 |
+| Revised | 7,281 KiB | 1.686, 1.504, 1.716 | 1.686 |
+
+The browser transferred less data on every run. The timing ranges overlap, so these results give only a rough indication of the difference a visitor might notice. To repeat a single visit, run `node tools/speed.mjs thanjavur`.
+
+### A tour of the revised models
+
+In a separate run through all 31 sites in Chrome at 1440 × 900, the first view took 3.09 seconds to become interactive. The first switch took 997 ms. Across 30 switches the median was 38 ms and the 90th percentile was 112 ms. The comparison took 1.07 seconds. The browser spent 1.1 seconds at each stop. A predictable route allows the viewer to prepare the next building. First visits and the slowest switches in this run took longer than in the preceding tour.
+
+### A local tour of the preceding edition
 
 In a single run of [the tour](../tools/speed.mjs) through all 31 monuments in Chrome at 1440 × 900, the first view became interactive after 1.76 seconds. The first switch took 804 ms. Across the 30 switches the median was 41 ms and the 90th percentile was 89 ms. Opening the comparison took 765 ms. The browser had 1.1 seconds of viewing time at each stop to prepare the next model.
 
@@ -39,7 +54,7 @@ These measurements include the time from navigation to an interactive frame. A p
 
 Run `npm run build` and then `node tools/speed.mjs` to visit all 31 sites. The [script](../tools/speed.mjs) opens the map, visits the monuments in order, returns to Pisa, Castel del Monte and Pisa again, then opens the comparison. It saves timings to `qa/speed.json`. The default pause between visits is 220 ms.
 
-This PowerShell example reproduces the route in the table. Set `BENCH_ROOT` to the root of an extracted static release to test it in place of `dist`. The previous static release is [007eb76](https://github.com/DavidFreeborn/World-in-1500/tree/007eb768aa0622aba1672f90098954978633fada).
+This PowerShell example reproduces the route in the table. Set `BENCH_ROOT` to the root of an extracted static release to test it in place of `dist`. The earlier 22-site static release is [007eb76](https://github.com/DavidFreeborn/World-in-1500/tree/007eb768aa0622aba1672f90098954978633fada).
 
 ```powershell
 $env:DWELL = '1100'

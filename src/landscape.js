@@ -1,3 +1,4 @@
+import {openings,fieldColour,gardens} from './angkorGarden.js'
 import {prairie} from './floodplain.js'
 import {meadow,pastureNormal} from './meadow.js'
 import {bedFor,contactFor} from './assets.js'
@@ -85,6 +86,8 @@ async function floorMesh(site,res){
    hole.moveTo(-16,-16);hole.lineTo(-16,16);hole.lineTo(16,16);hole.lineTo(16,-16)
    hole.closePath();outline.holes.push(hole)
  }
+ const khmer=site.id==='angkor'
+ if(khmer)openings(outline)
  const geo=own(new T.ShapeGeometry(outline))
  geo.rotateX(-Math.PI/2)
  const uv=geo.attributes.uv
@@ -92,10 +95,11 @@ async function floorMesh(site,res){
  for(let j=0;j<uv.count;j++)uv.setXY(j,geo.attributes.position.getX(j)/unit,geo.attributes.position.getZ(j)/unit)
  const m=own(new T.MeshStandardMaterial({roughness:.92,color:0xcfcac0,map,normalMap,normalScale:new T.Vector2(.56,.56)}))
  if(site.id==='nanmadol')m.roughness=.35
- m.customProgramCacheKey=()=> 'ground'+(pit?'pit':site.id==='nanmadol'?'lagoon':site.terrain?'grass':'court')
+ m.userData.contactWeight={value:1}
+ m.customProgramCacheKey=()=> 'ground'+(khmer?'angkor':pit?'pit':site.id==='nanmadol'?'lagoon':site.terrain?'grass':'court')
  m.onBeforeCompile=s=>{
    s.vertexShader='varying float landY; varying vec2 metres;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n metres=position.xz;landY=position.y;')
-   s.fragmentShader=(site.terrain?meadow:stones)+(pit?shelf:'')+'uniform sampler2D shadeTex; uniform float span; varying float landY; uniform float naturalCover; uniform sampler2D stain; varying vec2 metres;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+   s.fragmentShader=(site.terrain?meadow:stones)+(pit?shelf:'')+'uniform float contactWeight; uniform sampler2D shadeTex; uniform float span; varying float landY; uniform float naturalCover; uniform sampler2D stain; varying vec2 metres;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       vec2 q=abs(metres);
       ${pit?'if(abs(metres.x)<1.56 && metres.y>17.97 && metres.y<38.)discard;':''}
       float rim=length(q);
@@ -109,7 +113,7 @@ async function floorMesh(site,res){
       float shade=0.;
       ${contact?`
         vec2 atlas=vec2(metres.x,-metres.y)/span*.5+.5;
-        shade=texture2D(shadeTex,clamp(atlas,.001,.999)).r;
+        shade=contactWeight*texture2D(shadeTex,clamp(atlas,.001,.999)).r;
       `:''}
       ${bed?`
         vec3 textureColour=mix(patchwork(map,vMapUv),patchwork(map,p*.251+.029*cloud),.25);
@@ -125,6 +129,7 @@ async function floorMesh(site,res){
         float grit=texture2D(stain,metres*.67+vec2(.115*cloud,.09*dust)).r;
         court*=.858+.19*groundMix+.132*grit;
         diffuseColor.rgb=mix(court,paper,soft)*(1.-.92*shade);
+        ${khmer?fieldColour:''}
         ${site.terrain?'diffuseColor.rgb=mix(pasture(map,stain,metres),vec3(.39,.448,.245),smoothstep(580.,1250.,rim)); diffuseColor.rgb*=mix(vec3(1.),vec3(1.33,1.14,.84),smoothstep(0.,4.,landY)); diffuseColor.rgb*=1.-vec3(.82,.71,.64)*texture2D(canopy,clamp(.5+metres/2048.,.001,.999)).r;':''}
       `:''}
       ${pit?'diffuseColor.rgb=mix(shelfTone(stain,metres),diffuseColor.rgb,smoothstep(23.2,38.+14.*texture2D(stain,metres*.037).r,min(length(metres),16.+length(metres-vec2(0.,clamp(metres.y,0.,37.))))));':''}
@@ -139,12 +144,17 @@ async function floorMesh(site,res){
         diffuseColor.rgb+=.28*smoothstep(.65,.88,ripple);
       `:''}
    `)
+   if(khmer){
+     Object.assign(s.uniforms,m.userData.garden)
+     s.fragmentShader='uniform sampler2D stands; uniform sampler2D prairie;\n'+s.fragmentShader
+   }
    if(straw){
      s.uniforms.straw={value:straw}
      s.uniforms.canopy={value:m.userData.canopy}
      s.fragmentShader='uniform sampler2D canopy;\n'+s.fragmentShader
    }
    if(bed)s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',pastureNormal)
+   s.uniforms.contactWeight=m.userData.contactWeight
    s.uniforms.shadeTex={value:shade}
    s.uniforms.span={value:site.terrain?310:extent}
    s.uniforms.naturalCover={value:site.terrain?1:bed==='grass_ground'?.54:bed==='gravelly_sand'?.32:0}
@@ -162,7 +172,7 @@ export async function landscape(scene,site,res,small){
  const surround=new T.Group()
  scene.add(surround)
  let env,loading,enabled=false
- const state={water:null,setting:null,
+ const state={contactWeight:floor?.material.userData.contactWeight,water:null,setting:null,
    terrainHeight(x,z){
      if(site.id==='nanmadol'||site.id==='trowulan')return passageFloor(site.id,x,z)
      if(pit&&Math.abs(x)<1.01&&z>10.35&&z<38)return Math.max(0,12.02*(z-18.1)/19.9)
@@ -189,6 +199,7 @@ export async function landscape(scene,site,res,small){
    env=await environment(scene,surround,site,res,small)
    state.water=env.water
  }
+ if(site.id==='angkor')state.water=await gardens(scene,site,res,small,floor)
  if(site.terrain)Object.assign(state,await prairie(scene,site,res,small,floor))
  await state.show(false)
  return state

@@ -3,9 +3,12 @@
 import {atelier,PI,sin,cos,abs,mix,round} from './carving.js'
 
 import {relief} from './stonework.js'
+import {lotusStudy,towerRadii} from './lotus.js'
+import {figurePlan} from './figurePlan.js'
 
 export function build({mat}){
   const shop=atelier(mat,1123),{leaf,scroll,ribbon,volume}=relief(shop)
+  const {figure,place}=figurePlan(shop,'angkor')
   const {material,rnd,face,box,rect,rod,orb,lathe,local,around,flower,finish,grid}=shop
   const sandstone=material('stone',2.612)
   const recess=sandstone(0x393733),dark=sandstone(0x61594b),earth=sandstone(0x766d5d)
@@ -73,7 +76,7 @@ export function build({mat}){
     const m=shade()
     pier(m,x,h*.48,z,.832*h,r*1.771,r*1.634)
     pier(earth,x,.106*h,z,.166*h,r*2.321,r*1.82)
-    box(cream,x,h*.053,z,r*2.556,h*.096,r*2.556)
+    box(cream,x,h*.052,z,r*2.556,h*.104,r*2.556)
     box(dark,x,h*.842,z,r*1.989,h*.057,r*1.989)
     pier(tan,x,h*.902,z,h*.107,r*1.833,r*2.716)
     box(m,x,h*.978,z,r*3.003,h*.077,r*3.003)
@@ -239,7 +242,24 @@ export function build({mat}){
     box(dull,0,y-b*.511,z-.073*w,w*1.096,b,w*.258)
     box(tan,0,y-b*.111,z-.071*w,w*1.119,b*.319,w*.261)
     if(rich){
-      for(let j=0;j<9;j++)leaf(grey,0,y+h*.433,z+.011,h*.171,h*.307,.166,j*2*PI/9)
+      if(spire){
+        for(const k of both){
+          const U=.355*k*w
+          scroll(grey,U,y+.163*h,z+.062,h*.128,k,.614,20)
+          for(let i=0;i<5;i++){
+            const s=i/5
+            leaf(tan,U,y+.069*h,z+.062,h*.107,h*(.188+.144*s),.104,k*(.31+s*1.018),6,6)
+          }
+          const pts=[]
+          for(let i=0;i<16;i++){
+            const t=i/15
+            const [u,v]=P(k,.127+.708*t,.103)
+            pts.push([u*.827,v,.014+z,h*(.038-.023*t)])
+          }
+          ribbon(grey,pts,1.369,5)
+        }
+      }
+      for(let j=0;j<9;j++)leaf(grey,0,y+h*.433,z+.011,h*.171,h*.307,.166,j*2*PI/9,spire?8:4,spire?8:5)
       orb(tan,0,y+h*.433,z+.046,h*.083,h*.078,.121,9,4)
       for(let k=-4;k<=4;k++)leaf(cream,k*w*.107,y-.168*b,z+.052*w,.098*w,b*.847,.048,PI,4,3)
     }else flower(grey,0,y+h*.414,z+.003,h*.273,7)
@@ -257,24 +277,9 @@ export function build({mat}){
   // Standing reliefs on the piers of the gateways. The long skirt,
   // sash and three points of the headdress are modelled separately.
   function devata(x,z,k){
-    const m=shade(1.18),b=1.067+.107*rnd()
-    const at=(a,y,d)=>[x+k*a,b+y,z+d]
-    const curve=(a,y,d,s,t,r)=>orb(m,...at(a,y,d),s,t,r,6,4)
-    box(earth,x,b+.948,z,.653,2.071,.093)
-    box(m,x,b+.445,z+.127,.301,.796,.191,.368,.224)
-    for(const j of both){
-      curve(j*.086,.043,.149,.087,.051,.144)
-      rod(m,at(j*.238,1.141,.13),at(j*.322,1.01,.179),.066,.054,5)
-      rod(m,at(j*.322,1.01,.179),at(j*.142,j===1?.891:1.24,.232),.054,.048,5)
-      curve(j*.153,1.389,.148,.037,.086,.046)
-    }
-    curve(0,.89,.146,.211,.135,.121)
-    curve(0,1.087,.122,.18,.264,.149)
-    curve(0,1.211,.142,.243,.136,.123)
-    curve(0,1.45,.14,.144,.176,.131)
-    curve(0,1.59,.129,.185,.063,.173)
-    for(let i=-1;i<=1;i++)rod(m,at(.106*i,1.614,.138),at(.117*i,1.957-.108*abs(i),.141),.076,.009,6)
-    rod(tan,at(-.156,.921,.238),at(.121,.211,.232),.039,.025,6)
+    box(earth,x,1.994,z,.815,2.12,.093)
+    box(grey,x,.998,z+.119,.838,.136,.323)
+    figure('devata',k>0?0:1,x,1.064,z+.068,1.962,0xad9d83)
   }
   function pavilion(width,high,cross=true,rich=false){
     const a=width/2
@@ -297,13 +302,76 @@ export function build({mat}){
       box(tan,0,height-.048,run*(1-j/n),width,.089,.107)
     }
     for(const k of both){
-      const x=k*(width*.5+.23)
-      rod(cream,[x,.45,run],[x,h+.338,0],.241,.241,4,true)
-      for(let j=0;j<n;j++){
-        const u=h*(j+.5)/n+.062
-        box(shade(),x,Math.max(u,.342),run*(1-(j+.5)/n),.471,.684,run/n)
+      // Dress the solid stair cheek in courses, cutting the uppermost
+      // run of each course to the rake of the inclined coping.
+      const x=k*(width*.5+.22)
+      const rise=h-.112,at=z=>.45+rise*(1-z/run)
+      const edge=(u,v,z)=>[x+u,v,z]
+      const a=-.23,b=.23
+      face(dark,edge(a,0,run),edge(b,0,run),edge(b,.419,run),edge(a,.419,run))
+      face(dull,edge(b,0,0),edge(a,0,0),edge(a,h+.312,0),edge(b,h+.312,0))
+      for(const s of both){
+        const X=s*b,P=(y,z)=>edge(X,y,z)
+        const pts=[P(0,run),P(0,0),P(at(0),0),P(at(run),run)]
+        face(dark,...(s>0?pts:pts.reverse()))
+      }
+      const rows=Math.max(1,round(h/.504)),X=k*.24
+      const reach=y=>Math.min(run,run*(1-(y-.268)/rise))
+      for(let i=0;i<rows;i++){
+        const low=i*h/rows+.011,high=(i+1)*h/rows-.011
+        const back=reach(low),end=reach(high)
+        const m=Math.max(1,round(end/1.12))
+        for(let j=0;j<m;j++){
+          const near=end*j/m+.008,far=end*(j+1)/m-.008
+          const pts=[edge(X,low,j+1===m?back-.008:far),edge(X,low,near),edge(X,high,near),edge(X,high,far)]
+          face(shade(),...(k>0?pts:pts.reverse()))
+        }
+      }
+      // Bevels are cut in a vertical section so the two ends are
+      // plumb where they join the ground and the platform above.
+      const section=[[-.247,-.28,dull],[.247,-.28,tan],[.257,-.231,dark],[.257,-.186,tan],
+        [.243,-.161,grey],[.243,.124,tan],[.26,.148,cream],[.26,.184,tan],
+        [.218,.236,cream],[-.218,.236,tan],[-.26,.184,cream],[-.26,.148,tan],
+        [-.243,.124,grey],[-.243,-.161,tan],[-.257,-.186,dark],[-.257,-.231,grey]]
+      const p=([u,v],z)=>edge(u,at(z)+v,z)
+      for(let i=0;i<section.length;i++){
+        const u=section[i],v=section[(i+1)%section.length]
+        face(u[2],p(u,run),p(u,0),p(v,0),p(v,run))
+        face(cream,p(u,run),p(v,run),edge(0,at(run),run))
+        face(grey,p(v,0),p(u,0),edge(0,at(0),0))
       }
     }
+  }
+  // The outer piers stand beyond the top of the battered wall. Carry
+  // the tower porches on solid, moulded landings, taken right down
+  // through the wall. The top step meets the outer lip of the landing.
+  function landing(w,d,h,lift=.022){
+    const profile=[[0,0,dark],[.043,0,grey],[.087,-.129,cream],[.113,-.145,grey],
+      [.142,-.296,dark],[.463,-.382,tan],[.492,-.322,grey],[.553,-.364,dull],
+      [.884,-.371,tan],[.907,-.243,cream],[.945,-.141,dark],[.963,-.096,tan],[1,-.159]]
+    box(dark,0,h*.496,0,w-1.154,h*.99,d-1.152)
+    around(4,j=>{
+      const W=j%2?d:w,D=j%2?w:d
+      const P=([y,c],u,s=0)=>[(W+2*c)*(u-.5),h*y,D*.5+c+s]
+      for(let row=0;row<profile.length-1;row++){
+        const a=profile[row],b=profile[row+1]
+        face(a[2],P(a,0),P(a,1),P(b,1),P(b,0))
+        if(row===4||row===7){
+          const n=round(W/1.076),m=round((b[0]-a[0])*h/.628)
+          for(let i=0;i<m;i++){
+            const level=t=>[mix(a[0],b[0],t),mix(a[1],b[1],t)]
+            const u=level((i+.011)/m),v=level((i+.991)/m)
+            for(let l=0;l<n;l++){
+              const s=.011+.013*rnd(),lo=(l+.009)/n,hi=(l+.993)/n
+              face(shade(),P(u,lo,s),P(u,hi,s),P(v,hi,s),P(v,lo,s))
+            }
+          }
+        }
+      }
+    })
+    // On a corner the two slabs meet at different rebates. Keep both
+    // clear of the terrace surface even after mesh quantisation.
+    box(cream,0,h-.063+lift,0,w-.304,.126,d-.304,w-.361,d-.361)
   }
   function platform(w,d,y,height,offset,type){
     local(0,0,y,offset,()=>{
@@ -325,15 +393,22 @@ export function build({mat}){
           }
         }
         local(0,0,height,z,()=>pavilion(size,5.446,true,true))
+        const outer=type===2?end+.814:type===1?end+1.673:end+.127
+        const width=type===2?10.471:type===1?9.481:8.773
+        for(const k of both){
+          const D=type===2?9.441:type===1?5.761:3.428
+          local(0,k*length,0,outer-D*.5,()=>landing(width,D,height,side%2?.049:.023))
+        }
+        local(0,0,0,end-1.418,()=>landing(width,3.146,height))
         if(type===0){
           local(0,length,height,z,()=>pavilion(7.106,4.817,true))
-          for(const k of both)local(0,k*length,0,end-1.083,()=>stair(3.268,height,5.46,19))
+          for(const k of both)local(0,k*length,0,outer-.231,()=>stair(3.268,height,5.46,19))
         }
         if(side||type===2){
           const count=type===2?3:1
           for(let i=0;i<count;i++){
             const run=type===2?(!side&&i===1?9.526:5.73):height*1.147
-            const foot=type===2?end-2.976:end-.747
+            const foot=i===1||type!==2?end-.074:outer-.184
             local(0,(i-(count-1)*.5)*length,0,foot,()=>stair(type===2?3.203:4.068,height,run,round(height/(type===2?.318:.211))))
           }
         }
@@ -362,7 +437,7 @@ export function build({mat}){
         box(dull,0,base*.454,scale+1.02,w*.445,base*.921,3.46)
         doorway(w*.278,base*.626,scale+2.779,true)
         pediment(w*.466,base*.668,scale+3.034,base*.373,!small)
-        if(!small){
+        if(x===0){
           for(const k of both)pillar(k*scale*.434,scale+3.948,base*.656,.448,true)
           local(PI*.5,0,0,scale+2.593,()=>roof(4.035,scale*1.133,base*.656,base*.227,false,true))
           pediment(scale*1.138,base*.656,scale+4.676,base*.231,true)
@@ -377,89 +452,33 @@ export function build({mat}){
               return [x,h,z]
             }
             face(m,at(j,r,a),at(j+1,r,a),at(j+1,s,b),at(j,s,b))
+            if(b-a>.79){
+              const [x,z]=outline(j,r),[X,Z]=outline(j+1,r)
+              const count=Math.max(1,round(Math.hypot(x-X,z-Z)/.871))
+              const rows=Math.max(2,round((b-a)/.439))
+              const p=(u,v,o)=>{
+                const f=(mix(r,s,v)+o)/r
+                return [mix(x,X,u)*f,mix(a,b,v),mix(z,Z,u)*f]
+              }
+              for(let i=0;i<count;i++)for(let k=0;k<rows;k++){
+                const L=(i+.008)/count,R=(i+.992)/count,B=(k+.011)/rows,T=(k+.989)/rows
+                const d=.008+rnd()*.019
+                face(shade(.922),p(L,B,d),p(R,B,d),p(R,T,d),p(L,T,d))
+              }
+            }
           }
         })
       }
       const central=x===0
-      const core=[.892,.838,.767,.671,.564,.463,.336,.161]
+      const core=towerRadii
       const levels=[.227,.377,.517,.643,.746,.832,.911,.971]
       // At each return of the tower, the small shrine projects forward
       // from its own base. The central rib splits near the foot, where
       // carved leaves wrap around the sides of the stone.
-      function antefix(r,s,a,h,upper,phase,dx){
-        const finish=shade(.978+rnd()*.168),wide=upper?.218:.166
-        const V=central?18:small?7:8,U=central?20:8
-        const extent=upper?1.156:.923
-        const f=upper?.294:.238
-        // Section from the squared foot through the hollow waist,
-        // rolled shoulders and tapering point, aligned to a redent.
-        const station=t=>{
-          const k=Math.min(1,t*extent)
-          const flare=sin(PI*t)**.642
-          const crown=sin(PI*Math.min(1,1.462*t))**2
-          const L=(.813+.311*flare-.514*t)*(1-t**2.06)**.711
-          const cx=mix(r,s,k)*dx
-          const cy=a+h*(.101+t*extent)
-          const cz=mix(r,s,k)*(1.194+.082*t)-r*.134*t
-          return [cx,cy,cz,r*wide*L,r*(f*L+.014*crown)]
-        }
-        const point=(v,t)=>{
-          const [x,y,z,rx,rz]=station(t)
-          const facet=.967+.063*cos(v*4+phase)+.032*cos(v*8)
-          const roll=.862+.138*sin(PI*t)**.58
-          return [x+sin(v)*rx*facet,y,z+cos(v)*rz*roll*facet,.901+.096*cos(8*v)-.114*cos(12*PI*t)]
-        }
-        grid(finish,U,V,(u,t)=>point(u*PI*2,t),1.55*r,h*extent,dx*r,a)
-        // The projecting base carries the full width of the return.
-        // A closed underside matters when the tower is seen from below.
-        const rr=r*(upper?.184:.17),zz=r*1.189,depth=r*(upper?.228:.201)
-        grid(dull,10,1,(u,t)=>[r*dx+sin(u*PI*2)*rr*t,a+.104*h,zz+depth*cos(u*PI*2)*t],rr*6,depth)
-        grid(finish,10,1,(u,t)=>[r*dx+sin(u*PI*2)*rr*(1-.231*t),a+h*(.103+.125*t),zz+depth*cos(u*PI*2)*(1-.127*t)],rr*6,.13*h)
-        if(central){
-          for(const k of both){
-            const pts=[]
-            for(let i=0;i<=7;i++){
-              const t=i/7,[x,y,z]=point(k*(1.833-t*.683),.126+.698*t)
-              pts.push([x,y,z-.009*r,r*(.044+.023*sin(PI*t)-.034*t)])
-            }
-            ribbon(grey,pts,1.35,4)
-            for(let j=0;j<4;j++){
-              const [x,y,z]=point(k*.913,.109+j*.146)
-              leaf(finish,x,y,z-.023*r,.103*r,.223*h,.052*r,k*.327,4,5)
-            }
-          }
-        }
-        // A second curved surface forms a projecting cusped border.
-        // Its relief wraps the bud. The tips point back up the spire.
-        for(const sign of both){
-          const line=(u,t)=>{
-            const T=.135+.789*t
-            const v=sign*(.867*(1-t)**.56+.177*cos(PI*t))+.128*(2*u-1)
-            const [x,y,z]=point(v,T)
-            const e=(.061*sin(PI*u)-.028)*r*(1-t)
-            return [x+sin(v)*e,y,z+cos(v)*e]
-          }
-          grid(tan,central?4:2,central?10:4,line,r*.083,h*.779)
-        }
-        if(!small){
-          const [u,b,d,X,D]=station(.31)
-          for(const k of both){
-            const size=central?.084*r:.061*r
-            scroll(finish,u+k*X*.522,b,d+D*.833,size,k,.124,central?12:4)
-          }
-          if(central){
-            const pts=[]
-            for(let k=0;k<=10;k++){
-              const [a,b,d]=point(0,.139+k*.079)
-              pts.push([a,b,d-.009*r,.056*r*(1-.063*k)])
-            }
-            ribbon(cream,pts,1.158,5)
-            for(let k=0;k<4;k++){
-              const [a,b,d]=point(0,.169+k*.103)
-              leaf(finish,a,b,d+.021*r,.099*r,.166*h,.046*r,0,4,5)
-            }
-          }
-        }
+      function antefix(index,r,a,h){
+        const y=a+h*.1,hex=[0xb2a48d,0x99947e,0xa19b83,0xa0927c][Math.floor(rnd()*4)]
+        const m=place('lotus',index,0,y,r*1.17,h,hex,r)
+        lotusStudy(shop,m,index,r,y,h)
       }
       for(let i=0;i<7;i++){
         const a=height*levels[i],b=height*levels[i+1],h=b-a
@@ -476,13 +495,6 @@ export function build({mat}){
         if(i<4)around(4,()=>{
           // Small false doors, set back between turned colonnettes.
           const z=1.309*r
-          if(central){
-            for(const side of both){
-              local(0,side*r*.509,a+h*.407,r*1.151,()=>{
-                blocks(.223*r,.564*h,0,0,0,.415,.957)
-              })
-            }
-          }
           box(shade(),0,a+h*.593,1.113*r,r*.678,h*.679,.379*r,r*.536,r*.374)
           box(dull,0,a+.952*h,1.067*r,.686*r,.546*h,.494*r,.039*r,.494*r)
           rect(soot,0,a+.449*h,z,.452*r,.423*h)
@@ -520,7 +532,7 @@ export function build({mat}){
         const count=central&&i<4?20:16
         around(count,j=>{
           if(i<4&&j%(count/4)===0)return
-          antefix(r,s,a,h,i>=4,.3*rnd(),.014*(rnd()-.5))
+          antefix(i,r,a,h)
         },i<4?0:i%2?PI/16:0)
       }
       lathe(tan,0,0,[[.231,.953],[.242,.965],[.226,.972],[.216,.974],[.19,.977],
@@ -579,9 +591,10 @@ export function build({mat}){
         })
         local(k>0?0:PI,0,h,k*d*.5,()=>{
           doorway(2.14,3.802,.071,true)
+          local(0,0,-h,.981,()=>landing(6.127,3.493,h))
           for(const a of both)pillar(a*2.127,2.014,4.169,.392,true)
           pediment(5.44,4.341,2.796,2.437,true)
-          local(0,0,-h,.317,()=>stair(3.456,h,h*1.369,round(h/.192)))
+          local(0,0,-h,2.473,()=>stair(3.456,h,h*1.369,round(h/.192)))
         })
       }
       local(PI*.5,0,h,0,()=>{
@@ -597,14 +610,24 @@ export function build({mat}){
   // Slab paving. Broad colour changes are deliberately quiet against
   // the much more closely divided sandstone courses of the walls.
   function court(w,d,y,z,skip){
-    const n=round(w/2.31),m=round(d/1.36)
-    for(let i=0;i<n;i++)for(let j=0;j<m;j++){
-      const x=w*((i+.5)/n-.5),u=z+d*((j+.5)/m-.5)
-      if(skip(x,u))continue
-      const q=w/(2*n)-.026,l=d/(2*m)-.029
-      const h=y+.039+.009*rnd()
-      const v=.834+.081*rnd()+.062*sin(.119*x+.092*u)+.027*sin(.224*x-.112*u)
-      face(sandstone(0xa39477,v),[x-q,h,u+l],[x+q,h,u+l],[x+q,h,u-l],[x-q,h,u-l],x,u)
+    let a=-d*.5
+    while(a<d*.5-.002){
+      let b=a+1.129+rnd()*.494
+      if(b>d*.5-.558)b=d*.5
+      let x=-w*.5
+      while(x<w*.5-.002){
+        let u=x+1.477+rnd()*1.581
+        if(u>w*.5-.654)u=w*.5
+        const X=(x+u)*.5,Z=z+(a+b)*.5
+        if(!skip(X,Z)){
+          const edge=.012+.012*rnd(),p=(q,t)=>[q,y+.032+rnd()*.007,t+z]
+          const tone=.851+.119*rnd()+.085*sin(.118*X-.161*Z)+.07*sin(.184*X+.123*Z)
+          const m=sandstone([0xa59780,0xa1957b,0x9d957e,0xaa9980][Math.floor(rnd()*4)],tone)
+          face(m,p(x+edge,b-edge),p(u-edge,b-edge),p(u-edge,a+edge),p(x+edge,a+edge),rnd()*4,rnd()*4)
+        }
+        x=u
+      }
+      a=b
     }
   }
   court(182,210,front,0,(x,z)=>abs(x)<48&&abs(z+8)<55)

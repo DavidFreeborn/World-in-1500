@@ -19,6 +19,10 @@ Choose a picture on the map or in the gallery to open a monument. Select a shade
 
 At [Monks Mound](https://davidfreeborn.github.io/World-in-1500/#cahokia), **Aerial** looks across the Grand Plaza. **Summit c. 1150** takes you back to the time of a large timber building. Excavations give us its footprint. The walls and roof are a possible reconstruction. Choose **Full view** to return to 1500.
 
+At [Hagia Sophia](https://davidfreeborn.github.io/World-in-1500/#istanbul), change **Year** to compare the first dome of 537 with its taller replacement in 562 and the Ottoman mosque of 1500. The camera stays in place as you change the building. The [research note](research/istanbul.md) explains where the evidence leaves room for more than one interpretation.
+
+Choose **West pools** at [Angkor Wat](https://davidfreeborn.github.io/World-in-1500/#angkor) for a view across the water. **Sculpture** takes you to a seated figure at Thanjavur or Borobudur and to a portal at Strasbourg. See the [close-up comparisons](research/details.md).
+
 ## Comparing sizes
 
 [Compare sizes](https://davidfreeborn.github.io/World-in-1500/#compare) opens with all 31 monuments in a single row, from tallest to shortest. On a small screen, follow the row with the arrows below it. **Fit all** brings the whole row into view. Under **Monuments**, choose **Only** beside one building and tick others to make a smaller group. **Front** shows heights directly. **From above** shows the area each building occupies. **Overlay** brings their centres together.
@@ -86,15 +90,18 @@ npm test
 node tools/check.mjs
 node tools/check-regions.mjs
 node tools/reuse.mjs
+node tools/shaders.mjs
 node tools/handoff.mjs
 node tools/orbit.mjs
 node tools/zoom.mjs
 node tools/chronology.mjs
+node tools/epochs.mjs
+node tools/closeups.mjs
 node tools/speed.mjs
 node tools/travel.mjs
 ```
 
-The reuse check interrupts pending downloads, revisits sites, changes the screen width and tests decoding without workers. The handoff check pauses seven downloads to compare the still with the first live view. The orbit check tests the camera at Pisa and Delhi. The [speed check](research/performance.md) times a complete visit to each monument and a return to two of them. It serves the built atlas from the local machine and writes timings and transfer sizes to `qa/speed.json`. Internet downloads can take longer.
+The reuse check interrupts pending downloads, revisits sites, changes the screen width and tests decoding without workers. The shader check holds graphics programs open during a change of scene. It requires Chrome with KHR_parallel_shader_compile. The chronology and epoch checks switch between historical reconstructions at Cahokia and Hagia Sophia. The handoff check pauses seven downloads to compare the still with the first live view. The orbit check tests the camera at Pisa and Delhi. The [speed check](research/performance.md) times a complete visit to each monument and a return to two of them. It serves the built atlas from the local machine and writes timings and transfer sizes to `qa/speed.json`. Internet downloads can take longer.
 
 The build writes `dist/` with relative URLs. Serve that directory over HTTP. GitHub Pages serves the root of the `gh-pages` branch. The `main` branch contains the source.
 
@@ -107,7 +114,7 @@ The unit tests decode each comparison mesh and check its bounds against the scal
 - [Ground surfaces](src/ground.js) blend material photographs using a site-wide mask, with separate patterns for wear and vegetation. [Distant relief](research/terrain.md) comes from smoothed elevations. A separate shadow map for the surrounding architecture updates only when the sun changes. [Collision checks](src/navigation.js) run on nearby objects independently of the rendering batches.
 - The [viewer](src/viewer.js) loads on demand. The map needs no WebGL. After a brief pause over a link, the browser can prepare that monument. While the reader follows the arrows on desktop, the atlas can prepare one more view in the same direction. Both features respect the browser’s data saver setting. The browser fetches the selected model, figure and materials in parallel. Up to two web workers unpack the meshes. Subsequent visits reuse the WebGL context, skies, common textures and recently decoded geometry. The geometry cache holds up to 76 MiB on large screens and 23 MiB on small ones. Leaving the viewer releases its resources after a minute, or 18 seconds on small screens. The 3D views use WebGL 2, physical materials, shadow maps, instanced trees and a reflected scene for the pond. The reflection updates when the camera or scene changes. On compatible desktop hardware a separate pass adds contact shading from the depth buffer. If the camera repeatedly misses frames during motion, the viewer reduces the number of pixels it draws, then restores the full image at rest. The renderer stops when the view is still. A rendered still remains available if the viewer cannot start.
 - After a model or lighting change, build once, set the environment variable `FORMATS=all` and run `node tools/posters.mjs` in Chrome with WebGL 2. Build again to include the four crops and their small inline previews.
-- For an optional rebuild of the geographic and photographic assets, use PowerShell 7 to run `tools/sources.ps1`. It saves the source archives and images in `.cache/`. Then run `npm run map`, `node tools/materials.mjs`, `node tools/finish-maps.mjs`, `node tools/land.mjs`, `node tools/relief.mjs` and `node tools/sprigs.mjs`. The relief script downloads missing tiles into `.cache/relief`. The scripts for [patina](tools/patina.mjs) and [gold leaf](tools/kyoto-leaf.mjs) generate their own textures. [Delhi’s ornament](research/delhi.md#carved-inscriptions) needs a local Arabic font at build time.
+- For an optional rebuild of the geographic and photographic assets, use PowerShell 7 to run `tools/sources.ps1`. It saves the source archives and images in `.cache/`. Then run `npm run map`, `node tools/materials.mjs`, `node tools/finish-maps.mjs`, `node tools/land.mjs`, `node tools/relief.mjs` and `node tools/sprigs.mjs`. The relief script downloads missing tiles into `.cache/relief`. Run `node tools/ceramics.mjs` for the relief and colour of the glazed surfaces at Kaifeng and Samarkand. The scripts for [patina](tools/patina.mjs) and [gold leaf](tools/kyoto-leaf.mjs) generate their own textures. [Delhi’s ornament](research/delhi.md#carved-inscriptions) needs a local Arabic font at build time.
 
 The [figure preparation script](tools/people-assets.mjs) describes how to rebuild the anatomy and skin maps from the original MakeHuman assets. These prepared parts are checked in with the other model data.
 

@@ -1,8 +1,10 @@
 // West is +z, north is -x. Dimensions in metres. All reliefs share
 // the same centre lines, from the glass to the outer stone screen.
 import {atelier,PI,sin,cos,abs,max,min,mix,tau,sqrt} from './carving.js'
+import {figurePlan} from './figurePlan.js'
 export function build({mat}){
- const {material,grid,face,box,rect,lathe,local,around,orb,rod,rnd,flower,boss,finish}=atelier(mat,1439)
+ const shop=atelier(mat,1439),{figure}=figurePlan(shop,'strasbourg')
+ const {material,grid,face,box,rect,lathe,local,around,orb,rod,rnd,flower,boss,finish}=shop
  const rock=material('stone',2),wall=material('ashlar',3.4),metal=material('bronze',1.62)
  const timber=material('wood',2.27),pane=material('plain',1),lead=metal(0x53656a)
  const pale=rock(0xd39574),rose=rock(0xb46e54),edge=rock(0xd9aa89),shade=rock(0x784531)
@@ -73,14 +75,16 @@ export function build({mat}){
    }
  }
  function effigy(x,b,z,H){
-   // Small generic figure, with the edge of a mantle drawn across the body.
-   local(0,x,b,z,()=>{
-     lathe(red(),0,0,[[.163*H,0],[.134*H,H*.087],[.107*H,H*.513],[.151*H,H*.712],[.063*H,H*.814]],7)
-     orb(pale,0,.888*H,.019*H,H*.081,H*.114,H*.095,7,4)
-     rod(edge,[-.135*H,H*.714,.051*H],[.091*H,H*.533,.082*H],.052*H,.037*H,5)
-     rod(pale,[.118*H,H*.716,.034*H],[0,H*.613,.13*H],.049*H,.029*H,5)
-     for(const k of signs)face(edge,[k*.074*H,.02*H,.117*H],[k*.046*H,.019*H,.144*H],[.025*H,.67*H,.117*H])
-   })
+   const pose=(Math.round((x+19)*2.07+b*6.77)%6+6)%6
+   figure('saint',pose,x,b,z,H,pose%2?0xd39b7d:0xcc8e71)
+   // Small projecting consoles under the jamb and gallery figures.
+   const r=H*.189
+   if(H>1.56){
+     lathe(rose,x,z,[[.119*r,b-.188*H],[.496*r,b-.155*H],[.639*r,b-.122*H],[.657*r,b-.095*H],
+       [.931*r,b-.061*H],[1.046*r,b-.029*H],[.965*r,b-.006*H],[0,b]],12)
+     box(rose,x,b-.134*H,z-.087*H,r,.226*H,r)
+     local(0,x,b,z,()=>around(9,()=>flower(pale,0,-.073*H,r*.808,.137*r,5)))
+   }
  }
  function shrine(x,b,z,H,w){
    // Narrow plinth, draped figure and pierced canopy in the recess.
@@ -91,24 +95,15 @@ export function build({mat}){
      for(let i=-2;i<=2;i++)lancet(i*w*.099,.142,H*.491,.073,w*.039,H*(.124-.031*abs(i)),.061,false)
      lathe(red(),0,.392,[[d*1.049,0],[d*1.083,.19],[d*.72,.332],[d*.711,.553],[d,.686],[d*1.139,.705],[d*1.115,.84],[.001,.84]],8)
      local(0,0,.84,.379,()=>{
-       const seq=[[.16,0],[.154,.065],[.138,.159],[.113,.333],[.095,.593],[.121,.685],[.129,.739],[.085,.787],[.04,.822]]
-       grid(m,44,8,(u,v,i,j)=>{
-         const a=u*tau,[r,y]=seq[j],F=(.027-.023*v)*(sin(8*a+4*v)+.372*cos(13*a+v))
-         return [h*((r+F)*sin(a)+.031*sin(5*v)),y*h,h*(r+F)*cos(a),.946+F*5]
-       },h*.81,h*.824)
-       orb(rose,0,.893*h,-.016*h,h*.088,h*.098,h*.092,10,6)
-       orb(edge,0,.879*h,.018*h,h*.068,h*.091,h*.08,12,9)
-       rod(pale,[0,.892*h,.094*h],[0,.86*h,.114*h],.006*h,.013*h,5)
-       for(const s of signs){
-         const P=[s*.106*h,h*.734,.012*h],E=[s*.132*h,h*.55,h*.052],A=[s*.024*h,h*(.62+.039*s),h*.127]
-         rod(m,P,E,h*.064,h*.049,8)
-         rod(pale,E,A,h*.054,h*.029,7)
-         orb(edge,...A,h*.027,h*.049,h*.034,8,4)
-         for(let j=0;j<4;j++)rod(pale,[s*.077*h,h*.922,h*(.039-j*.021)],[s*(.087+.013*j)*h,h*.756,-.023*h],h*.014,h*.019,6)
+       figure('saint',(x<0?0:1)+(b>4?2:0),0,0,0,h,0xd7a080)
+       for(const k of signs){
+         lathe(rose,k*d*.943,.032,[[.063,0],[.077,.046],[.052,.138],[.045,h*.911],[.061,h*.957],[.093,h*1.056]],9)
        }
        lathe(red(),0,.034,[[d,1.056*h],[d*1.248,1.148*h],[d*1.124,1.187*h],[d*.231,1.449*h]],8)
        local(0,0,0,.034,()=>around(6,()=>{
          gable(0,1.091*h,d*1.108,d*.467,h*.269)
+         arch(rose,0,h*1.083,h*1.086,d*.984,d*.291,h*.134,.062,.104,9)
+         circle(pale,0,h*1.211,d*1.043,d*.113,.018,15)
        }))
        pinnacle(0,1.354*h,.034,d*.487,h*.552)
      })
@@ -176,7 +171,7 @@ export function build({mat}){
      effigy(0,s+H*.729,.232,H*.241)
      box(pale,0,(s+.78)/2,.261,.451,s-.78,.644)
      effigy(0,2.343,.705,2.223)
-     pinnacle(0,4.61,.596,.561,s-4.51)
+     pinnacle(0,4.61,.596,.561,s-4.51,true)
      for(let i=0;i<6;i++){
        const R=r+i*.427,D=.081+i*.437,T=H+i*.51667
        arch(i%2?shade:grey,0,.8,s,D,R,T,.133,.328,14)
@@ -187,7 +182,7 @@ export function build({mat}){
          lathe(red(),X,D+.452,[[.273,.821],[.297,1.1],[.22,1.34],[.118,1.462],[.118,s-.347],[.279,s-.164],[.269,s]],7)
          if(i%2===0){
            effigy(X,2.067,D+.689,2.081)
-           pinnacle(X,4.231,D+.709,.32,1.352)
+           pinnacle(X,4.231,D+.709,.32,1.352,true)
          }
          for(let j=0;j<8;j++){
            const t=(j+.36)/8

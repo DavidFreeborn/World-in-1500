@@ -203,8 +203,52 @@ export function build({mat}) {
     tri(centre,b,top,tone)
     tri(l,centre,top,tone)
   }
+  // Two staggered ranks of leaves grow out of the bell of the capital.
+  // Keep the lower tips rolled clear of the taller leaves behind them.
+  function capital(p,z,r,major) {
+    const twist=(noise()-.5)*.085
+    const point=a=>{
+      const c=cos(a), s=sin(a)
+      return (x,y,d)=>p(r*(c*x+s*d),z+r*y,r*(c*d-s*x))
+    }
+    for (const high of [true,false]) for(let i=0;i<8;i++){
+      const at=point((i+(high?0:.5))*PI/4+twist)
+      const length=(high?1.76:1.04)+.06*noise()
+      const reach=(high?1.646:1.402)+.047*noise()
+      surface(major?12:high?10:8,major?10:high?8:6,(u,v)=>{
+        const a=u*TAU, w=sin(a), c=cos(a)
+        const t=Math.max(0,(v-.72)/.28), fan=Math.sin(PI*v)
+        const lobe=(.16+.89*fan**.68)*(1+.174*sin(5.5*PI*v))
+        const x=(high?.392:.353)*w*lobe*(1-t**5)
+        const y=-2.306+length*(v-.184*t*t)-.157*w*w*fan
+        const spine=(.145*Math.max(0,c)**14+.062*Math.sin(a)**12)*fan
+        const d=.916+(reach-.916)*(.64*v+.227*v*v+.13*sin(PI*.72*t))+(.027+.088*fan)*c*(1-t**6)+spine
+        return at(x,y,d)
+      },high?edge:ivory,.94*r,length*r)
+    }
+    // Curls under the corners of the abacus, in a plane through each diagonal.
+    for(let i=0;i<4;i++){
+      const at=point((i+.5)*PI/2)
+      surface(major?10:7,major?18:11,(u,v)=>{
+        const a=u*TAU, t=v*6.84-2.21, R=.29-.266*v
+        const k=(.14-.069*v**4)*(1-v**18)
+        const y=-.82+(R+k*cos(a))*sin(t)-.607*(1-v)**5
+        const d=1.66+(R+k*cos(a))*cos(t)-.44*(1-v)**6
+        return at(k*sin(a)*1.53,y,d)
+      },pale,1.4*r,2.43*r)
+    }
+    // Recessed fillet below the overhang and a splayed, square abacus.
+    block(p,0,z-.63*r,0,2.86*r,.162*r,2.86*r,edge)
+    block(p,0,z-.47*r,0,2.736*r,.128*r,2.736*r,shade)
+    for(let i=0;i<4;i++){
+      const f=point(i*PI/2)
+      quad(f(-1.366,-.363,1.366),f(1.366,-.363,1.366),f(1.566,-.161,1.566),f(-1.566,-.161,1.566),pale,2.94*r,.28*r)
+    }
+    block(p,0,z-.164*r,0,3.14*r,.164*r,3.14*r,ivory)
+  }
+
   function column(p, bottom, spring, r, major, granite=false, figured=false) {
-    const q=major?18:12
+    const q=major?32:22
     const y=bottom
     const z=spring
     // Slab, paired tori and a subtly tapering shaft.
@@ -214,36 +258,16 @@ export function build({mat}) {
     if(granite) use('granite')
     lathe(p,[[r,y+r*1.18],[.91*r,z-r*2.59]],q,granite?0xc8c2b7:pick(facing))
     use('marble')
-    lathe(p,[[.91*r,z-r*2.59],[1.05*r,z-r*2.47],[.94*r,z-r*2.29],
+    lathe(p,[[.91*r,z-r*2.59],[.982*r,z-r*2.571],[1.03*r,z-r*2.492],
+      [1.03*r,z-r*2.418],[.962*r,z-r*2.346],[.94*r,z-r*2.29],
       [(figured?1:1.37)*r,z-r*(figured?.37:.52),major?cool:0xd1cabd]],q,edge)
     if (figured) {
       pairedFigures(p,z)
       block(p,0,z-.15,0,1.055,.15,1.177,pale)
       return
     }
-    const n=major?20:12, twist=noise()*.24
-    for(let i=0;i<n;i++){
-      const a=i*TAU/n
-      leaf(p,a+twist,1.24*r,z-2.29*r,r*1.8,3.8*r/n,ivory)
-      if(major) leaf(p,a+twist+PI/n,1.08*r,z-2.26*r,r*.97,3.4*r/n,pale)
-    }
-    // Carved, flared corners beneath a square abacus.
-    for(let i=0;i<4;i++) {
-      const t=PI*(.25+i/2)
-      leaf(p,t,1.52*r,z-1.8*r,1.27*r,.49*r,pale)
-      if (major) {
-        for(const dir of [-1,1]) {
-          const u=t+dir*.21
-          const at=(x,y1,z1)=>p(r*(cos(u)*x+sin(u)*z1),z+r*y1,r*(cos(u)*z1-sin(u)*x))
-          surface(8,4,(a,v)=>{
-            const k=v*3.56, d=.08+.064*v
-            return at(.341*dir*sin(k-.85)+d*sin(a*TAU),
-              -1.82+.831*v+.199*cos(k-3),1.036+.58*v+d*cos(a*TAU))
-          },edge,.38,.58)
-        }
-      }
-    }
-    block(p,0,z-.54*r,0,3.07*r,.54*r,3.07*r,pale)
+    capital(p,z,r,major)
+
   }
 
   // The masonry follows a cylinder even above the openings. Each arch
@@ -308,7 +332,7 @@ export function build({mat}) {
     for(let i=0;i<30;i++) {
       const a=TAU*i/30
       column(frame(a,r),base,spring,.222,false)
-      arch(a+PI/30,30,spring,top-.495,7.97,7.33,r*PI/30,.558,12)
+      arch(a+PI/30,30,spring,top-.495,7.97,7.33,r*PI/30,.558,19)
     }
     cornice(top,k+1)
   }

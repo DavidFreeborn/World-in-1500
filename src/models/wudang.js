@@ -1,9 +1,11 @@
+import {fittings} from './fittings.js'
 // The gilt castings at Wudang imitate the construction of a timber hall.
 // Heights begin at the floor of the hall, above the granite terrace.
 import {atelier,PI,abs,sin,cos,round} from './carving.js'
 
 export function build({mat}){
   const {material,rnd,around,local,face,grid,box,rod,orb,lathe,flower,rect,finish}=atelier(mat,1416)
+  const {pull,rosette}=fittings(grid,orb)
   const gilt=material('bronze',1,{metalness:.69,roughness:.32})
   const tile=material('stone',.69,{metalness:.38,roughness:.48})
   const light=gilt(0xf4c466),leaf=gilt(0xe4a846),warm=gilt(0xb57832),copper=gilt(0x784622)
@@ -27,20 +29,22 @@ export function build({mat}){
         box(light,k*(l*.5-.043),.591,.039,.009,.778,.012)
       }
       for(const h of [.199,.972,1.142,2.149,2.224])box(leaf,0,h,.043,l-.036,.022,.021)
-      for(const h of [.296,.589,.891])flower(h===.589?light:leaf,0,h,.041,(l-.102)*(h===.589?.491:.256),h===.589?12:6)
+      for(const h of [.296,.589,.891]){
+        const R=(l-.102)*(h===.589?.491:.256)
+        rosette(h===.589?light:leaf,warm,0,h,.038,R,h===.589?12:6,0,front)
+      }
       if(front){
         for(let i=1;i<4;i++)box(warm,(l-.08)*(i-2)*.25,1.647,.046,.012,.941,.017)
         for(let i=0;i<15;i++)box(leaf,0,1.194+.065*i,.049,l-.07,.011,.013)
         if(j===2||j===3){
-          orb(light,0,1.071,.073,.061,.061,.029)
-          for(let i=0;i<12;i++){
-            const p=a=>[.047*sin(a),1.016+.047*cos(a),.106]
-            rod(light,p(i*PI/6),p((i+1)*PI/6),.009,.009,5)
+          pull(light,leaf,0,1.057,.046,.046,2)
+          for(const k of [-1,1])for(const h of [1.019,1.1]){
+            orb(leaf,k*.067,h,.039,.009,.009,.008,14,8)
           }
         }
       }else{
         rect(bronze,0,1.648,.037,l-.084,.859)
-        for(let i=0;i<3;i++)flower(warm,0,1.36+.288*i,.04,.087,7)
+        for(let i=0;i<3;i++)rosette(warm,light,0,1.36+.288*i,.041,.087,7)
       }
     })
   }

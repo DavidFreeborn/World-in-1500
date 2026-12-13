@@ -25,33 +25,81 @@ export function build({mat}){
  // A continuous dark backing behind the joints, including the top course.
  for(let j=0;j<4;j++){
    q.turn(j)
-   const a=112.9,b=a-slope*levels.at(-1)
+   const a=112.9,b=a-slope*levels[202]
    q.tint(0x57432f)
-   if(!j)for(let i=0;i<203;i++){
+   if(!j)for(let i=0;i<202;i++){
      const y=levels[i],Y=levels[i+1]
      backing(i,j,a-slope*y,a-slope*Y,y,Y)
    }
-   else face([-a,0,a],[a,0,a],[b,levels.at(-1),b],[-b,levels.at(-1),b])
+   else face([-a,0,a],[a,0,a],[b,levels[202],b],[-b,levels[202],b])
  }
  const hues=[0xd7bc9a,0xe7d2b6,0xcab295,0xebd1a8,0xe5cfaa,0xe0c5a6,0xe5c59c]
+ // The summit exposes the whole bed of the last course. Recess its core
+ // below the upper edges and lay individual blocks across it, including
+ // the centre. A coplanar square here used to hide the tops of the stones.
+ function summit(R,base,H){
+   const r=random(135737),under=H-.34,m=R-.13
+   q.turn(0);q.tint(0x8c7358)
+   face([-m,under,m],[m,under,m],[m,under,-m],[-m,under,-m])
+   for(let i=0;i<4;i++){
+     q.turn(i)
+     face([-m,base-.133,m],[m,base-.133,m],[m,under,m],[-m,under,m])
+   }
+   q.turn(0)
+   const n=8,sz=2*R/n
+   let z=R
+   for(let j=0;j<n;j++){
+     const Z=j===n-1?-R:R-sz*(j+1+.33*(r()-.5))
+     const count=6+Math.floor(3*r())
+     let x=-R
+     for(let i=0;i<count;i++){
+       const X=i===count-1?R:-R+2*R*(i+1+.57*(r()-.5))/count
+       const top=H-.016-.101*r()-.085*r()**6,h=X-x,w=z-Z
+       const center=[x+h*(.4+.2*r()),i===0&&j===0?H:top+.011,z-w*(.4+.2*r())]
+       const color=hues[Math.floor(r()*hues.length)],tone=.806+.216*r()
+       // Make small, unequal losses along each joint. An occasional
+       // broken corner leaves a tapered gap almost down to the bedding.
+       const loss=.04+.248*r()**2
+       const border=[[.06,0],[.37,0],[.72,0],[.946,0],[1,.047],[1,.438],[1,.95],[.94,1],[.51,1],[.068,1],[0,.918],[0,.503]]
+       const rings=border.map(([u,v])=>{
+         const a=x+.012+u*(h-.024),b=z-.012-v*(w-.024)
+         const e=loss*(.33+r()**2),drop=.033+.092*r()**2
+         const ix=1-2*u,iz=2*v-1
+         return [[a,base-.095,b],[a+(.013+.043*r())*ix,top-drop-.3*e,b+(.011+.044*r())*iz],
+           [a+ix*(.035+.623*e),top-.183*e,b+iz*(.027+.512*e)]]
+       })
+       for(let k=0;k<rings.length;k++){
+         const [a,b,c]=rings[k],[d,e,f]=rings[(k+1)%rings.length]
+         q.tint(color,tone,r()*3,r()*3)
+         face(a,d,e,b,.854);face(b,e,f,c,.968)
+         face(c,f,center,null,.967+.043*r())
+       }
+       x=X
+     }
+     z=Z
+   }
+ }
  for(let i=0;i<203;i++){
    const bottom=levels[i],top=levels[i+1],h=top-bottom
    // Core inset from a theoretical casing line. Face edges recede unevenly.
    const R=115.17-slope*bottom-(i===0?.45:1.04),rise=R-slope*h
+   if(i===202){summit(R,bottom,top);break}
    for(let j=0;j<4;j++){
      q.turn(j)
      q.tint(0x947553,.89,0,0)
      const m=R-.29
-     backing(i,j,m,m,bottom,top)
-     const lip=i===202?0:rise-.45
+     // Leave the ledge under the stone tops rather than intersecting them.
+     const bed=top-.098
+     backing(i,j,m,m,i?bottom-.098:0,bed)
+     const lip=rise-.45
      const slot=!j&&cuts.find(([a,b])=>i>=a-1&&i<b)
      if(slot){
        const [a,b,x,w,z]=slot
-       face([-m,top,m],[x-w,top,m],[x-w,top,lip],[-lip,top,lip])
-       face([x+w,top,m],[m,top,m],[lip,top,lip],[x+w,top,lip])
-       if(i===a-1)face([x-w,top,m],[x+w,top,m],[x+w,top,z],[x-w,top,z])
-       if(i===b-1)face([x-w,top,z],[x+w,top,z],[x+w,top,lip],[x-w,top,lip])
-     }else face([-m,top,m],[m,top,m],[lip,top,lip],[-lip,top,lip])
+       face([-m,bed,m],[x-w,bed,m],[x-w,bed,lip],[-lip,bed,lip])
+       face([x+w,bed,m],[m,bed,m],[lip,bed,lip],[x+w,bed,lip])
+       if(i===a-1)face([x-w,bed,m],[x+w,bed,m],[x+w,bed,z],[x-w,bed,z])
+       if(i===b-1)face([x-w,bed,z],[x+w,bed,z],[x+w,bed,lip],[x-w,bed,lip])
+     }else face([-m,bed,m],[m,bed,m],[lip,bed,lip],[-lip,bed,lip])
      const color=hues[Math.floor(rand()*hues.length)]
      let start=-R
      while(start<R-.01){

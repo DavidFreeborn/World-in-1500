@@ -13,4 +13,6 @@
 
 ## Limits
 
-[Ivan Snegirev](https://azbyka.ru/otechnik/Ivan_Snegirev/pamjatniki-moskovskoj-drevnosti/2) records German iron over the altar roof in connection with a 1493 fire and gilded copper over the domes in 1550. A [study of historical gilding techniques, p. 6 of the PDF](https://grad.samgtu.ru/2542-0151/article/download/458868/722198#page=6) dates gilding to 1479, with further gilding in 1547. The warm metal finish on the five helmets is an interpretation. These accounts do not establish the precise state of the roofs in 1500. The small-scale carving, metalwork and door panels are illustrative, the south porch and later exterior paintings omitted. The interior is outside the study.
+[Ivan Snegirev](https://azbyka.ru/otechnik/Ivan_Snegirev/pamjatniki-moskovskoj-drevnosti/2) records German iron over the altar roof in connection with a 1493 fire and gilded copper over the domes in 1550. A [study of historical gilding techniques, p. 6 of the PDF](https://grad.samgtu.ru/2542-0151/article/download/458868/722198#page=6) dates gilding to 1479, with further gilding in 1547. The warm metal finish on the five helmets is an interpretation. These accounts do not establish the precise state of the roofs in 1500.
+
+The model repeats a flower in relief on the metal door panels and across the semicircular field above them. The carving, rings, studs and panel pattern are conjectural. The model omits the south porch, the later exterior paintings and the interior.

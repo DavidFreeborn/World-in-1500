@@ -35,6 +35,20 @@ export function atelier(mat,seed){
     m.data.indices.push(k,k+1,k+2)
     if(d){add(m,d,u,v+h);m.data.indices.push(k,k+2,k+3)}
   }
+  // Share vertices across the arris, so worn brick edges blend into
+  // the face and only eight points per brick travel to the browser.
+  function facedBlock(m,edge,lip,w,h,u,v){
+    const start=m.data.p.length/3,idx=m.data.indices
+    for(const ring of [edge,lip])for(let i=0;i<4;i++){
+      const d=ring===lip?.004:0
+      add(m,ring[i],u+(i===1||i===2?w-d:d),v+(i>1?h-d:d))
+    }
+    for(let i=0;i<4;i++){
+      const a=start+i,b=start+(i+1)%4
+      idx.push(a,b,b+4,a,b+4,a+4)
+    }
+    idx.push(start+4,start+5,start+7,start+5,start+6,start+7)
+  }
   function grid(m,n,r,map,w,h,u=0,v=0){
     const idx=m.data.indices
     for(let j=0;j<=r;j++)for(let i=0;i<=n;i++){
@@ -118,5 +132,5 @@ export function atelier(mat,seed){
     }
     return group
   }
-  return {rnd,material,face,grid,rect,box,rod,orb,lathe,boss,flower,local,around,finish}
+  return {rnd,material,face,facedBlock,grid,rect,box,rod,orb,lathe,boss,flower,local,around,finish}
 }

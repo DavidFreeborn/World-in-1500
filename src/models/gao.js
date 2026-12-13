@@ -12,9 +12,9 @@ export function build({mat}){
  const clamp=x=>max(0,min(1,x))
  const levels=[
    // x and z half-widths, base and top, x/z setbacks, rows of toron
-   [8,6,0,6.32,1.27,1.14,5],
-   [5.88,4.17,6.27,12.14,1.22,1.12,5],
-   [3.83,2.68,12.06,16.97,1.38,1.02,4]
+   [8,6,0,6.32,1.05,.946,5],
+   [5.18,3.87,6.07,12.14,1.04,.625,5],
+   [3.285,1.708,11.87,16.97,1.134,.402,4]
  ]
  function contour(level,k,u,v,d=0){
    const [w,r,y0,y1,s,t]=level
@@ -190,69 +190,167 @@ export function build({mat}){
      },radius*9,radius*2.3,origin[0],origin[1])
    }
  }
- // Each flight follows the batter of its wall. The outside cheek is
- // filled down to the terrace, with a narrow parapet above the steps.
- function climb(L,k,a,b,steps){
-   const h=L[3]-L[2],w=.907
-   const pos=(t,v,d,dy=0)=>{
-     const p=contour(L,k,mix(a,b,t),v,d)
-     p[1]+=dy
-     return skin(p,true)
+ // Unfold the route around three adjacent faces. The end of a flight
+ // continues onto a level landing and turns inward. Both upper stairs
+ // bear entirely on the terrace below. +u follows the direction of ascent.
+ const flights=[
+   {start:-6.05,end:5.19,runout:1.157,steps:27,width:.908},
+   {start:-3.19,end:1.657,runout:1.104,steps:23,width:.813},
+   {start:-2.649,end:1.146,runout:.824,steps:20,width:.756}
+ ].map((f,k)=>{
+   const L=levels[k],base=k?levels[k-1][3]+.023:0,high=L[3]+.022
+   const span=f.end-f.start
+   const rotate=(u,y,d)=>[[u,y,d],[d,y,-u],[-u,y,-d]][k]
+   const path=(u,t,d,drop=0)=>{
+     const face=k===1?(L[0]-t*L[4])*(1-u/96)+.11*t:L[1]-t*L[5]
+     return rotate(u,mix(base,high,t)+drop,d+face)
    }
-   // Use a constant horizontal station across the tread width.
-   const at=(t,v,d,dy=0)=>{
-     const p=pos(t,v,d,dy),c=pos(t,v,0,dy)
-     p[k%2?2:0]=c[k%2?2:0]
-     return p
+   return {...f,span,base,high,path}
+ })
+ // Reserve headroom on the three flights and each return. Test the
+ // whole projecting stake, including those on an adjacent wall.
+ const clear=[]
+ for(const {path,start,end,runout,width} of flights){
+   for(let j=0;j<=40;j++){
+     const t=j/40
+     clear.push(path(mix(start,end,t),t,width*.5))
    }
-   const lip=t=>.128+.592*Math.sin(PI*t)**.54+.042*sin(29*t+1)+.023*cos(58*t+1.3)
-   grid(clay,187,69,(t,v)=>at(t,t*v,w+.214+.23*(1-v),lip(t)*v-(L[2]>0?.174*(1-v):0)),11,h)
-   grid(crown,187,9,(t,v)=>at(t,t,w+.214*(1-v),lip(t)+.045*sin(PI*v)),11,.27)
-   grid(clay,187,10,(t,v)=>at(1-t,1-t,w,lip(1-t)*v),11,.61)
-   for(let j=0;j<steps;j++){
-     const t=j/steps,T=(j+1)/steps
-     grid(walk,4,7,(u,v)=>at(mix(t,T,u),T,w-v*(w+.196),-.026*(1-u)),.39,1.09)
-     grid(crown,7,3,(u,v)=>at(t,mix(t,T,v),u*(w+.196)-.196,-.026*v),1.09,.24)
+   for(let j=0;j<=10;j++)clear.push(path(end+runout*.49,1,width*.5-j*.18))
+ }
+ function obstructs(k,L,u,v){
+   const [x,y,z]=contour(L,k,u,v)
+   const dx=sin(k*PI/2),dz=cos(k*PI/2)
+   return clear.some(([X,Y,Z])=>{
+     if(y<Y-.374||y>Y+2.126)return false
+     const a=X-x,b=Z-z
+     const d=max(0,min(1.48,a*dx+b*dz))
+     return (a-d*dx)**2+(b-d*dz)**2<(.566+.214*d)**2
+   })
+ }
+ function climb(k){
+   const L=levels[k],{start,end,span,runout,width:w,steps,base,high,path}=flights[k]
+   const top=end+runout,rise=high-base,outer=w+.211
+   const edge=u=>clamp((u-start)/span)
+   const U=s=>mix(start,top,s)
+   const lip=u=>{
+     const t=edge(u)
+     const entry=smooth(clamp((u-start)/.729))
+     const exit=smooth(clamp((end-u+.15)/1.065))
+     return (.327+.102*entry+.238*entry*exit+.015*sin(t*13)*exit)*(k===2?exit:1)
    }
-   grid(clay,24,68,(u,v)=>at(1,v,w+.444-.23*v-u*(w+.551),lip(1)*v-(L[2]>0?.174*(1-v):0)),1.1,h)
-   for(let n=1;n<steps*.536;n++){
-     const t=n/(steps*.536)
-     for(let v=.224;v<t-.078;v+=.217){
-       const p=at(t,v,w+.214+.23*(1-v/t))
+   const at=(u,t,d,dy=0,rough=.17)=>{
+     // Ease the exposed corners, including the return onto the landing.
+     const edge=Math.min(u-start,top-u)
+     const R=.235
+     const a=max(0,R-edge),b=max(0,R-outer+d)
+     const len=Math.hypot(a,b)
+     if(len>R){
+       const f=(len-R)/len
+       u+=a*f*(u-start<top-u?1:-1);d-=b*f
+     }
+     const p=path(u,t,d,dy),q=skin(p,true)
+     return [mix(p[0],q[0],rough),min(17,max(0,mix(p[1],q[1],rough))),
+       mix(p[2],q[2],rough),.911+.089*q[3]]
+   }
+   // Cheek and parapet share a continuous crown. Keep the broad, rain-
+   // worked texture on the exposed side but quieten it on the treads.
+   const front=(u,v)=>{
+     const t=edge(u)
+     const d=outer+(1-v)*.044
+     return at(u,t*v,d,mix(k?-.292:0,lip(u),v),.17+.56*sin(PI*v))
+   }
+   const crest=(u,v)=>at(u,edge(u),outer-(outer-w)*v,lip(u)+.046*sin(PI*v))
+   const n=Math.ceil((top-start)*17)
+   grid(clay,n,81,(s,v)=>front(U(s),v),top-start,rise)
+   grid(crown,n,10,(s,v)=>crest(U(s),v),top-start,.247)
+   grid(clay,n,12,(s,v)=>{
+     const u=U(1-s)
+     return at(u,edge(u),w,mix(-.066,lip(u),v))
+   },top-start,.76)
+   // Riser, rounded nosing, tread and the foot of the next riser use
+   // a shared section. This removes the crescent gaps between steps.
+   const section=[[0,0],[0,.244],[.014,.703],[.035,.867],[.065,.952],[.124,.994],
+      [.307,.989],[.573,.977],[.842,.981],[.963,.992],[1,1]]
+   grid(walk,14,steps*10,(s,t,i,j)=>{
+     const step=Math.floor(j/10),[a,b]=section[j%10]
+     const u=start+span*(step+a)/steps
+     const d=mix(-.269,w+.044,s)
+     const groove=.012*sin(PI*s)*sin(PI*a)
+     return at(u,(step+b)/steps,d,-groove)
+   },w+.313,Math.hypot(rise,span))
+   // A flat return runs behind the end of the outer cheek and overlaps
+   // the shoulder of the terrace. Its inner edge feathers into the walk.
+   const landing=(s,v)=>{
+     const u=end+s*runout
+     const d=mix(w+.044,-.269,v)-.268*smooth(v)*s
+     return at(u,1,d,-.127*smooth(clamp((v-.618)*2.618))*s)
+   }
+   grid(walk,17,14,landing,runout,w+.485)
+   // Continue the crest around a right-angle turn. Its outer reveal is
+   // part of the solid buttress below, with no loose projecting cornice.
+   const capHeight=d=>{
+     if(d>w)return lip(top)+.046*sin(PI*clamp((outer-d)/(outer-w)))
+     return lip(top)*(1-smooth(clamp((w-d)/(w+.174))))
+   }
+   grid(clay,52,73,(s,v)=>{
+     const depth=outer+.044*(1-v)
+     const d=mix(depth,-.632,s)
+     return at(top,v,d,mix(k?-.292:0,capHeight(d),v),.17+.56*sin(PI*v))
+   },outer+.632,rise)
+   // Close only the exposed parapet at the start, leaving the face of
+   // the first tread visible across the full entrance to the stair.
+   grid(clay,10,8,(s,v)=>{
+     const d=mix(w-.014,outer+.044*(1-v),s)
+     return at(start,0,d,mix(k?-.29:0,lip(start)+.046*sin(PI*s),v))
+   },.238,.382)
+   if(k<2){
+     const corner=(s,v)=>{
+       const u=top-.199*s
+       const d=mix(w+.021,-.229,v)
+       return at(u,1,d,capHeight(d)+.038*sin(PI*s)*(1-v))
+     }
+     grid(crown,8,24,(s,v)=>corner(1-s,v),.199,w+.25)
+     grid(clay,24,9,(t,v)=>{
+       const p=corner(1,1-t)
+       p[1]=mix(high-.092,p[1],v)
+       return p
+     },w+.25,.45)
+   }
+   for(let j=0;j<steps/2;j++){
+     const u=mix(start,top,(j+.675)/(steps/2))
+     for(let height=.192;height<edge(u)-.167;height+=.206){
+       const p=front(u,height/edge(u))
        stake(k,L,0,0,p)
      }
    }
-   if(k===2){
-     // Low covered stretch on the last flight. Keep the two reveals,
-     // underside and parapet continuous around the mouth.
-     const arch=(t,u,d)=>{
-       const a=u*PI
-       return at(t,t,.44+cos(a)*(.534+d),.687+(.42+d)*sin(a))
-     }
-     const phase=t=>.464+.245*t
-     grid(clay,19,22,(x,u)=>arch(phase(x),u,.214),1.35,2.19)
-     grid(earth(0x83593c),19,22,(x,u)=>arch(phase(1-x),u,0),1.35,1.64)
-     for(let side=0;side<=1;side++){
-       grid(crown,22,5,(u,v)=>arch(phase(side),u,.214*(side?v:1-v)),1.91,.214)
-     }
+   if(k!==2)return
+   // The dossier describes a low passage that must be negotiated on
+   // one's knees. Both springings sit in earth, clear of the centreline.
+   const arch=(t,v,d)=>{
+     const u=mix(start,end,t)
+     const a=PI*v
+     return at(u,t,.339+cos(a)*(.467+d),.518+(.569+d)*sin(a),.252)
    }
+   const phase=t=>.239+.345*t
+   grid(clay,30,24,(x,u)=>arch(phase(x),u,.18),1.4,2.05)
+   grid(earth(0x83593c),30,24,(x,u)=>arch(phase(1-x),u,0),1.4,1.62)
+   for(const side of [0,1])grid(crown,24,5,(u,v)=>arch(phase(side),u,.18*(side?v:1-v)),1.83,.18)
  }
  for(let i=0;i<levels.length;i++){
-   const L=levels[i],side=[0,1,2][i],a=[.132,.092,.141][i],b=[.881,.903,.842][i]
+   const L=levels[i]
    for(let k=0;k<4;k++){
      wall(L,k)
      for(let j=0;j<L[6];j++){
        const v=(j+1.31)/(L[6]+.78)
        const count=Math.round(((k%2?L[1]:L[0])-v*L[k%2?5:4])*2/.962)
        for(let n=0;n<count;n++){
-         const u=(n+range(.261,.739))/count
-         if(k===side&&u>a-.039&&u<b+.064&&v<(u-a)/(b-a)+.167)continue
-         if(rnd()<.116)continue
-         stake(k,L,u,v+range(-.036,.034))
+         const u=(n+range(.261,.739))/count,h=v+range(-.036,.034)
+         if(obstructs(k,L,u,h)||rnd()<.116)continue
+         stake(k,L,u,h)
        }
      }
    }
-   climb(L,side,a,b,[27,24,20][i])
+   climb(i)
  }
  return finish()
 }

@@ -8,6 +8,8 @@ Gyurme Dorje, Tibet Handbook (Footprint, 1999), p. 260, gives 35 m and identifie
 
 The model gives the stepped platform a span of 55.14 m across its central projections. The projecting arms of the twenty-corner plan occupy 30.9 per cent of this width. Its recessed square has sides 75.6 per cent as wide. Together these areas approximate the reported footprint before the stairs. The four receding storeys, cylindrical drum and upper mouldings are proportioned by eye to those dimensions. The south stair is the widest.
 
+At the foot of the stairs, the model sets a white ball on a short moulded base at either side. At the top, flowers on the blue posts distinguish the central doorway from its neighbours. The profiles of the finials, the painted patterns and the small metal fittings on the doors are interpretations. The photographs do not establish their form in 1500.
+
 ## Limits
 
 The accounts use different conventions to count storeys and chapels. Dong describes four terraces, the drum, two levels around the central pillar and a chapel inside the spire. The model follows her sequence. The timber framing, door leaves, outer windows, plaster, brackets, metal bands and paving suggest the materials and distribution of details. Their number and exact colours are estimates. Repainting and repairs separate the photographed exterior from its appearance in 1500. The interior stairs, murals and statues are omitted.

@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {chromium} from 'playwright-core'
-import {BufferAttribute,BufferGeometry,DoubleSide,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
+import {sculpture} from '../src/sculpture.js'
+import {Group,PerspectiveCamera,BufferAttribute,BufferGeometry,DoubleSide,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import {unpack} from '../src/decode.js'
 import {siteById} from '../src/sites.js'
 import {local,localPage} from './local.mjs'
@@ -83,13 +84,29 @@ function observe(){
 // an independent reference for the distance to each selected carving.
 async function loadModel(id){
  const parts=await unpack(await readFile('dist/models/'+id+'.bin'))
- const material=new MeshBasicMaterial({side:DoubleSide})
- return parts.map(({pos,index})=>{
+ const root=new Group(),camera=new PerspectiveCamera()
+ for(const {pos,index,opts} of parts){
+   const material=new MeshBasicMaterial({side:DoubleSide})
+   material.name=opts?.name
+   material.userData=opts?.userData??{}
    const g=new BufferGeometry()
    g.setAttribute('position',new BufferAttribute(pos,3))
    g.setIndex(new BufferAttribute(index,1))
-   return new Mesh(g,material)
- })
+   root.add(new Mesh(g,material))
+ }
+ // Reconstruct the active surfaces from the measured view, including the
+ // shared statues that replace their distant silhouettes during the zoom.
+ const detail=sculpture(id,root)
+ return {
+   update({view,projection}){
+     if(!detail)return
+     camera.matrixWorld.fromArray(view).invert().decompose(camera.position,camera.quaternion,camera.scale)
+     camera.projectionMatrix.fromArray(projection)
+     detail.update(camera)
+     root.updateMatrixWorld()
+   },
+   surfaces:()=>root.children.filter(m=>m.visible)
+ }
 }
 function pose({view:m,projection:p}){
  assert.ok(m.every(Number.isFinite)&&p.every(Number.isFinite),'invalid camera transform')
@@ -126,7 +143,7 @@ async function test(browser,id,width,height){
      peakWhite=Math.max(peakWhite,sample.white)
      frames++
    }
-   if(batch.samples.length)current=pose(batch.samples.at(-1))
+   for(const sample of batch.samples){current=pose(sample);model.update(sample)}
    return batch
  }
  async function reset(){
@@ -143,7 +160,7 @@ async function test(browser,id,width,height){
    assert.ok(current.eye.distanceTo(eye)<.002,status()+' displaced from preset')
    assert.ok(current.forward.distanceTo(target.sub(eye).normalize())<.0002,status()+' preset lost its target')
  }
- const distance=(ray,where=current.eye)=>new Raycaster(where,ray).intersectObjects(model,false)[0]?.distance
+ const distance=(ray,where=current.eye)=>new Raycaster(where,ray).intersectObjects(model.surfaces(),false)[0]?.distance
  async function wheel(dy){
    const before=current
    await page.mouse.wheel(0,dy)

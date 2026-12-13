@@ -7,7 +7,7 @@ export function build({mat}){
  const {root,box,cylinder,wall,group,arch,frame,panel,mesh,rand}=workshop(mat,1184)
  const clay=0xcd976c,cut=0xe3b689,ivory=0xf5dbb2
  const gold=mat('bronze',0xeab14b,1,{roughness:.32,metalness:.72})
- const faience=[0x2c6461,0x37827d,0x397570,0x286163].map(c=>mat('plain',c,1,{roughness:.3}))
+ const faience=[0x375d4b,0x436a53,0x40614b,0x396359].map(c=>mat('tile',c,.58,{roughness:.35}))
  const brass=mat('bronze',0x9c6330)
  // A pale eight-point star in the narrow strips beside the lantern.
  const star=new T.RingGeometry(.85,1,16)
@@ -51,25 +51,36 @@ export function build({mat}){
      }
    }
  }
- // White joints separate green squares and six-sided tiles. Truncate
- // the perimeter tiles at the edges of the frieze, including the corners.
+ // The green shapes and the white interlace are both glazed. Narrow
+ // joints, sunk nail heads and a continuous bed turn the four corners.
  function mosaic(g,w,z,y,n,rows){
-   const unit=w/n,h=rows*unit
-   box(g,0,y+h/2,z,w,h,.092,ivory)
-   const colours=()=>faience[Math.floor(rand()*faience.length)]
+   const unit=w/n,h=rows*unit,wall=w*.5
+   const backing=mat('stone',0xa98967,1.78)
+   const milk=[0xdccfac,0xe1d9bf,0xdcd2b9,0xd6c9af].map(c=>mat('tile',c,.62,{roughness:.44}))
+   const select=arr=>arr[Math.floor(rand()*arr.length)]
+   box(g,0,y+h/2,wall-.011,w+.021,h,.043,backing)
+   for(const v of [y-.025,y+h+.025])box(g,0,v,wall+.011,w+.053,.064,.059,cut)
+   const tile=(cx,cy,points,m)=>{
+     const inset=points.map(([a,b])=>[a*unit+(rand()-.5)*.003,b*unit+(rand()-.5)*.003])
+     const x=(cx-n*.5)*unit,Y=y+cy*unit
+     const obj=panel(g,x,Y,wall+.006,inset,.014+rand()*.003,m,.0028)
+     obj.rotation.x=.006*(rand()-.5)
+   }
+   const square=[[-.191,-.191],[.191,-.191],[.191,.191],[-.191,.191]]
    for(let i=0;i<n;i++)for(let j=0;j<rows;j++){
-     const x=((i+.5)-n/2)*unit,v=y+(j+.5)*unit
-     box(g,x,v,z+.05,.367*unit,.367*unit,.023,colours())
+     tile(i+.5,j+.5,square,select(faience))
+     for(const a of [-1,1])for(const b of [-1,1]){
+       // A quarter of the white strap around each crossing.
+       tile(i+.5,j+.5,[[.005,.202],[.202,.202],[.202,.006],[.311,.006],[.311,.263],[.489,.44],[.489,.489],[.44,.489],[.263,.311],[.005,.311]].map(([u,v])=>[u*a,v*b]),select(milk))
+     }
+     if(rand()>.23)cylinder(g,(i+.5-n*.5)*unit,y+(j+.5)*unit,wall+.022,.009,.006,brass,12).rotation.x=tau/4
    }
    for(let axis=0;axis<2;axis++){
      const across=axis?rows:n,high=axis?n:rows
      for(let i=0;i<across;i++)for(let j=0;j<=high;j++){
-       const pts=[[-.416,0],[-.254,-.158],[.254,-.158],[.416,0],[.254,.158],[-.254,.158]]
-       const outline=pts.filter(([,v])=>!(j===0&&v<0||j===high&&v>0)).map(([u,v])=>{
-         const a=i+.5+u,b=j+v
-         return new T.Vector2((axis?b:a)*unit,(axis?a:b)*unit)
-       })
-       mesh(g,new T.ShapeGeometry(new T.Shape(outline)),colours(),-w/2,y,z+.061)
+       const pts=[[-.428,0],[-.252,-.177],[.252,-.177],[.428,0],[.252,.177],[-.252,.177]]
+       const outline=pts.filter(([,v])=>!(j===0&&v<0||j===high&&v>0)).map(([u,v])=>axis?[v,u]:[u,v])
+       tile(axis?j:i+.5,axis?i+.5:j,outline,select(faience))
      }
    }
  }

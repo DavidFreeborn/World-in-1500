@@ -163,7 +163,7 @@ export function build({mat}) {
     for(let j=0;j<24;j++){
       if(min(j,24-j)<gap)continue
       const style=form(k,j)
-      const count=style==='round'?18:style==='point'?2:style==='flat'?1:4
+      const count=style==='round'?32:style==='point'?2:style==='flat'?1:4
       const hard=style==='point', tint=colour(hex), amount=light*shade()
       if(opt.vents){
         const aperture=stairLights.find(([l,b,y])=>k===l&&b===j&&y>=y0&&y<y1)
@@ -183,7 +183,10 @@ export function build({mat}) {
           const half=(j+6)%24
           const extended=tile==='a'||tile==='b'
           const pattern=extended&&half>=12?(tile==='a'?'f':'g'):tile
-          const s=extended?((half%12)+t)/12
+          // The ten scrolls in one image have centres on its endpoints.
+          // End each fluted bay on the valley between two scrolls.
+          const leaves=k===0?(style==='round'?4:2):k===1?3:2
+          const s=tile==='leaf'&&k>=0&&k<3?(t*leaves+.5)/10:extended?((half%12)+t)/12
             :tile==='solid'?(j+t)/24*max(1,round(r0*.82))
             :((j+t-.5)/24+.5)*reps+(tile==='e'?.5:offset)
           const edge=(style==='round'||hard)?1-.23*(2*abs(t-.5))**6:1
@@ -275,6 +278,9 @@ export function build({mat}) {
       const length=Math.hypot(x1-x0,y1-y0)
       return [x-.051*(y1-y0)/length,y+.031*(x1-x0)/length]
     })
+    // Seat the projecting cell walls on a return above the carved
+    // strip. The bases formerly met the strip with an open underside.
+    strip(k,y0,r0-.46,y0,r0,dark)
     // Back the pierced ornament with the shaft. This also covers submillimetre
     // differences between the curves tessellated for adjacent masonry courses.
     strip(k,y0-.12,r0-.46,y1+.12,r1-.46,dark)
@@ -419,8 +425,8 @@ export function build({mat}) {
         const mid=polar(a,mix(y0,y1,t),mix(r0,r1,t))
         return mid.add(polar(b,0,scale*s))
       }
-      for(let j=1;j<rows.length;j++)for(let p=0;p<8;p++){
-        const a0=TAU*p/8, a1=TAU*(p+1)/8
+      for(let j=1;j<rows.length;j++)for(let p=0;p<24;p++){
+        const a0=TAU*p/24, a1=TAU*(p+1)/24
         skin.face([at(j-1,a0),at(j-1,a1),at(j,a1),at(j,a0)],j===5?pale:dark)
         if(j===1)skin.face([at(0,a1),at(0,a0),polar(a,y0,r0)],dark)
       }

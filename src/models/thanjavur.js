@@ -4,9 +4,11 @@
 import {atelier,tau,PI,sin,cos,mix,abs,round} from './carving.js'
 
 import {relief} from './stonework.js'
+import {figurePlan} from './figurePlan.js'
 
 export function build({mat}){
   const shop=atelier(mat,1010),{leaf,scroll,volume,ribbon}=relief(shop)
+  const {figure,place}=figurePlan(shop,'thanjavur')
   const {material,rnd,face,rect,grid,box,around,local,orb,rod,lathe,flower,finish}=shop
   const granite=material('stone',2.37)
   const shade=granite(0x615047),dark=granite(0x42362f),light=granite(0xd9b388)
@@ -66,9 +68,20 @@ export function build({mat}){
       const a=(u-.5)*PI*1.342
       return [x+r*sin(a)*k,y+r*(cos(a)*k+.19*Math.exp(-4.9*abs(a))),z+r*d]
     }
-    const n=crown?42:full?22:12
-    const bands=full?[[1.132,-.192,umber],[1.113,.063,buff],[1.039,.146,rose],[.968,.139,light],[.918,.207,buff],[.872,.248,rose],[.863,.191,umber],[.831,.151,buff],[.787,.169,light],[.737,.254,buff],[.669,.268,umber],[.634,-.028]]:
-      [[1.104,-.281,rose],[1.061,.103,buff],[.93,.188,umber],[.811,.125,light],[.766,.248,rose],[.643,.223,umber],[.621,-.032]]
+    if(!full){
+      // Record the position and size of each small kudu. The plate
+      // model describes its outline, the live carving adds the mouldings.
+      const m=place('kudu',0,x,y-.6*r,z,2*r,0xc69d78)
+      const rim=[[1.106,-.35],[1.068,.169],[.824,.233],[.648,.136],[.595,-.084]]
+      for(let i=1;i<rim.length;i++){
+        const [a,b]=rim[i-1],[c,d]=rim[i]
+        grid(m,11,1,(u,v)=>point(u,mix(c,a,v),mix(d,b,v)),r*3.86,r*.16)
+      }
+      for(let i=0;i<11;i++)face(m,point((i+1)/11,.629,-.074),point(i/11,.629,-.074),[x,y,z-.089*r,.33])
+      return
+    }
+    const n=crown?42:22
+    const bands=[[1.132,-.192,umber],[1.113,.063,buff],[1.039,.146,rose],[.968,.139,light],[.918,.207,buff],[.872,.248,rose],[.863,.191,umber],[.831,.151,buff],[.787,.169,light],[.737,.254,buff],[.669,.268,umber],[.634,-.028]]
     for(let i=1;i<bands.length;i++){
       const [a,b,m]=bands[i-1],[c,d]=bands[i]
       grid(m,n,1,(u,v)=>point(u,mix(c,a,v),mix(d,b,v)),r*3.86,r*.16)
@@ -82,8 +95,7 @@ export function build({mat}){
       }
     }
     face(shade,point(1,.651,-.024),[x,y,z-.032*r],point(0,.651,-.024))
-    if(!full)for(let i=-1;i<=1;i++)leaf(buff,x,y-.323*r,z-.029*r,.461*r,.809*r,.213*r,.703*i,2,3)
-    leaf(buff,x,y+r*.842,z+.128*r,r*.677,r*.633,r*.281,0,full?8:4,full?9:4)
+    leaf(buff,x,y+r*.842,z+.128*r,r*.677,r*.633,r*.281,0,8,9)
     if(full){
       for(let i=0;i<(crown?12:8);i++){
         leaf(buff,x,y,z-.017*r,r*.315,r*.587,r*.168,i*tau/(crown?12:8))
@@ -142,62 +154,10 @@ export function build({mat}){
     box(buff,x,at(.908),z,2.22*r,.105*h,r*1.99,3.67*r,r*2.41)
     box(light,x,at(.981),z,3.97*r,.051*h,r*2.49)
   }
-  // Sculptures on the lower walls. A bent knee offsets the hips.
-  // Incised folds fan out from the sash and curve over the thighs.
+  // The same frames locate the plate figures and close sculptures.
   function carving(x,y,z,h,guard=false){
-    const m=randomStone(),r=h/10,n=guard?14:10
-    const at=(u,v,d)=>[x+u*r,y+v*r,z+d*r]
-    const oval=(m,u,v,d,w,t,b)=>orb(m,...at(u,v,d),w*r,t*r,b*r,n,guard?7:4)
-    const shape=(mat,pts)=>volume(mat,pts.map(([u,v,d,a,b])=>[...at(u,v,d),r*a,r*b]),n)
-    const braid=(mat,pts,w)=>ribbon(mat,pts.map(q=>[...at(...q),r*w]),1.22,4)
-    const side=rnd()>.5?1:-1
-    shape(m,[[0,3.481,.42,.33,.377],[-.13*side,3.998,.432,1.02,.721],[-.176*side,4.43,.46,1.129,.873],
-      [-.145*side,4.96,.47,.874,.73],[0,5.413,.507,.892,.703],[.088*side,5.812,.555,1.111,.779],
-      [.098*side,6.171,.566,1.32,.817],[.059*side,6.471,.5,1.363,.662],[0,6.653,.452,.838,.47],
-      [0,6.748,.517,.461,.412],[0,7.076,.604,.456,.477]])
-    shape(m,[[0,6.814,.851,.08,.137],[0,6.98,.721,.396,.495],[0,7.317,.657,.594,.642],
-      [0,7.54,.667,.619,.635],[0,7.71,.636,.667,.694],[0,8.142,.582,.624,.649],[0,8.427,.57,.371,.464]])
-    shape(rose,[[0,7.939,.56,.781,.771],[0,8.103,.56,.86,.846],[0,8.206,.56,.71,.719],
-      [0,8.327,.56,.786,.799],[0,8.544,.56,.589,.621],[0,8.872,.56,.55,.559],[0,9.047,.56,.472,.51],
-      [0,9.23,.56,.496,.46],[0,9.301,.56,.322,.344],[0,9.504,.56,.286,.311],[0,9.678,.56,.351,.342],[0,9.908,.56,0,0]])
-    for(let i=0;i<6;i++){
-      const t=(i-2.5)*.305
-      braid(buff,[[.657*sin(t),8.216,.579+.718*cos(t)],[.592*sin(t),8.579,.579+.655*cos(t)],
-        [.429*sin(t),9.043,.582+.526*cos(t)]],.052)
-    }
-    leaf(light,...at(0,7.863,1.356),.489*r,.645*r,.19*r)
-    oval(buff,0,7.418,1.288,.125,.226,.138)
-    oval(rose,0,7.151,1.237,.21,.055,.066)
-    oval(buff,0,7.102,1.215,.178,.041,.052)
-    for(const k of signs){
-      const bent=k===side,foot=k*(bent?1.209:.78),a=k*(bent?.897:.692),b=bent?.813:.567
-      shape(m,[[foot,.312,.587,.213,.231],[foot,.676,.535,.236,.253],[k*.903,1.456,b,.35,.367],
-        [a,2.118,b+.078,.323,.346],[a,2.354,b+.144,.361,.399],[k*.677,3.358,b,.527,.519],
-        [k*.46,4.268,.512,.668,.669]])
-      oval(m,foot,.249,.871,.38,.209,.643)
-      oval(buff,foot,.635,.532,.289,.107,.303)
-      shape(rose,[[a,2.894,b,.549,.559],[k*.713,3.195,b,.598,.641],[k*.492,4.233,.49,.687,.822],[k*.477,4.444,.431,.657,.635]])
-      for(let j=0;j<4;j++)braid(buff,[[k*.11,4.127-.223*j,1.187],[k*.576,3.891-.218*j,b+.69],[k*1.099,4.021-.218*j,b+.358]],.047)
-      const raised=guard?k<0:bent
-      const elbow=k*(1.731+rnd()*.21),v=5.17+rnd()*.237
-      const wrist=k*(raised?2.018:.951),height=raised?6.34:4.208
-      shape(m,[[elbow,v-.271,.813,0,0],[elbow,v,.814,.31,.332],[k*1.656,5.758,.681,.363,.367],[k*1.317,6.271,.553,.418,.477],
-        [k*1.14,6.512,.531,.278,.341],[k*1.057,6.575,.565,0,0]])
-      rod(m,at(elbow,v,.799),at(wrist,height,1.277),.319*r,.197*r,n)
-      oval(buff,wrist,height,1.267,.274,.138,.278)
-      oval(buff,k*1.593,5.888,.667,.421,.109,.406)
-      oval(m,wrist,height+(raised?.29:-.21),1.318,.256,.311,.163)
-      if(guard)for(let i=0;i<4;i++)oval(m,wrist+(i-1.5)*.104,height+(raised?.521:-.392),1.309,.064,.2-.014*i,.081)
-      oval(rose,k*.611,7.321,.725,.139,.326,.14)
-      oval(buff,k*.664,6.961,.85,.181,.247,.16)
-      oval(umber,k*.248,7.588,1.255,.147,.047,.041)
-      braid(buff,[[k*.058,7.647,1.34],[k*.227,7.718,1.324],[k*.47,7.692,1.141]],.046)
-      for(let j=0;j<3;j++)braid(j===2?rose:buff,[[k*.698,6.641,1.016],[k*.541,6.306-.117*j,1.311],[k*.298,6.118-.231*j,1.399],[0,6.007-.246*j,1.45]],.069)
-      braid(rose,[[k*.729,4.547,1.172],[k*1.276,4.294,.995],[k*1.453,3.447,.891],[k*1.211,2.431,.993]],.121)
-    }
-    braid(buff,[[-1.177,4.466,.874],[-.63,4.405,1.236],[0,4.339,1.361],[.699,4.412,1.232],[1.154,4.505,.928]],.157)
-    for(let j=-2;j<=2;j++)braid(rose,[[j*.083,4.37,1.412],[j*.126,3.961,1.42],[j*.079,3.119,1.412],[j*.14,2.314+.094*abs(j),1.36]],.069)
-    flower(buff,x,y+4.39*r,z+1.455*r,.355*r,8)
+    const pose=(x<0?1:0)+(guard||y>9?2:0)
+    figure('guardian',pose,x,y,z+.026,h,guard?0xcba17d:0xbb9370)
   }
   function niche(x,y,z,w,h,guard=false){
     rect(dark,x,y+h*.497,z,w*.814,h*.939)
@@ -254,39 +214,12 @@ export function build({mat}){
   // changing through knees, waist, ribs and neck. The arms return to
   // the knee or rise to the shoulder. Some bays retain an empty seat.
   function seated(x,y,z,h,pose){
-    const m=randomStone()
-    const p=(u,v,d)=>[x+u*h,y+v*h,z+d*h]
-    const ell=(u,v,d,a,b,c,n=7,j=3,col=m)=>orb(col,...p(u,v,d),a*h,b*h,c*h,n,j)
-    const shape=(levels,n=8,col=m)=>volume(col,levels.map(([a,b,c,d,e])=>[...p(a,b,c),d*h,e*h]),n)
-    const band=(col,pts,r)=>ribbon(col,pts.map(q=>[...p(...q),r*h]),1,3)
     box(rose,x,y+.038*h,z+.093*h,.793*h,.072*h,.377*h,.745*h,.352*h)
     if(pose===4){
       for(let i=-2;i<=2;i++)leaf(buff,x,y+.099*h,z,.251*h,.577*h,.103*h,.448*i)
-      return
+    }else{
+      figure('chola',pose,x,y+.069*h,z+.027*h,h*.92,pose%2?0xbb916b:0xceaa83)
     }
-    const bend=(pose-1.5)*.023
-    shape([[0,.106,.092,.241,.122],[0,.197,.104,.207,.128],[bend,.31,.089,.129,.101],
-      [bend,.438,.082,.187,.131],[0,.528,.08,.211,.108],[0,.567,.074,.171,.102],
-      [0,.586,.067,.072,.064],[0,.672,.067,.069,.062]])
-    shape([[0,.589,.099,.036,.072],[0,.656,.111,.096,.091],[0,.72,.102,.113,.104],
-      [0,.799,.087,.108,.096],[0,.871,.083,.01,.015]])
-    shape([[0,.772,.096,.126,.117],[0,.813,.093,.141,.135],[0,.839,.091,.105,.101],
-      [0,.908,.088,.071,.078],[0,.923,.083,.083,.075],[0,.978,.08,.028,.026],[0,.993,.079,0,0]],7,rose)
-    ell(0,.678,.207,.026,.036,.026)
-    for(const k of signs){
-      const raised=k>0?pose===1||pose===3:pose===2||pose===3
-      ell(k*.194,.148,.116,.164,.088,.139)
-      ell(k*.091,.134,.216,.202,.06,.073)
-      const elbow=p(k*.251,.342,.151),wrist=p(k*(raised?.277:.19),raised?.501:.218,.243)
-      rod(m,p(k*.152,.511,.081),elbow,.077*h,.052*h,6)
-      rod(m,elbow,wrist,.054*h,.034*h,6)
-      orb(m,...wrist,.041*h,.069*h,.044*h,6,3)
-      ell(.102*k,.668,.141,.026,.072,.027,6,3,buff)
-      ell(.045*k,.711,.196,.028,.009,.009,5,2,umber)
-      band(buff,[[k*.112,.545,.168],[k*.084,.491,.214],[0,.435,.214]],.021)
-    }
-    band(rose,[[-.154,.289,.169],[0,.271,.216],[.147,.312,.152]],.026)
-    band(buff,[[-.199,.205,.247],[-.056,.176,.286],[.144,.115,.289]],.029)
   }
   function shrine(x,y,z,w,h,corner){
     const a=h*.52,f=z+.288*w
@@ -296,12 +229,14 @@ export function build({mat}){
     for(const k of signs){
       const u=x+k*(opening*.5+w*.067)
       pillar(u,y,f,a,w*.063)
-      box(buff,u,y+.313*a,f+w*.051,w*.061,a*.338,w*.047)
-      box(rose,u,y+.803*a,f+w*.032,w*.142,a*.068,w*.112)
+      const m=place('colonnette',0,u,y,f+.05*w,a,0xc29a72,.2*w)
+      lathe(m,u,f+w*.05,[[.049,.186],[.046,.239],[.033,.296],[.033,.613],[.049,.684],[.034,.718],[.056,.772],[.055,.843],[0,.846]].map(([r,t])=>[r*w,y+a*t]),7)
     }
     const s=Math.min(a*.859,opening*1.189)
     seated(x,y+.039*a,f+.002,s,Math.floor(rnd()*4.56))
     box(buff,x,y+a,z,w,.075*h,w*.699)
+    box(rose,x,y+a-.052*h,z,w*.879,.032*h,w*.609,w*.983,w*.648)
+    box(light,x,y+a-.031*h,z,w,.021*h,w*.686,w*1.012,w*.713)
     box(umber,x,y+a+.064*h,z,w*.803,.119*h,w*.593)
     box(rose,x,y+a+.104*h,z,w*.911,.043*h,w*.662,w*.892,w*.627)
     const n=12,base=y+.611*h

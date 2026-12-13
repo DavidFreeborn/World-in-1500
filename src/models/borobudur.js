@@ -4,45 +4,22 @@
 import {atelier,tau,PI,mix,cos,sin,hypot,atan2,round,abs,polar} from './carving.js'
 
 import {relief} from './stonework.js'
+import {figurePlan} from './figurePlan.js'
 
 export function build({mat}){
   const shop=atelier(mat,825),{leaf,scroll,ribbon,volume}=relief(shop)
-  const {material,rnd,face,box,rect,orb,lathe,rod,around,local,finish}=shop
+  const {figure}=figurePlan(shop,'borobudur')
+  const {material,rnd,face,grid,box,rect,orb,lathe,rod,around,local,finish}=shop
   const rock=material('stone',1.83)
   const deep=rock(0x3d3936),umber=rock(0x5a5148),brown=rock(0x72624e),pale=rock(0xa69b83)
   const grey=rock(0x837f74),warm=rock(0x918271)
   const basalt=()=>rock([0x83796a,0x7a7366,0x958671,0x776b5d,0x837d6f,0x978975,0x857b69][Math.floor(rnd()*7)],.846+.24*rnd())
   const k2=[-1,1]
-  // The robe crosses the chest from one shoulder. Forearms follow the
-  // different positions at the knee and chest, as seen from the gallery.
+  // East, south, west and north seats have different hand positions.
+  // The upper two groups have a raised hand and a teaching gesture.
   function seated(x,y,z,gesture,inside=false){
-    const s=inside?1.226:1,m=basalt()
-    const p=(u,v,w)=>[x+u*s,y+v*s,z+w*s]
-    const ell=(u,v,w,a,b,c,n=6,j=3,col=m)=>orb(col,...p(u,v,w),s*a,s*b,s*c,n,j)
-    const body=(stations,col=m,n=inside?9:6)=>volume(col,stations.map(([v,w,a,b])=>[...p(0,v,w),s*a,s*b]),n)
-    body([[.082,-.003,.181,.121],[.233,-.032,.277,.171],[.387,-.041,.207,.139],
-      [.633,-.036,.282,.185],[.723,-.04,.302,.146],[.792,-.052,.166,.119],
-      [.814,-.059,.098,.093],[.924,-.04,.114,.115]])
-    body([[.854,.009,.03,.069],[.905,-.007,.113,.124],[1.006,-.023,.151,.159],
-      [1.087,-.029,.153,.163],[1.164,-.054,.132,.149],[1.224,-.059,.015,.014]])
-    body([[1.089,-.056,.159,.159],[1.168,-.069,.162,.174],[1.24,-.081,.086,.088],
-      [1.284,-.081,.069,.077],[1.334,-.087,0,0]],brown)
-    ell(0,.992,.127,.029,.038,.037,5,2)
-    for(const k of k2){
-      const hand=gesture===5||gesture===4&&k>0||gesture===1&&k>0
-      const e=p(k*.339,.438,.073),w=p(k*(hand?.091:.191),hand?.571:.241,.233)
-      rod(m,p(k*.237,.699,-.041),e,.084*s,.065*s,4)
-      rod(m,e,w,.067*s,.052*s,4)
-      orb(m,...w,.057*s,.079*s,.053*s,5,2)
-      ell(k*.252,.142,.034,.271,.136,.227)
-      ell(k*.121,.117,.218,.246,.087,.107)
-      ell(k*.153,.964,-.011,.028,.082,.032,5,2)
-      ell(k*.069,1.031,.118,.037,.011,.009,5,2,umber)
-      if(inside){
-        ribbon(m,[[.041*k,1.074,.135],[.083*k,1.078,.124],[.119*k,1.049,.091]].map(q=>[...p(...q),.012*s]),.77)
-      }
-    }
-    ribbon(grey,[[-.227,.438,.071],[-.069,.49,.134],[.102,.637,.14],[.179,.726,.082]].map(q=>[...p(...q),.029*s]),.66)
+    const h=inside?1.639:1.329
+    figure('buddha',gesture,x,y,z-.122*h,h,inside?0x8a7e6e:0x938874)
   }
   function pinnacle(x,y,z,r,h){
     lathe(basalt(),x,z,[[r,y],[.825*r,y+.337*h],[.62*r,y+.473*h],[.361*r,y+.502*h],[.356*r,y+.681*h],[.104*r,y+.953*h],[0,y+h]],7)
@@ -57,10 +34,19 @@ export function build({mat}){
     }
     box(warm,x,y+.077,z+.211,1.901,.156,.812)
     seated(x,y+.157,z+.296,gesture)
-    for(let j=0;j<7;j++){
-      const p=(i,k,d)=>[x-k*cos(i*PI/7),y+1.272+k*.734*sin(i*PI/7),z+d]
-      face(s,p(j,.671,.513),p(j+1,.671,.513),p(j+1,.934,.426),p(j,.934,.426))
-      face(umber,p(j,.671,.513),p(j,.671,-.01),p(j+1,.671,-.01),p(j+1,.671,.513))
+    // Curved intrados, a recessed back and concentric mouldings. The
+    // framing stones run through to the wall on each side of the seat.
+    const P=(q,k,d)=>[x-k*cos(q*PI),y+1.272+k*.734*sin(q*PI),z+d]
+    const profile=[[.673,-.003,umber],[.67,.477,brown],[.695,.523,s],
+      [.726,.547,grey],[.751,.544,umber],[.776,.512,s],[.915,.459,warm],[.961,.41,grey],[.951,-.012]]
+    for(let j=0;j<profile.length-1;j++){
+      const [a,d,m]=profile[j],[b,e]=profile[j+1]
+      grid(m,14,1,(u,v)=>P(u,mix(a,b,v),mix(d,e,v)),1.947,.093)
+    }
+    grid(umber,14,1,(u,v)=>P(u,v*.691,.001),2.092,.669)
+    for(let j=0;j<9;j++){
+      const [a,b,c]=P((j+.5)/9,.796,.481)
+      leaf(s,a,b,c,.117,.132,.061,PI*((j+.5)/9-.5),4,3)
     }
     box(s,x,y+1.904,z+.18,.895,.244,.702,.789,.649)
     pinnacle(x,y+2.019,z+.177,.357,.931)

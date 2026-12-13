@@ -2,8 +2,12 @@
 // (the apsidal end). The wooden minaret sits on the south-west turret.
 import {atelier,PI,sin,cos,abs,max,min,mix,tau,sqrt} from './carving.js'
 
-export function build({mat}){
+import {fittings} from './fittings.js'
+
+export function build({mat,variant}){
+ const first=variant==='istanbul-537',church=first||variant==='istanbul-562'
  const {material,grid,face,box,rect,lathe,local,around,orb,rod,rnd,flower,finish}=atelier(mat,562)
+ const {pull,rosette}=fittings(grid,orb)
  const brick=material('stone',2.14),rock=material('ashlar',2.6),stone=material('marble',1.89)
  const sheet=material('bronze',2.17),wood=material('wood',2.27),gold=material('gold',1.12)(0xebbf72)
  const dark=material('plain',1)(0x202322),frame=stone(0xd5ba99),veal=stone(0x9c7e67)
@@ -24,11 +28,10 @@ export function build({mat}){
        box(bronze,X,Y,z+.051,r*.838,H*.34,.048)
        box(timber,X,Y,z+.078,r*.749,H*.307,.061)
        for(const k of [-1,1])for(const l of [-1,1])orb(gold,X+k*.392*r,Y+l*H*.16,z+.083,.039,.038,.026,6,3)
-       flower(bronze,X,Y,z+.141,r*.28,8,PI/8)
+       rosette(bronze,gold,X,Y,z+.101,r*.28,8,PI/8)
      }
      const X=x+s*.22
-     orb(gold,X,1.93,z+.214,.092)
-     grid(bronze,21,7,(u,v)=>[X+(.132+.021*cos(v*tau))*cos(u*tau),1.81+(.132+.021*cos(v*tau))*sin(u*tau),z+.256+.021*sin(v*tau)],.83,.134)
+     pull(bronze,gold,X,1.93,z+.086,.125)
    }
    for(const [w,d,m] of [[.13,.08,veal],[.09,.17,frame],[.22,.14,stone(0xc6b294)],[.117,.21,frame]]){
      for(const s of [-1,1])box(m,x+s*(r+.5*w),(y+.45)/2,z+.5*d,w,y-.45,d)
@@ -64,49 +67,175 @@ export function build({mat}){
    }
    for(let Y=b+t;Y<y+r;Y+=t)rect(bars,x,Y,z+.023,2*sqrt(max(0,r*r-max(0,Y-y)**2)),.058)
  }
+ // Rolled ribs follow meridians of the roof. The folded edges of the
+ // sheets lie on the same spherical surface and meet at the ribs.
  function cap(R,y,H,half=false,count=48,stretch=1){
-   // Nearly spherical shell, raised standing seams and staggered sheet joints.
    const A=(R*R+H*H)/(2*H),a=Math.acos((A-H)/A),span=half?PI:tau
-   for(let i=0;i<count;i++){
-     const section=half?18:32,shade=.927+rnd()*.089
-     for(let j=0;j<section;j++){
-       grid(sheet(0x8e979f,shade*(.967+rnd()*.056)),7,3,(u,v)=>{
-         const t=(i+u)*span/count,F=(1-(j+v)/section)*a
-         const q=F,B=A+.033*(u===0||u===1)+.011*(v===0||v===1)
-         return [B*sin(q)*sin(t-span*.5),y+H-A+B*cos(q),B*sin(q)*cos(t-span*.5)*stretch]
-       },span*R/count,H*1.72/section)
-     }
+   const length=a*A,rows=Math.ceil(length/1.313),arc=span/count
+   function point(t,q,h=0,tone=1){
+     const d=(A+h)*sin(q)
+     return [d*sin(t),y+H-A+(A+h)*cos(q),d*cos(t)*stretch,tone]
    }
+   for(let i=0;i<count;i++){
+     const start=i*arc-span*.5,shade=.935+rnd()*.092
+     for(let row=0;row<rows;row++){
+       const value=shade*(.934+rnd()*.111)
+       grid(sheet(0x959ba0,value),4,6,(u,v,j,k)=>{
+         const q=(1-(row+(k===5?.985:v))/rows)*a
+         const h=k===0||k===6?.016:k===5?.004:.005+.0016*sin((i+row+j)*2.04)
+         return point(start+u*arc,q,h,(k===5?.81:k===0?1.057:1)-.057*abs(2*u-1))
+       },arc*A*sin((1-(row+.5)/rows)*a),length/rows,i*.873,row*length/rows)
+     }
+     // Stop the rolls just before the crown, where a continuous lead
+     // flashing takes over. Reduce their size as the sheets narrow.
+     const cut=half?.276:.536
+     grid(sheet(0x78848b,shade),6,rows*4,(u,v)=>{
+       const q=mix(a+.004/A,cut/A,v)
+       const d=A*sin(q)
+       const scale=min(1,d*arc/.173)
+       const t=PI*u
+       return point(start-.036*cos(t)*scale/d,q,.012+.042*sin(t)*scale,.824+.281*sin(t))
+     },.13,length)
+   }
+   const stop=half?.319:.591
+   grid(lead,count,5,(u,v)=>point((u-.5)*span,(1-v)*stop/A,.058),stop*span,stop)
+   grid(seam,count*3,4,(u,v)=>point((u-.5)*span,a+.045*cos(PI*v)/A,.061*sin(PI*v)),span*R,.134)
+ }
+ function cross(y){
+   lathe(gold,0,0,[[.427,y-.063],[.444,y+.131],[.304,y+.205],[.118,y+.382],[.101,y+.571]],56)
+   orb(gold,0,y+.49,0,.161,.144,.161,28,16)
+   box(gold,0,y+1.61,0,.131,2.149,.126)
+   box(gold,0,y+1.937,0,1.466,.131,.129)
+   for(const s of [-1,1])box(gold,s*.714,y+1.937,0,.076,.176,.154)
+   box(gold,0,y+2.663,0,.176,.074,.154)
+   orb(gold,0,y+1.937,0,.129,.129,.123,24,12)
  }
  function dome(){
    const R=16.667
-   lathe(pink,0,0,[[R+.12,32],[R+.12,41.1],[R+.298,41.19],[R+.298,41.36],[R,41.57],[R,45.84],[R+.29,45.93,lead],[R+.29,46.08,lead],[R,46.14]],160)
+   // The twenty Byzantine feet refer to the difference at the crown.
+   // The split between the height of the ring and the curvature of the
+   // vault is a reconstruction. The earlier profile is deliberately low.
+   const crown=first?49.76:56,ring=first?44.06:46.1
+   const spring=first?42.867:44.639
+   const top=ring-1.571
+   lathe(pink,0,0,[[R+.12,32],[R+.12,39.69],
+     [R+.498,39.73],[R+1.758,40.633,light],[R+1.852,40.704],[R+1.852,40.847,lead],[R+.298,41.19],[R+.298,41.36],[R,41.57],[R,ring-.26],[R+.29,ring-.17,lead],[R+.29,ring-.02,lead],[R,ring+.04]],160)
    around(40,()=>{
-     lightBay(0,41.74,44.639,R+.027,.634,4,true)
+     lightBay(0,41.74,spring,R+.027,first?.548:.634,4,true)
      local(PI/40,0,0,0,()=>{
-       box(red,0,42.679,R+.663,1.08,3.612,2.19,.853,2.19)
-       box(frame,0,44.546,R+.792,.96,.17,2.35)
-       box(pink,0,45.325,R+.514,.884,1.45,1.723,.802,.674)
-       box(lead,0,46.11,R+.516,.95,.196,.874)
-       for(let j=0;j<3;j++)rect(light,0,41.258+j*1.15,R+1.768,.873,.159)
+       box(red,0,(40.873+top)/2,R+.663,1.08,top-40.873,2.19,.853,2.19)
+       box(frame,0,top+.017,R+.792,.96,.17,2.35)
+       box(pink,0,ring-.775,R+.514,.884,1.45,1.723,.802,.674)
+       box(lead,0,ring+.01,R+.516,.95,.196,.874)
+       for(let h=41.258;h<top;h+=1.15)rect(light,0,h,R+1.768,.873,.159)
      })
    })
-   cap(R,46.1,9.9,false,120,.992)
-   lathe(gold,0,0,[[.547,55.94],[.6,56.134],[.303,56.376],[.158,56.778],[.173,57.056],[.056,57.17],[0,57.576]],28)
-   orb(gold,0,56.919,0,.317,.318,.317,24,12)
+   cap(R,ring,crown-ring,false,120,.992)
+   if(church)cross(crown)
+   else{
+     lathe(gold,0,0,[[.547,55.94],[.6,56.134],[.303,56.376],[.158,56.778],[.173,57.056],[.056,57.17],[0,57.576]],36)
+     orb(gold,0,56.919,0,.317,.318,.317,32,18)
+   }
  }
  dome()
  box(red,0,18.977,0,32.93,37.954,33.611)
+ box(lead,0,37.971,0,33.013,.069,33.743)
+ // Each plane of the hip is clad separately. Inside a pan the uphill
+ // extent is clipped to both mitres. End every raised fold at a hip or
+ // ridge roll, including those on the short ends of very long roofs.
  function eaves(x,z,y,w,d,t=1){
    box(light,x,y-.41,z,w+.18,.32,d+.18)
    box(burnt,x,y-.176,z,w+.51,.135,d+.51)
-   box(seam,x,y,z,w+.733,.223,d+.733)
-   box(lead,x,y+t*.5,z,w+.696,t,d+.696,max(.1,w-d*.98),.06)
-   const n=Math.floor(w/.82)
-   for(let j=0;j<n;j++)for(const k of [-1,1]){
-     const X=(j-(n-1)/2)*.82
-     rod(seam,[x+X,y+.156,z+k*(d*.498+.19)],[x+X,y+max(.114,min(1,(w/2-abs(X))/(d*.49)))*t+.026,z+k*max(0,d*.495-w*.5+abs(X))],.026,.025,4)
+   box(seam,x,y-.02,z,w+.645,.182,d+.645)
+   box(lead,x,y+.061,z,w+.736,.063,d+.736)
+   const W=w/2+.362,D=d/2+.362,H=min(W,D)
+   const L=Math.hypot(H,t),pitch=t/H
+   local(0,x,y+.091,z,()=>{
+     around(4,i=>{
+       const A=i%2?D:W,B=i%2?W:D
+       const end=X=>min(H,A-abs(X))
+       const point=(X,s,h=0,k=1)=>[X,s*pitch+h,B-s,k]
+       const n=Math.max(1,Math.round(2*A/.839))
+       const rails=Array.from({length:n+1},(_,j)=>mix(-A,A,j/n))
+       const rows=Math.ceil(L/1.425)
+       for(let j=0;j<n;j++){
+         const a=rails[j],b=rails[j+1],shade=.958+.091*rnd()
+         const cuts=[a,...new Set([H-A,A-H].filter(X=>X>a+.001&&X<b-.001)),b]
+         for(let k=1;k<cuts.length;k++){
+           const u=cuts[k-1],v=cuts[k]
+           for(let l=0;l<rows;l++){
+             const foot=H*l/rows,head=H*(l+1)/rows
+             const X=max(u,foot-A),Y=min(v,A-foot)
+             if(X>=Y-.0004)continue
+             // Where the head also meets the hip, cut the sheet there.
+             const breaks=[X,...[head-A,A-head].filter((p,j)=>p>X+.001&&p<Y-.001&&(!j||head!==A)),Y]
+             const pan=sheet(0x959ba0,shade*(.948+.091*rnd()))
+             for(let k=1;k<breaks.length;k++){
+               const p=breaks[k-1],q=breaks[k]
+               if(q-p<.0001)continue
+               const r=min(head,end(p)),s=min(head,end(q))
+               const left=point(p,foot,.005),right=point(q,foot,.005)
+               const high=(X,S)=>point(X,S,.005,S>=head-.0001?.932:1)
+               face(pan,left,right,high(q,s),high(p,r),p,foot)
+               if(l&&min(r,s)>foot+.016)face(seam,point(p,foot,.006),point(q,foot,.006),point(q,foot+.014,.009),point(p,foot+.014,.009),p,foot)
+             }
+           }
+         }
+         if(j)rod(sheet(0x758189,shade),point(a,0,.017),point(a,end(a),.017),.029,.029,7)
+       }
+       rod(sheet(0x899298),point(-A,0,.004),point(A,0,.004),.031,.031,7)
+       rod(sheet(0x818c94),point(A,0,.006),point(A-H,H,.006),.064,.058,10)
+       if(i<2&&A-H>.001)rod(sheet(0x818c94),point(H-A,H,.003),point(A-H,H,.003),.071,.071,10)
+     })
+   })
+ }
+ // A brick slope over the medieval counterforts. Its sides meet in
+ // horizontal beds and its lead cap follows the actual pitch.
+ function ramp(x,width,z0,z1,high,low){
+   const depth=z1-z0,rise=high-low,run=Math.hypot(depth,rise)
+   const n=Math.ceil(rise/.143),d=width/2
+   const wall=rock(0xc78268)
+   const foot=low-1.64
+   for(const s of [-1,1]){
+     const X=x+s*d
+     const side=(m,a,b,c,d,u,v)=>s>0?face(m,b,a,d,c,u,v):face(m,a,b,c,d,u,v)
+     side(wall,[X,foot,z0],[X,foot,z1],[X,low,z1],[X,high,z0])
+     // Show thin, offset brick courses on the sloping return. Avoid
+     // stretching a square texture across a triangular face.
+     for(let i=0;i<n;i++){
+       const y=mix(low,high,i/n),h=mix(low,high,(i+1)/n)
+       const a=mix(z1,z0,i/n),b=mix(z1,z0,(i+1)/n)
+       for(let z=z0-(i%2)*.19;z<a;z+=.381){
+         const far=min(z+.375,a),farTop=min(z+.375,b),near=max(z,z0)
+         if(near>=far-.002)continue
+         const x0=X+s*.007
+         side(brick(0xbc785c,.86+.265*rnd()),[x0,y+.004,near],[x0,y+.004,far],
+           [x0,h-.004,max(near,farTop)],[x0,h-.004,near],near,y)
+       }
+     }
    }
+   rect(wall,x,(foot+low)/2,z1,width,low-foot)
+   face(wall,[x+d,foot,z0],[x-d,foot,z0],[x-d,high,z0],[x+d,high,z0])
+   const g=d+.094
+   const p=(X,s,h=0)=>[x+X,mix(low,high,s)+h,mix(z1,z0,s)]
+   const count=Math.ceil(width/.783),rows=Math.ceil(run/1.321)
+   for(let i=0;i<count;i++){
+     const a=mix(-g,g,i/count),b=mix(-g,g,(i+1)/count)
+     for(let j=0;j<rows;j++){
+       const r=j/rows,t=(j+1)/rows
+       face(sheet(0x949ca1,.917+.134*rnd()),p(a,r,.043),p(b,r,.043),p(b,t,.043),p(a,t,.043),a,r*run)
+       if(j)rod(sheet(0x7f8a91),p(a,r,.048),p(b,r,.048),.009,.009,5)
+     }
+     if(i)rod(sheet(0x7b868d),p(a,0,.05),p(a,1,.05),.034,.034,7)
+   }
+   for(const s of [-1,1]){
+     face(seam,p(s*g,0,-.108),p(s*g,1,-.108),p(s*g,1,.046),p(s*g,0,.046))
+     face(seam,p(s*g,1,.046),p(s*g,1,-.108),p(s*g,0,-.108),p(s*g,0,.046))
+     rod(lead,p(s*g,0,.043),p(s*g,1,.043),.048,.048,8)
+   }
+   for(const t of [0,1])face(seam,p(-g,t,-.104),p(g,t,-.104),p(g,t,.05),p(-g,t,.05))
+   rod(lead,p(-g,0,.037),p(g,0,.037),.062,.062,10)
+   box(lead,x,low-.144,z1,g*2+.049,.077,.132)
  }
  function tower(x,z){
    box(warm(),x,21.89,z,6.16,43.78,6.46)
@@ -146,7 +275,7 @@ export function build({mat}){
    for(let i=-2;i<=2;i++)lightBay(i*4.367,30.913,36.649-2.039*abs(i),17.123,1.569,7,true)
    box(frame,0,30.394,17.35,26.628,.214,.675)
    for(let i=-4;i<=4;i++){
-     if(abs(i)===2)continue
+     if(!church&&abs(i)===2)continue
      const X=i*7.94
      local(0,X,0,34.75,()=>{
        for(let j=-1;j<=1;j++){
@@ -165,19 +294,19 @@ export function build({mat}){
    }
    for(const s of [-1,1]){
      tower(18.673*s,18.69)
+     if(church)continue
      // Medieval thrust blocks. Later Ottoman props are excluded.
      for(let j=0;j<2;j++){
        const x=s*(15.27+5.931*j),Y=27.614+j*1.61
        box(warm(),x,Y/2,29.431,5.8,Y,15.973,5.182,15.032)
        for(let k=0;k<13;k++)box(k%2?base:light,x,.955+k*2.03,29.431,5.937-k*.044,.221,16.112-k*.073)
        eaves(x,29.431,Y,5.218,15.164,1.42)
-       rod(red,[x,Y+.103,29],[x,36.498,19.116],1.876,2.032,4,true)
-       rod(lead,[x,Y+1.49,30.599],[x,38.52,20.52],.219,.257,6)
+       ramp(x,3.784,20.279,34.095,38.74,Y+1.601)
        lightBay(x,20.31,22.871,37.184,.47,3)
      }
    }
  }
- function halfDome(x,z,y,R,H,small){
+ function halfDome(x,z,y,R,H,small,extension=0){
    local(0,x,0,z,()=>{
      lathe(small?red:warm(),0,0,[[R,19.372],[R,y-.492],[R+.119,y-.406,light],[R+.119,y-.271],[R+.293,y-.258,lead],[R+.293,y],[R,y+.045]],64,-PI/2,PI/2)
      cap(R,y,H,true,small?24:52)
@@ -192,6 +321,20 @@ export function build({mat}){
        const a=angle*(1-2*u)
        return [(radius+.038)*sin(a),y+H-radius+(radius+.038)*cos(a),v*.115-.049]
      },2*R,.115)
+     if(extension){
+       // Carry the apse roof back into the great eastern half-dome.
+       // Its rear edge would otherwise hang above the sanctuary roof.
+       const n=32
+       const vault=(t,z,d=0)=>[sin(t)*(radius+d),y+H-radius+cos(t)*(radius+d),z]
+       box(red,0,(y+19.372)/2,-extension*.5,R*2,y-19.372,extension)
+       for(let i=0;i<n;i++){
+         const a=angle*(2*i/n-1),b=angle*(2*(i+1)/n-1)
+         grid(sheet(0x959ba0,.906+.153*rnd()),4,3,(u,v)=>vault(mix(a,b,u),-extension*v),radius*(b-a),extension,i*.741,0)
+         rod(sheet(0x7c898f),vault(a,.03,.024),vault(a,-extension,.024),.03,.03,7)
+       }
+       for(let j=1;j<extension/1.261;j++)
+         grid(seam,104,1,(u,v)=>vault((2*u-1)*angle,-1.261*j-.028*v,.006),2*radius*angle,.028)
+     }
      const n=small?5:11
      for(let i=0;i<n;i++)local(((i+.5)/n-.5)*PI,0,0,0,()=>{
        lightBay(0,y-(small?2.339:3.401),y-1.581,R+.051,small?.446:.688,3)
@@ -239,7 +382,7 @@ export function build({mat}){
      }
      for(let i=-2;i<=2;i++)for(let j=-1;j<=1;j++)lightBay(i*7.724+j*2.114,13.301,18.495,44.023,.652)
    }else {
-     halfDome(0,34.778,26.524,8.704,7.366,true)
+     halfDome(0,34.778,26.524,8.704,7.366,true,7.99)
      const R=8.855,d=PI/6
      lathe(pink,0,34.778,[[R,0],[R,23.361],[R-.06,24.841]],6,-PI/2,PI/2)
      local(0,0,0,34.778,()=>{
@@ -251,6 +394,7 @@ export function build({mat}){
      })
      for(let i=-3;i<=3;i++)if(abs(i)>=2)lightBay(i*4.743,13.745,18.519,36.844,.935)
    }
+   if(church)return
    for(const s of [-1,1]){
      const X=14.01*s,Y=16.77
      if(front)for(let j=0;j<49;j++){
@@ -264,8 +408,7 @@ export function build({mat}){
      for(let i=0;i<8;i++)box(pink,X,1.221+i*2.072,front?45.88:36.418,3.607,.377,front?10.252-i*.113:7.297-i*.054)
      eaves(X,front?45.88:36.418,Y,3.317,front?9.296:6.82,.867)
      if(front){
-       rod(pink,[X,17.308,48.372],[X,23.136,42.241],1.073,1.158,4,true)
-       rod(seam,[X,18.365,49.26],[X,24.03,43.023],.095,.095,5)
+       ramp(X,2.22,42.526,48.593,24.413,17.816)
      }
    }
  }
@@ -283,7 +426,7 @@ export function build({mat}){
    lathe(warm(),0,0,[[2.372,29.841],[2.372,31.948],[2.508,32.092],[2.467,32.227],[2.255,32.241,lead],[2.327,32.411,lead],[1.669,33.226,lead],[.966,33.646,lead],[0,33.878]],16)
    around(8,()=>lightBay(0,30.777,31.248,2.384,.216,2))
  })
- local(0,11.91,-7,34.872,()=>{
+ if(!church)local(0,11.91,-7,34.872,()=>{
    lathe(timber,0,0,[[1.786,39.684],[1.786,40.633],[1.325,41.157],[1.152,41.477],[1.023,50.98],[1.242,51.247],[1.935,51.86],[2.04,51.939],[2.04,52.151],[.892,52.151],[.892,55.814],[1.205,55.861,lead],[.11,59.91,gold],[.108,60.163],[.001,60.522]],20)
    orb(gold,0,60.167,0,.183)
    for(const y of [41.417,44.073,47.241,50.648])lathe(bronze,0,0,[[1.136,y-.088],[1.226,y-.053],[1.225,y+.051],[1.061,y+.108]],20)
@@ -307,7 +450,7 @@ export function build({mat}){
  // The 1493 storm illustration suggests a second minaret. Represent it
  // in brick on a buttress at the apse end. Neither attribution nor the
  // survival of fifteenth-century material in this corner is certain.
- local(0,34.44,0,-36.05,()=>{
+ if(!church)local(0,34.44,0,-36.05,()=>{
    box(base,0,7.422,0,7.842,14.844,7.644,7.24,7.174)
    for(let j=0;j<12;j++)box(j%2?burnt:pink,0,.781+j*1.209,0,7.962-j*.052,.271,7.733-j*.04)
    box(light,0,15.139,0,7.543,.807,7.43,7.667,7.553)

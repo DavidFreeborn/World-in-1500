@@ -36,7 +36,6 @@ export function build({mat}){
   // camera comes too close to the joints on the steep upper courses.
   const core=stone(0x857b73)
   const finishCoat=plaster(0xb1a590)
-  const lip=plaster(0x908574)
   function stonework(y0,y1,rad,upper){
     const centre=(y0+y1)/2
     const bed=(a,y,d=0)=>polar(a,y,rad(y)+d)
@@ -109,9 +108,10 @@ export function build({mat}){
     // Marshall identified patches of the thick levelling coat on the
     // masonry. Clip an independent sheet across many courses and close
     // its eroded edge against the stones. No pencil-straight block edges.
-    const nc=426,nr=upper?80:32
+    const nc=504,nr=upper?106:36
     function vertex(i,j){
-      const a=i*tau/nc,y=mix(y0,y1,j/nr),[x,,z]=bed(a,y)
+      const a=(i+.238*hash(i%nc,j))*tau/nc
+      const y=mix(y0,y1,clamp((j+.236*hash(j,i%nc))/nr)),[x,,z]=bed(a,y)
       const q=x*.782-z*.477,t=z*.713+.463*x
       const soft=field(t*.287+y*.114,q*.338+y*.36)
       const grain=field(t*1.627-.551*y,q*1.39+.781*y)
@@ -119,30 +119,50 @@ export function build({mat}){
       const h=(upper?.56:.725)-soft-erosion+Math.max(0,1.118-Math.min(j,nr-j)*.21)
       return {a,y,grain,h}
     }
-    const volume=v=>[...bed(v.a,v.y,.059+.023*clamp(-v.h*3)+.0071*v.grain),.924+.076*v.grain+.056*clamp(-v.h*5)]
-    const rim=v=>bed(v.a,v.y,-.012)
+    // Clip triangles, rather than ambiguous four-sided cells, against
+    // the worn margin. Shared intersections meet the same undulating bead.
+    // The edge tapers into the joint bed beneath the sandstone.
+    const skin=(v,thickness,tone)=>[...bed(v.a,v.y,thickness),tone]
+    const volume=v=>{
+      const t=smooth(clamp(-v.h*4.65))
+      return skin(v,-.029+.105*t+.008*v.grain,.86+.094*v.grain+.123*t)
+    }
+    function crossing(p,q){
+      const s=p.h/(p.h-q.h)
+      return {a:mix(p.a,q.a,s),y:mix(p.y,q.y,s),grain:mix(p.grain,q.grain,s),h:0}
+    }
+    const smoothCoat=new Map()
+    function coat(a,b,c){
+      if(a.h>=0&&b.h>=0&&c.h>=0)return
+      const poly=[]
+      for(const [p,q] of [[a,b],[b,c],[c,a]]){
+        if(p.h<0)poly.push(p)
+        if((p.h<0)!==(q.h<0))poly.push(crossing(p,q))
+      }
+      const verts=poly.map(volume)
+      const {p,indices,colour,uv}=finishCoat.data
+      const refs=[]
+      for(let k=0;k<poly.length;k++){
+        const [x,y,z,t]=verts[k],m=finishCoat.c
+        const key=Math.round(poly[k].a*1e6)*1e8+Math.round(y*1e6)
+        if(!smoothCoat.has(key)){
+          smoothCoat.set(key,p.length/3)
+          p.push(x,y,z)
+          uv.push(poly[k].a*rad(centre),y*1.1)
+          colour.push(m.r*t,m.g*t,m.b*t)
+        }
+        refs.push(smoothCoat.get(key))
+      }
+      indices.push(refs[0],refs[1],refs[2])
+      if(poly.length===4)indices.push(refs[0],refs[2],refs[3])
+    }
     let row=Array.from({length:nc+1},(_,i)=>vertex(i,0))
     for(let j=1;j<=nr;j++){
       const next=Array.from({length:nc+1},(_,i)=>vertex(i,j))
       for(let i=0;i<nc;i++){
-        const cell=[row[i],row[i+1],next[i+1],next[i]]
-        if(cell.every(p=>p.h>=0))continue
-        const poly=[]
-        for(let k=0;k<4;k++){
-          const p=cell[k],q=cell[(k+1)%4]
-          if(p.h<0)poly.push(p)
-          if((p.h<0)!==(q.h<0)){
-            const u=p.h/(p.h-q.h)
-            const m={a:mix(p.a,q.a,u),y:mix(p.y,q.y,u),grain:mix(p.grain,q.grain,u),h:0}
-            poly.push(m)
-          }
-        }
-        const points=poly.map(volume)
-        for(let k=1;k<poly.length-1;k++)face(finishCoat,points[0],points[k],points[k+1],null,.291*i,.136*j)
-        for(let k=0;k<poly.length;k++){
-          const l=(k+1)%poly.length
-          if(poly[k].h===0&&poly[l].h===0)face(lip,points[l],points[k],rim(poly[k]),rim(poly[l]))
-        }
+        const a=row[i],b=row[i+1],c=next[i+1],d=next[i]
+        if((i+j)%2){coat(a,b,c);coat(a,c,d)}
+        else{coat(b,c,d);coat(b,d,a)}
       }
       row=next
     }
@@ -274,52 +294,132 @@ export function build({mat}){
   // South torana. Four lions share a single block. The locks of the
   // mane are carved into the chest, with a staggered scallop on each row.
   function lions(x){
-    local(0,x,3.74,0,()=>{
-      lathe(buff,0,0,[[.36,-.082],[.49,.01],[.516,.047],[.499,.068],[.48,.075],[.48,.252],[.517,.263],[.517,.291],[.478,.307],[0,.307]],40)
-      around(18,i=>{
-        const points=[[-.075,.069],[-.058,.19],[0,.242],[.058,.19],[.075,.069],[0,.117]]
-        boss(i%2?pink:buff,points.reverse(),.474,.049)
-        boss(pale,[[-.029,.141],[0,.096],[.029,.141],[0,.223]],.494,.038)
+    // Shape a complete stone section through the jaw, nose and brows.
+    // The height and projection of each successive contour control the
+    // profile from below, where the open jaws are particularly clear.
+    function shape(m,rings,n,detail=(p)=>p){
+      grid(m,n,rings.length-1,(u,v,i,j)=>{
+        const a=u*tau,[h,half,z,d]=rings[j]
+        return detail([half*sin(a),h,z+d*cos(a)],sin(a),cos(a),h,j)
+      },.87,rings.at(-1)[0]-rings[0][0])
+    }
+    const head=[
+      [1.17,.008,.329,.023],[1.188,.103,.345,.132],
+      [1.211,.132,.391,.158],[1.235,.143,.407,.17],
+      [1.26,.146,.406,.178],[1.277,.148,.397,.177],
+      [1.283,.145,.365,.123],[1.299,.144,.344,.102],
+      [1.323,.145,.341,.105],[1.334,.146,.362,.124],
+      [1.341,.149,.382,.176],[1.352,.153,.401,.199],
+      [1.37,.155,.416,.212],[1.396,.158,.414,.214],
+      [1.418,.168,.394,.189],[1.435,.168,.391,.165],
+      [1.455,.167,.377,.16],[1.47,.169,.368,.157],
+      [1.49,.174,.37,.174],[1.512,.164,.376,.184],
+      [1.535,.142,.374,.169],[1.554,.115,.351,.126],
+      [1.569,.061,.339,.077],[1.579,.004,.334,.005]
+    ]
+    function lionFace(){
+      const seed=2*rnd()
+      shape(buff,head,72,([x,h,z],u,v,y,i)=>{
+        const w=Math.max(0,v),side=abs(u)
+        const shell=(p,size)=>Math.exp(-(((p-y)/size)**2))
+        const snout=shell(1.384,.049)*w
+        const eyelid=shell(1.462,.021)*Math.exp(-(((side-.523)/.235)**2))*w
+        const jaw=shell(1.285,.061)*Math.exp(-(((side-.722)/.24)**2))*w
+        const chips=.0024*sin(69*x+27*y+seed)+.0023*sin(145*z-64*y+seed)
+        const opening=i>5&&i<10
+        const bridge=.045*shell(1.465,.061)*w**16
+        const cheek=.058*snout*(1-w**31)*w**2
+        const notch=.021*shell(1.33,.042)*w**25
+        const flare=.021*shell(1.327,.04)*side**4
+        const under=(i>=5&&i<=10?.056*side**5:0)+.011*shell(1.256,.044)*w
+        return [x*(1+.071*snout)+Math.sign(x)*flare,
+          y+chips*.63+.029*jaw+.042*shell(1.263,.041)+.032*shell(1.34,.042)*side**4+notch*.58-.017*snout,
+          z+bridge-.009*eyelid+cheek+chips+under,
+          opening?.238:.984+chips*12-.252*eyelid]
       })
-      lathe(pink,0,0,[[.345,.283],[.343,.58],[.398,.781],[.368,1.198],[.32,1.503],[.448,1.596],[.472,1.61],[.477,1.645],[.392,1.789]],32)
+      for(const k of [-1,1]){
+        rod(pink,[k*.082,1.359,.539],[k*.08,1.315+.006*sin(seed*4+k),.543],.018,.008,14)
+        const brow=t=>[k*(.009+.148*t),1.485+.031*sin(PI*t)-.033*t,.548-.164*t**2.91+.012*sin(t*PI)]
+        tendril(buff,brow,22,.022)
+        // Low relief of the almond socket, paired lids and round pupil.
+        const eye=(a,t)=>{
+          const x=.079+.04*cos(a)*t,y=1.452+.018*sin(a)*t+.0025*sin(seed+k)
+          return [k*x,y,.59-.55*x-.381*(x-.07)**2+.005*cos(a)*sin(a)-.016*t]
+        }
+        grid(buff,24,9,(u,v)=>{
+          const a=-k*tau*u
+          const q=eye(a,1.28*v)
+          q[2]+=.007*cos(PI*4*v)-.036*v**9
+          return [...q,.782+.194*cos(PI*4*v)]
+        },.181,.05)
+        grid(buff,20,4,(u,v)=>{
+          const a=k*tau*u
+          return [k*(.079+.008*sin(a)*v),1.452+.007*cos(a)*v+.0025*sin(seed+k),.555-.017*v,.66+.221*v]
+        },.061,.011)
+        grid(buff,28,9,(u,t)=>{
+          const a=k*u*tau,w=1-t
+          return [k*(.136+.045*w*cos(a)+.019*w*sin(a)),1.52+.044*w*sin(a),
+           .383+.048*sin(t*PI*.957)**.88+.013*cos(a)+.007*cos(t*16),.986-.42*t**3]
+        },.276,.11)
+        // The parallel grooves under each nostril curve into the lip.
+        for(let i=0;i<5;i++)tendril(buff,t=>{
+          const q=.011*i+.046*t
+          return [k*(.006+q),1.397-.042*t-.002*i,.654+.022*sin(t*PI)-.018*t-.053*(q/.102)**2]
+        },8,.008)
+        tendril(pink,t=>[k*(.009+.04*t),1.405-.011*sin(PI*t),.66-.016*t],10,.009)
+      }
+      shape(buff,[[1.37,.01,.62,.015],[1.389,.034,.636,.017],[1.407,.043,.627,.033],[1.431,.03,.597,.028],[1.465,.023,.561,.021],[1.489,.027,.556,.023],[1.499,.032,.533,.02]],24)
+    }
+    local(0,x,3.74,0,()=>{
+      lathe(buff,0,0,[[.36,-.082],[.49,.01],[.516,.047],[.499,.068],[.48,.075],[.48,.252],[.517,.263],[.517,.291],[.478,.307],[0,.307]],56)
+      around(16,i=>{
+        for(const k of [-1,1]){
+          leaf(0,.077,.479,k*.081,.145,.033)
+          tendril(buff,t=>[k*(.011+.074*sin(1.39*t)),.077+.16*t,.478-.006*t],12,.012)
+        }
+        if(i%2)leaf(0,.088,.481,.012,.153,.036)
+        else{
+          orb(buff,0,.15,.482,.054,.042,.02,9,5)
+          tendril(buff,t=>[.033*cos(t*PI),.141+.071*t,.496],9,.014)
+          leaf(-.015,.193,.493,-.059,.01,.015)
+        }
+      })
+      lathe(buff,0,0,[[.297,.283],[.287,.58],[.323,.781],[.279,1.198],[.273,1.503],[.315,1.581],[.345,1.598],[.356,1.678]],32)
       around(4,()=>{
         for(const s of [-1,1]){
-          const leg=[[.31,.138,.374,.066],[.377,.137,.338,.074],[.492,.141,.332,.066],[.752,.142,.333,.105],[.922,.129,.309,.121],[1.029,.121,.267,.079]]
-          grid(buff,12,5,(u,v,i,j)=>{
-            const [h,x,z,r]=leg[j]
-            return [x*s+r*sin(tau*u),h,z+r*cos(tau*u)]
+          const leg=[[.301,.132,.372,.081],[.354,.133,.349,.086],[.421,.132,.334,.069],[.542,.137,.327,.074],[.69,.138,.329,.089],[.831,.131,.326,.118],[.905,.121,.288,.122]]
+          grid(buff,32,6,(u,v,i,j)=>{
+            const [h,x,z,r]=leg[j],a=tau*u
+            const groove=.017*sin(7*a)*Math.max(0,cos(a))**3*(1-v)**9
+            return [x*s+(r+groove)*sin(a),h,z+(r+groove)*cos(a)+.025*(1-v)**8]
           },.55,.72)
-          orb(buff,.138*s,.353,.397,.091,.058,.111,11,6)
-          for(let j=-1;j<=1;j++)orb(buff,.138*s+.05*j,.339,.472-.013*abs(j),.028,.039,.052,7,4)
         }
-        const mane=[[.75,.182,.158],[.824,.257,.216],[.937,.295,.258],[1.038,.282,.231],[1.18,.213,.161],[1.31,.189,.134],[1.425,.163,.123]]
-        grid(buff,52,32,(u,v)=>{
-          const h=.75+.675*v
-          const k=Math.max(0,mane.findIndex(line=>line[0]>=h)-1)
-          const lo=mane[k],hi=mane[k+1],t=clamp((h-lo[0])/(hi[0]-lo[0]))
-          const a=tau*u
-          const wave=PI*2*10*v+1.74*cos(13*a)
-          const lock=.56*cos(26*a)+.774*sin(wave)-.34*sin(wave*2)
-          const d=.013*lock
-          return [(mix(lo[1],hi[1],t)+d)*sin(a),h,.244+(mix(lo[2],hi[2],t)+d)*cos(a),.943+.135*lock]
-        },1.35,.69)
-        orb(buff,0,1.369,.337,.198,.187,.197,17,11)
-        for(const k of [-1,1]){
-          orb(buff,.155*k,1.502,.372,.062,.065,.043,10,6)
-          orb(pink,.154*k,1.507,.395,.043,.046,.023,10,6)
-          orb(buff,.091*k,1.36,.458,.104,.121,.083,11,7)
-          rod(buff,[.027*k,1.437,.502],[.136*k,1.423,.468],.041,.024,8)
-          orb(pink,.083*k,1.39,.532,.046,.017,.013,9,5)
-          orb(buff,.083*k,1.391,.536,.032,.009,.01,8,5)
-          orb(buff,.061*k,1.318,.544,.081,.055,.078,12,6)
+        const section=[[.73,.181,.151],[.795,.244,.206],[.869,.279,.24],[.957,.272,.225],[1.123,.214,.166],[1.261,.179,.134],[1.426,.167,.128]]
+        function chest(a,h,d=0){
+          const k=Math.max(0,section.findIndex(row=>row[0]>=h)-1)
+          const lo=section[k],hi=section[k+1],t=clamp((h-lo[0])/(hi[0]-lo[0]))
+          return [(mix(lo[1],hi[1],t)+d)*sin(a),h,.245+(mix(lo[2],hi[2],t)+d)*cos(a)]
         }
-        orb(pink,0,1.273,.524,.106,.041,.093,12,5)
-        orb(buff,0,1.233,.533,.107,.053,.087,12,5)
-        orb(buff,0,1.374,.534,.055,.09,.061,10,5)
-        orb(pink,0,1.352,.586,.056,.034,.036,10,5)
-        for(const s of [-1,1])orb(grey,.027*s,1.354,.613,.013,.009,.009,7,4)
+        grid(buff,48,19,(u,v)=>chest(u*tau,.73+.691*v),1.35,.69)
+        // Carved locks sweep outwards from the throat. Each ends in a
+        // rounded, furrowed tip which overlaps the row immediately below.
+        for(let j=0;j<9;j++){
+          for(let i=-6;i<=6;i++){
+            const a=(i+(j%2)*.5)*.243,h=.813+j*.061
+            const shift=.183*sin(a*1.46)+.047
+            grid(buff,9,7,(u,v)=>{
+              const width=.149*(.312+.688*sin(v*2.43)**.423)
+              const angle=a+(2*u-1)*width-shift*v
+              const y=h+v*.097+.018*(1-sin(PI*u))*(1-v)-.082*cos(angle)
+              const lobe=sin(PI*u)**.69*(1-.734*sin(PI*u)**12)
+              const d=-.005+.034*lobe*sin(PI*v)**.491
+              return [...chest(angle,Math.max(.732,y),d),.822+.197*lobe]
+            },.079,.124)
+          }
+        }
+        lionFace()
       },PI/4)
-      around(12,()=>boss(buff,[[-.079,1.571],[0,1.47],[.079,1.571],[0,1.62]],.375,.06))
+      around(12,()=>leaf(0,1.479,.27,.071,.173,.062))
     })
   }
   // Rounded relief cut on a recessed field. The motif set takes its

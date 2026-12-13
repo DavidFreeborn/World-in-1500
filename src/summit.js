@@ -1,3 +1,4 @@
+import {seat} from './terrace.js'
 import * as T from 'three'
 import {random} from './models/masonry.js'
 
@@ -6,7 +7,7 @@ import {random} from './models/masonry.js'
 export async function summit({own,texture}){
  const [reed,bump,daub,grain]=await Promise.all([texture('meadow'),texture('meadow',true),texture('rough_plaster_03'),texture('wood')])
  const rand=random(15421),group=new T.Group()
- group.position.set(13,30.12,-38)
+ group.position.fromArray(seat)
  group.visible=false
  const add=(geometry,m)=>{
     const obj=new T.Mesh(own(geometry),m)
@@ -33,7 +34,7 @@ export async function summit({own,texture}){
      }
    }
  }
- const wall=batch({map:daub,color:0xffdeaf})
+ const wall=batch({map:daub,color:0xffe8cc,normalMap:await texture('rough_plaster_03',true)})
  function plaster(a,b,c,d,bottom,top){
    const length=Math.hypot(c-a,d-b),n=Math.ceil(length*2)
    const point=(k,y,t)=>[a+(c-a)*k/n+t*(d-b)/length,y,b+(d-b)*k/n-t*(c-a)/length]
@@ -50,8 +51,8 @@ export async function summit({own,texture}){
  plaster(15,-6,-15,-6,-1.3,4.14)
  for(const s of [-1,1])plaster(15*s,6,15*s,-6,-1.3,4.14)
  wall.finish()
- const floor=add(new T.BoxGeometry(30.8,.82,12.77),own(new T.MeshStandardMaterial({color:0x805e3c,roughness:1})))
- floor.position.y=-.35
+ const floor=add(new T.BoxGeometry(29.97,.82,11.99),own(new T.MeshStandardMaterial({color:0x805e3c,roughness:1})))
+ floor.position.y=-.39
  const dark=own(new T.MeshLambertMaterial({color:0x1b1109}))
  add(new T.BoxGeometry(29.4,3.8,10.5),dark).position.y=1.88
  const posts=[],q=new T.Quaternion(),axis=new T.Vector3(0,1,0)
@@ -70,12 +71,18 @@ export async function summit({own,texture}){
    }
    for(let i=-5;i<=5;i++)post([s*15,-.86,i],[s*15.06,4.25,i+.08],.11,0x835a38)
    for(const y of [.32,3.43]){
-     post([-15.3,y,6.14*s],[15.3,y,6.14*s],.075,0x654024)
+     if(s===1&&y<1){
+       for(const k of [-1,1])post([15.28*k,y,6.14],[1.04*k,y,6.14],.075,0x654024)
+     }else post([-15.3,y,6.14*s],[15.3,y,6.14*s],.075,0x654024)
      post([15.12*s,y,-6.22],[15.12*s,y,6.22],.075,0x654024)
    }
-   post([s*1.05,.01,6.15],[s*1.05,2.61,6.15],.123,0x70482a)
+   post([s*1.05,-.18,6.15],[s*1.05,2.61,6.15],.123,0x70482a)
  }
  post([-1.27,2.53,6.17],[1.27,2.53,6.17],.138,0x8b5f33)
+ for(const k of [-1,1])for(let i=-2;i<=2;i++){
+   const y=2.52+i*.034
+   post([k*.9,y-.025,6.282],[k*1.2,y+.021,6.282],.019,0xc6995a)
+ }
  post([0,-1,12],[.03,8.67,12.02],.295,0x84522c)
  // Incomplete screen on three sides. Its height and construction are inferred.
  for(let i=-92;i<=92;i++){
@@ -91,7 +98,7 @@ export async function summit({own,texture}){
    for(const s of [-1,1])post([17.07*s,y,-8.65],[17.07*s,y,7.23],.048,0x624127)
  }
  // Overlap bundles on four sloping planes. Unequal tips break the eaves.
- const roof=batch({color:0xe4bf86,map:reed,normalMap:bump,normalScale:new T.Vector2(1.25,1.25)})
+ const roof=batch({color:0xbca489,map:reed,normalMap:bump,normalScale:new T.Vector2(1.25,1.25)})
  const ends=batch({color:0xba945e,map:reed})
  for(const s of [-1,1])for(const hip of [false,true]){
    const tip=8.65,half=hip?7.31:16.48,n=hip?97:218
@@ -122,7 +129,7 @@ export async function summit({own,texture}){
  for(let i=-2;i<=2;i++)post([-8.97,10.47-.06*Math.abs(i),.11*i],[8.96,10.48-.06*Math.abs(i),.11*i],.123,0x926438)
  for(let i=-8;i<=8;i++)for(const s of [-1,1])post([i,10.08,.64*s],[i,10.84,-.25*s],.049,0x533c2b)
  const wood=own(new T.MeshStandardMaterial({map:grain,roughness:1}))
- const timbers=own(new T.InstancedMesh(own(new T.CylinderGeometry(.88,1,1,14)),wood,posts.length))
+ const timbers=own(new T.InstancedMesh(own(new T.CylinderGeometry(.88,1,1,22)),wood,posts.length))
  posts.forEach(([matrix,color],i)=>{timbers.setMatrixAt(i,matrix);timbers.setColorAt(i,color)})
  timbers.castShadow=timbers.receiveShadow=true
  group.add(timbers)

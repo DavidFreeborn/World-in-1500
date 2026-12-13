@@ -3,7 +3,7 @@
 import {atelier,PI,mix,sin,cos,sqrt,abs,polar,tau,round} from './carving.js'
 
 export function build({mat}){
-  const {material,rnd,around,grid,face,lathe,box,finish}=atelier(mat,397)
+  const {material,rnd,around,grid,face,facedBlock,lathe,box,finish}=atelier(mat,397)
   const silk=material('stone',3.2),arch=silk(0x945c31),buff=silk(0xd59b5e)
   const earth=silk(0xb88958),mortar=silk(0xa3774d),shadow=silk(0x3e261e)
   const plank=material('wood',1.8),cypress=plank(0x875535),iron=material('bronze',1)(0x554137)
@@ -13,20 +13,28 @@ export function build({mat}){
   const ang=A-Math.asin(offset/r)
   function brick(y){
     const stain=.044*(sin(y*.67)+sin(y*1.21))+Math.min(.05,y*.03)
-    return silk([0xd09c60,0xd3a363,0xc88b52,0xd19a58,0xc5935c,0xc79455][Math.floor(rnd()*6)],.903+rnd()*.15+stain)
+    return silk([0xc89d75,0xd4ab81,0xc39671,0xd0a075,0xc59d7a,0xc19a78][Math.floor(rnd()*6)],.927+rnd()*.132+stain)
   }
   function stack(get,low,high,len,n,course,colour=brick){
     const p=(t,y,dr=0)=>get(t,y,dr)
-    grid(mortar,n,1,(u,v)=>p(u,mix(low,high,v),-.014),len,high-low)
+    grid(mortar,n,1,(u,v)=>p(u,mix(low,high,v),-.008),len,high-low)
     const m=round((high-low)/course)
     for(let i=0;i<m;i++){
       const y=mix(low,high,i/m)+.002,h=mix(low,high,(i+1)/m)-.002
       let a=0
       while(a<.9999){
-        let b=a+((i%2&&a===0)||rnd()<.115?.176:.355)/len
+        let b=a+((i%2&&a===0)||rnd()<.115?.176:.355)*(.868+.264*rnd())/len
         if(b>1-.137/len)b=1
-        const u=a+.00135/len,v=b-.00135/len,d=rnd()*.005
-        face(colour(y),p(u,y,d),p(v,y,d),p(v,h,d),p(u,h,d),a*len,y)
+        const u=a+.0016/len,v=b-.0016/len,d=rnd()*.007
+        const m=colour(y)
+        const pad=.002+.005*rnd()
+        const vertices=[[u,y],[v,y],[v,h],[u,h]]
+        const inner=vertices.map(([s,t])=>p(s,t,-.009))
+        const lip=vertices.map(([s,t])=>{
+          const chip=rnd()**6*.014
+          return p(s+(s===u?1:-1)*(pad+chip)/len,t+(t===y?1:-1)*(pad+chip),d+.0014*rnd())
+        })
+        facedBlock(m,inner,lip,(v-u)*len,h-y,a*len,y)
         a=b
       }
     }

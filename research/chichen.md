@@ -29,7 +29,9 @@ The model uses 91 steps on each face. Agustín Peña Castillo recounts how [the 
 
 The 3D view shows the two columns at the temple entrance with their heads, tongues and raised tails. [Scott McAvoy and colleagues, table 1 and figures 2, 5 and 6](https://doi.org/10.15184/aqy.2025.10223) matched displaced fragments to the surviving stone. Their measurements give each column a diameter of about 0.70 m and a height of about 2.5 m. A reconstructed head projects in front of the shaft and a curled tail forms the capital.
 
-The model shows a simplified version of this arrangement on both columns. The two heads at the foot of the stair are separate sculptures. Their carving is also simplified. The date when fragments of the upper columns broke away is unknown.
+The spiral on the cheek of the displaced head matches a carving on the eastern column. The model restores this detail on both columns. The date when the fragments broke away is unknown.
+
+The two heads at the foot of the stair are separate sculptures. The lower jaws, heavy brows and broad coils on the cheeks follow a [photograph taken beside the stairs](https://commons.wikimedia.org/wiki/File:Head_of_serpent_column.jpg). The shape of the lips, the worn edges of the teeth and the depth of the eye sockets are estimates.
 
 ## Plaster and colour
 

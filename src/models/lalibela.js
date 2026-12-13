@@ -135,14 +135,24 @@ function facade(W,i){
       [w/2,v-h/2,v+h/2,depth-.024,col],
       [w/2-.019,v-h/2+.021,v+h/2-.018,depth,edge]],col,.116)
   }
-  // Raised fillets following the pointed arches, leaves and volutes.
-  function bead(track,r,col=edge,k=7){
-    W.grid(k,track.length-1,(u,v)=>{
+  // A low relief cut from the face of the wall. A single profile sweeps
+  // from the recessed field over the rounded lip and the narrow inner rib.
+  function bead(track,r,col=edge,mitre=false){
+    const profile=[[1,-.37],[.944,.22],[.831,.64],[.653,.824],[.46,.758],
+      [.294,.711],[.178,.874],[0,.946]]
+    W.grid(14,track.length-1,(u,v)=>{
       const j=round(v*(track.length-1)),p=track[j]
       const a=track[max(0,j-1)],b=track[min(track.length-1,j+1)]
       const L=hypot(b[0]-a[0],b[1]-a[1])||1
-      const D=r*cos(u*tau)/L
-      return P(p[0]-(b[1]-a[1])*D,p[1]+(b[0]-a[0])*D,p[2]+r*sin(u*tau))
+      const i=round(u*14),[w,h]=profile[min(i,14-i)]
+      const width=r*(p[3]??1)
+      const d=w*(i>7?-1:1)*width
+      let t=(b[1]-a[1])/L,n=(b[0]-a[0])/L
+      // Both halves of the arch meet on a vertical cut at the apex.
+      if(mitre&&j===track.length-1){t=0;n=1/n}
+      const point=P(p[0]-d*t,p[1]+d*n,p[2]+width*h)
+      point.push(.854+.154*(h+.25))
+      return point
     },col,abs(dx)>.5?2:0)
   }
   function blank(y0,y1,w,bottom,top){
@@ -214,7 +224,7 @@ function upper(F){
   const width=v=>.367*(1-v**1.75)*(1-.21*v)
   const rise=v=>mix(spring,peak,v)+.029*sin(tau*v)
   const list=[[.367,base],[.367,spring]]
-  for(let j=1;j<=13;j++)list.push([width(j/13),rise(j/13)])
+  for(let j=1;j<=27;j++)list.push([width(j/27),rise(j/27)])
   for(const s of signs){
     for(let i=1;i<list.length;i++){
       const [a,y]=list[i-1],[b,h]=list[i]
@@ -226,48 +236,81 @@ function upper(F){
     boss(.36*s,9.326,.339,.157,.093,rim,-.217)
     boss(.715*s,9.337,.569,.122,.042,rim,-.034)
     for(let k=0;k<2;k++){
-      const d=.081+k*.095,track=[]
-      for(let j=0;j<=14;j++){
-        const t=j/14
-        track.push([s*(width(t)+d*(1-t**3)),rise(t)+t*d,-.017])
+      const d=.078+k*.097,track=[]
+      for(let j=0;j<=36;j++){
+        const t=j/36
+        track.push([s*(width(t)+d*(1-t**3)),rise(t)+t*d,-.023])
       }
-      bead(track,k?.026:.041,k?edge:rim)
-      boss((.357+d)*s,(base+spring)/2,.056,spring-base,.028+k*.008,stone,-.036)
+      const r=k?.038:.048
+      bead(track,r,k?edge:rim,true)
+      const foot=[]
+      for(let j=0;j<=21;j++)foot.push([s*(.367+d),mix(base-.017,spring-.042,j/21),-.021])
+      bead(foot,r,k?edge:stone)
     }
-    // Paired scrolls and narrow leaf shapes, read from the 1885 drawing
-    // and close photographs of the surviving carved heads.
-    for(const [cx,cy,start,dx,spiral] of [[.376,10.213,1.221,-1,-1],[.857,10.271,1.293,1,1]]){
-      const t=[]
-      for(let i=0;i<=22;i++){
-        const u=i/22,r=.026+.105*(1-u),a=start+spiral*1.126*tau*u
-        t.push([s*(cx+dx*r*cos(a)),cy+r*sin(a),-.011])
+    // Start each scroll in the stem. Following the tangent at each branch
+    // keeps the curl continuous, even under a raking view from below.
+    function shoot(start,curves,r,tone){
+      const track=[]
+      let a=start
+      for(const [b,c,d,n] of curves){
+        for(let i=track.length?1:0;i<=n;i++){
+          const t=i/n,f=1-t
+          const Y=j=>f**3*a[j]+3*f*f*t*b[j]+3*t*t*f*c[j]+t**3*d[j]
+          track.push([s*Y(0),10+Y(1),-.023,mix(a[2],d[2],smooth(t))])
+        }
+        a=d
       }
-      bead(t,.028,edge,6)
+      bead(track,r,tone)
     }
-    const stalk=[]
-    for(let i=0;i<=22;i++){
-      const u=i/22
-      const y=10.166+.185*sin(min(1,u*1.65)*PI)+.169*u**4
-      stalk.push([s*.925*u,y,.001])
+    shoot([0,.115,1.02],[
+      [[.119,.242],[.194,.361],[.333,.355,1.10],21],
+      [[.508,.347],[.567,.173],[.702,.173,1],23],
+      [[.862,.173],[.979,.211],[.946,.324,.95],19],
+      [[.911,.454],[.738,.408],[.757,.295,.914],18],
+      [[.765,.24],[.843,.232],[.859,.283,1.13],12],
+      [[.866,.309],[.85,.322],[.832,.317,0],8]
+    ],.039,edge)
+    shoot([.481,.302,1],[
+      [[.37,.403],[.196,.245],[.287,.151,1.09],21],
+      [[.366,.065],[.481,.179],[.409,.23,.943],17],
+      [[.372,.256],[.336,.216],[.361,.2,0],9]
+    ],.031,rim)
+    // The folded leaf emerges below the return of the scroll.
+    for(const f of signs){
+      const a=.551
+      shoot([a,.233,1],[
+        [[a+.056+f*.051,.148+f*.035],[.619+f*.061,.071+f*.038],[.725,.05,.05],20]
+      ],.024,edge)
     }
-    bead(stalk,.032,edge)
-    bead(stalk.map(([x,y])=>[x,y+.055,-.008]),.021,stone,6)
-    for(const f of signs)bead(Array.from({length:9},(_,i)=>{
-      const t=i/8
-      return [s*(.561+.14*t+.037*f*sin(PI*t)),10.244-.171*t+.031*f*sin(PI*t),-.012]
-    }),.022,edge,5)
   }
   rect(-1.019,1.019,peak,10.532,pr,stone)
-  rect(-.026,.026,10.344,10.396,.037,edge)
+  // The four flaring arms share their inside corners. Follow the curved
+  // returns through the bevel and fold them into the bed of the carving.
+  const centre=10.35
+  rect(-.031,.031,centre-.031,centre+.031,.038,edge)
   for(let k=0;k<4;k++){
     const a=k*PI*.5
-    const pt=(u,r,d=.037)=>[u*cos(a)-r*sin(a),10.37+u*sin(a)+r*cos(a),d]
-    const p=[[-.026,.026],[.026,.026],[.087,.134],[-.087,.134]]
-    q(...p.map(a=>pt(...a)),edge)
-    for(let i=1;i<4;i++){
-      const l=p[i],r=p[(i+1)%4]
-      q(pt(...l,-.04),pt(...r,-.04),pt(...r),pt(...l),rim)
+    const pt=(u,r,d)=>[u*cos(a)-r*sin(a),centre+u*sin(a)+r*cos(a),d]
+    const layers=[
+      [.064,.104,.157,-.05],[.054,.096,.15,.005],
+      [.049,.086,.142,.023],[.043,.078,.135,.029],
+      [.037,.067,.126,.028],[.031,.059,.118,.038]
+    ]
+    let last
+    for(const [core,w,h,z] of layers){
+      const edgeAt=(i,sign)=>{
+        const t=i/5
+        return pt(sign*mix(core,w,t*t),mix(core,h,t),z)
+      }
+      const points=[]
+      for(let i=0;i<=5;i++)points.push(edgeAt(i,1))
+      for(let i=5;i>=0;i--)points.push(edgeAt(i,-1))
+      if(last)for(let i=1;i<points.length;i++){
+        q(last[i-1],last[i],points[i],points[i-1],z<.02?rim:edge,.042)
+      }
+      last=points
     }
+    for(let i=0;i<5;i++)q(last[11-i],last[i],last[i+1],last[10-i],edge,.046)
   }
 }
 

@@ -1,9 +1,11 @@
+import {fittings} from './fittings.js'
 // Pelkhor Chode, Gyantse. +z faces the principal approach.
 // First-storey plan after Ricca and Lo Bue, reproduced by Shengnan Dong.
 import {atelier,PI,tau,abs,round,cos,sin,mix,atan2,hypot,polar} from './carving.js'
 
 export function build({mat}){
   const {material,rnd,face,grid,box,rect,boss,flower,orb,lathe,rod,local,around,finish}=atelier(mat,1431)
+  const {pull,rosette}=fittings(grid,orb)
   const plaster=material('plaster',3.67),wood=material('wood',1.26),stone=material('stone',1.72)
   const metal=material('gold',1.1,{roughness:.37,metalness:.67})
   const gilt=metal(0xe6b55d),patina=metal(0xa26f38),edge=metal(0xf3cb6c)
@@ -87,8 +89,17 @@ export function build({mat}){
       box(black,k*(a+.111),.118,.088,.256,.236,.156)
       for(let j=0;j<7;j++)fret(ochre,k*(a+.108),(.179+.103*j)*h,.127,.034)
       const x=k*w*.146,y=h*.445
-      orb(patina,x,y,.109,.079,.079,.025,10,4)
-      grid(gilt,10,4,(u,v)=>[x+(.059+.009*cos(v*tau))*sin(u*tau),y-.043+(.059+.009*cos(v*tau))*cos(u*tau),.146+.009*sin(v*tau)],.32,.057)
+      pull(gilt,patina,x,y,.115,.06,principal?1:0)
+      if(principal){
+        for(const Y of [.139,.451,.771]){
+          for(let i=0;i<4;i++){
+            const X=k*(i+.5)*a*.25
+            orb(gilt,X,Y*h,.12,.023,.023,.019,10,5)
+          }
+          box(patina,k*a*.508,Y*h,.1,a*.961,.046,.021)
+        }
+        box(ochre,k*(a+.049),.48*h,.14,.039,h*.763,.024)
+      }
     }
     box(clay,0,h*.887,.071,w+.5,.103,.149)
     box(teal,0,h*.943,.107,w+.581,.128,.231)
@@ -99,7 +110,7 @@ export function build({mat}){
       for(const k of signs){
         const x=k*(a+.368)
         box(lapis,x,h*.464,.133,.218,h*.924,.225)
-        for(let j=0;j<4;j++)flower(ochre,x,h*(.17+.213*j),.25,.104,6)
+        for(let j=0;j<4;j++)rosette(ochre,gilt,x,h*(.179+.188*j),.249,.094,6)
         for(const d of [0,.799,.888])box(clay,x,h*(d+.044),.112,.362,.127,.363)
         box(teal,x,h*.966,.128,.318,.154,.475,.568,.596)
       }
@@ -128,8 +139,15 @@ export function build({mat}){
       rod(ash,[x,.576,len+.061],[x,h+.576,.02],.28,.28,4,true)
       box(cream,x,.49,len,.694,.98,.696)
       box(white,x,1.037,len,.794,.118,.822)
-      box(red,x,1.133,len,.623,.091,.654)
-      orb(white,x,1.291,len,.219,.224,.219)
+      box(cream,x,1.112,len,.674,.059,.68,.626,.631)
+      box(red,x,1.149,len,.613,.064,.622,.595,.604)
+      lathe(ash,x,len,[[.23,1.173],[.242,1.184],[.231,1.197],[.202,1.215],[.188,1.243],[.177,1.251],[.001,1.253]],48)
+      // Slightly uneven limewashed finial, rounded into a short foot.
+      grid(white,56,30,(u,v)=>{
+        const a=u*tau,b=v*PI-PI*.5
+        const d=.22*cos(b)*(1+.006*sin(5*a+2*b)+.004*cos(9*a-b))
+        return [x+d*sin(a),1.376+.223*sin(b),len+d*cos(a)]
+      },1.409,.702)
     }
   }
   shell(27.57,[[0,0,ash],[.251,0,white],[.35,-.079,cream],[2.329,-.29,ash],[2.415,-.21,white],[2.513,-.131,red],[2.627,-.124,white],[2.742,-.013,cream],[2.861,-.013]],paving)

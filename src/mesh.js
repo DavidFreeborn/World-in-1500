@@ -4,8 +4,56 @@ import * as T from 'three'
 import {stones,shelf} from './ground.js'
 import {url,imageFor,readMesh,readImage,getFile,resident,cacheModel} from './assets.js'
 
-const normalPower={bark:1.22,granite:.84,cutstone:.77,fired:.94,enamel:.39,earthwork:1.01,jerusalem:.62,coral:.94,marble:.22,stone:.67,wood:.44,plaster:.38,ashlar:.96,delhi:.78,gold:.55}
-const styleFor=id=>['chichen','giza','tonga','lalibela','lalibela-court','gao','raqchi','gonbad','trowulan'].includes(id)?id:'base'
+// A horizontal stone bed persists round a batter and across the edges of
+// UV islands. Only a vertical return receives course joints. Use finite
+// joint width in metres and fade the relief before it goes sub-pixel.
+const bedding=`
+  vec2 wall=vec2(faceNormal.x>faceNormal.z?atMetres.z:atMetres.x,atMetres.y);
+  float noiseEdge=(pocket-.5)*.005+(reliefH-.5)*.003;
+  float courseY=(wall.y+noiseEdge)/.267;
+  float row=floor(courseY);
+  vec2 coursing=slip(vec2(row,.2));
+  float span=.46+.32*coursing.y;
+  float courseX=(wall.x+noiseEdge+.86*coursing.x)/span;
+  float stone=floor(courseX);
+  vec2 variationStone=slip(vec2(stone,row));
+  float edge=min(abs(fract(courseX+.5)-.5)*span,abs(fract(courseY+.5)-.5)*.267);
+  float filterWidth=max(.00065,footprint*.64);
+  float inside=1.-smoothstep(.004-filterWidth,.004+filterWidth,edge);
+  float onWall=(1.-smoothstep(.13,.65,faceNormal.y))*(1.-smoothstep(.014,.073,footprint));
+  float joint=onWall*inside;
+  diffuseColor.rgb*=1.+onWall*(variationStone.x-.5)*.1;
+  diffuseColor.rgb*=mix(vec3(1.),vec3(.67,.62,.55)*(.9+.24*grain),joint);
+  gritH-=joint*1.42;
+`
+const ceramic=`
+  // Grain in the glaze and a fine network of crazing in sheltered areas.
+  vec2 glazePlane=mineralPlane*58.+vec2(.22*grain,.13*freckles);
+  vec2 lattice=floor(glazePlane),betweenTiles=fract(glazePlane);
+  float nearest=4.,second=4.;
+  if(footprint<.006){
+    for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
+      vec2 corner=vec2(float(x),float(y));
+      vec2 spread=corner+slip(lattice+corner)*.84+.08-betweenTiles;
+      float d2=dot(spread,spread);
+      second=min(second,max(nearest,d2));
+      nearest=min(nearest,d2);
+    }
+  }
+  float crack=(1.-smoothstep(.001,.0056,footprint))*(1.-smoothstep(.001,.042,second-nearest));
+  crack*=smoothstep(.36,.57,sediment*.5+grain*.5);
+  diffuseColor.rgb*=1.-crack*.25;
+  gritH-=crack*.34;
+  float bake=.39*freckles+.32*grain+.29*sediment;
+  float bloom=smoothstep(.48,.68,bake);
+  float flecksGlass=texture2D(detailHeight,axisU*5.42).r;
+  float oxide=smoothstep(.66,.91,flecksGlass)*fine;
+  diffuseColor.rgb*=mix(vec3(.78,.86,.83),vec3(1.16,1.07,1.08),bloom);
+  diffuseColor.rgb*=1.-.63*oxide;
+  gritH+=fine*(.42*(flecksGlass-.5)-.62*oxide)+.49*(sediment-.47);
+`
+const normalPower={timurid:.95,song:1.16,bark:1.22,granite:.84,cutstone:.77,fired:.94,enamel:.39,earthwork:1.01,jerusalem:.62,coral:.94,marble:.22,stone:.67,wood:.44,plaster:.38,ashlar:.96,delhi:.78,gold:.55}
+const styleFor=id=>['chichen','giza','tonga','lalibela','lalibela-court','gao','raqchi','gonbad','trowulan','nanmadol'].includes(id)?id:'base'
 // Fade accumulated dirt up from the ground. Mineral patina is continuous across
 // blocks and uses object metres, independent of the stone or carving UVs.
 function weather(m,map,micro,strength,frequency,id,kind,retention){
@@ -13,10 +61,11 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
  const coat=id==='chichen'&&['ashlar','stone','plaster'].includes(kind)
  const ornament=kind==='plaster'
  const rock=kind==='ashlar'
- const gloss=['tile','bronze','gold','marble'].includes(kind)
- const finish=kind==='delhi'?'inscription':kind==='wood'?'wood':gloss?'polished':mineral?'mineral':'base'
+ const glazed=['tile','timurid','song'].includes(kind)
+ const gloss=['timurid','song','tile','bronze','gold','marble'].includes(kind)
+ const finish=glazed?'glazed':rock?'coursed':kind==='delhi'?'inscription':kind==='wood'?'wood':gloss?'polished':mineral?'mineral':'base'
  // Programs depend on shader source, not the colour or roughness of a site.
- m.customProgramCacheKey=()=> 'weather'+styleFor(id)+(styleFor(id)!=='base'?kind:finish+(mineral?'stone':''))
+ m.customProgramCacheKey=()=> 'weather'+styleFor(id)+(rock?'ashlar':'')+(styleFor(id)!=='base'?kind:finish+(mineral?'stone':''))
  m.onBeforeCompile=s=>{
    s.uniforms.patina={value:map}
    s.uniforms.detailHeight={value:micro}
@@ -35,7 +84,7 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
      s[target]=s[target].replace('varying vec3 vViewPosition;','centroid varying vec3 vViewPosition;')
    }
    s.vertexShader='centroid varying vec3 atMetres;\n'+s.vertexShader.replace('#include <begin_vertex>',
-     '#include <begin_vertex>\n atMetres=position;')
+     '#include <begin_vertex>\n #ifdef USE_INSTANCING\n atMetres=(instanceMatrix * vec4(position,1.)).xyz;\n#else\n atMetres=position;\n#endif\n')
    s.fragmentShader=stones+(id==='lalibela-court'?shelf:'')+'\nuniform sampler2D patina; uniform sampler2D detailHeight; uniform float amplitude; uniform float rockAge; uniform float retention; uniform float wear; uniform float invLength; centroid varying vec3 atMetres;\n'+s.fragmentShader.replace('#include <map_fragment>',`
      vec3 local=atMetres*invLength;
      vec2 pair=(mat3(.8,.19,.47,.06,1.,.11,.47,-.3,.94)*local).xy;
@@ -74,6 +123,8 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
      float gritH=(reliefH-.5)*fine+.33*(freckles-.5)*(1.-smoothstep(.019,.12,footprint));
      diffuseColor.rgb*=1.+gritH*min(.88,amplitude*790.);
 
+     ${rock?bedding:''}
+     ${glazed?ceramic:''}
      ${id==='giza'&&mineral?`
        // Irregular sediment bands span several blocks, while the pits and
        // vein fragments stay tied to the individual face of each stone.
@@ -147,6 +198,14 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
      float pits=texture2D(patina,vec2(local.z-local.x,local.y+.18*local.x)*10.82).r;
      float fleck=smoothstep(.24,.46,grit*.4+pits*.6);
      diffuseColor.rgb*=1.+wear*((grit-.5)*.19+.14*(pits-.5)-.14*(1.-fleck));
+     ${id==='nanmadol'&&mineral?`
+       // Broken, pale crusts on the faces exposed above the tide line.
+       float spray=patchwork(patina,mineralPlane*4.12+vec2(.18*grain,.075*runoff)).r;
+       float spore=smoothstep(.579,.642,spray*.41+freckles*.15+pocket*.23+grit*.21);
+       float crust=spore*smoothstep(.48,1.87,atMetres.y+.29*streak);
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.43,.441,.358)*(.7+.63*grain),.57*crust);
+       gritH+=.39*fine*crust;
+     `:''}
      ${id==='raqchi'&&kind==='wood'?`
        // Stalks run down each pitch. Finer fibres fade below the size
        // of a pixel, leaving the modelled bundles and their ragged tips.
@@ -163,6 +222,17 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
        vec2 bed=vec2(atMetres.x+atMetres.z,atMetres.y*2.6);
        float kiln=texture2D(patina,bed*.62+.09*erosion).r;
        diffuseColor.rgb*=mix(vec3(.8,.72,.66),vec3(1.13,1.18,1.2),kiln);
+       vec2 brickPlane=mineralPlane+vec2(0.,.021*erosion);
+       float firing=patchwork(patina,brickPlane*vec2(1.71,2.75)+.019*grain).r;
+       float flake=smoothstep(.45,.61,firing*.36+erosion*.3+reliefH*.26+.08*grain);
+       float mineralGrain=texture2D(detailHeight,brickPlane*2.83+.014*grain).r;
+       float salts=smoothstep(.49,.66,grain*.27+pocket*.34+.23*kiln+.16*freckles);
+       float speckle=fine*smoothstep(.58,.8,grit*.35+pits*.13+mineralGrain*.52);
+       diffuseColor.rgb*=mix(vec3(.78,.731,.66),vec3(1.13,1.11,1.05),flake)*(.82+.43*firing);
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.556,.445,.319),salts*.355);
+       diffuseColor.rgb*=1.-.53*speckle;
+       gritH+=fine*(.71*(mineralGrain-.5)-.55*speckle)+.17*(flake-.5);
+
      `:''}
      ${id.startsWith('lalibela')&&kind==='stone'?lalibelaStone:''}
      ${id==='lalibela-court'?`
@@ -229,6 +299,7 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity,prepared)
    }))
  }
  async function finishBatch(id,part,small){
+   if(id.startsWith('istanbul-'))id='istanbul'
    const {kind,opts}=part
    if(small)return own(new T.MeshStandardMaterial({vertexColors:true,roughness:kind==='bronze'?.51:.87,
       metalness:kind==='bronze'?.37:0,...opts}))
@@ -266,7 +337,7 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity,prepared)
      const parts=await (prepared?.take(id)??readMesh((scale?'scale/':'models/')+id+'.bin',signal))
      signal.throwIfAborted()
      items=parts.map(geometry)
-     if(store&&cacheModel(store,id,items))items.forEach(x=>live.delete(x.geometry))
+     if(store&&!id.startsWith('istanbul-')&&cacheModel(store,id,items))items.forEach(x=>live.delete(x.geometry))
    }
    const group=new T.Group()
    group.name=id

@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {atelier} from './carving.js'
+import {relief} from './relief.js'
 import {quarry,random} from './masonry.js'
 
 // The east elevation is +z. The lower, much wider, terrace forms the datum.
@@ -47,7 +49,7 @@ export function build({mat}){
      const pt=(u,v,e)=>[centre+u,y+v,z-v*rake+e]
      const front=outline.map(([u,v])=>pt(u*(1-joint/a),v*(1-joint/b),depth+age()*.003))
      const back=outline.map(([u,v])=>pt(u,v,-.006))
-     const uv=[age()*8,age()*8]
+     const uv=[Math.floor(age()*12)*.5,Math.floor(age()*12)*.5]
      tone.set(c??stone()).lerp(new T.Color(0xcbbb9d),c ? .13 : .52)
      const bri=.855+.127*age()+.058*Math.sin(x*1.03+y*.55)
      q.tint(tone,bri,...uv)
@@ -125,66 +127,141 @@ export function build({mat}){
    if(!side)box(x,10.005,5.255,w+.085,.289,1.445,0x89674b,'wood')
    else box(side*48.27,10.005,0,1.46,.289,w+.085,0x89674b,'wood')
  }
- // Each mask is assembled from separate stones. The nose projects beyond
- // the rectangular eye surrounds and the smaller stones of the jaw.
+ // A five-piece stack along each corner. The eye surrounds, squared
+ // scrolls and lower jaw lie on a different plane from the hooked nose.
+ const art=atelier(mat,1712),stonework=art.material('stone',1.77)
+ let direction=0
  function mask(x,y,z,k=1){
-   const b=(u,v,w,h,t,c)=>block(x+u*k,y+v*k,z+.052,w*k,h*k,t*k,c)
-   b(0,0,.73,.69,.146,sand)
-   for(const s of [-1,1]){
-     b(.18*s,.154,.295,.168,.227,pale)
-     b(.18*s,.139,.135,.071,.257,russet)
-     b(.303*s,-.049,.104,.173,.244,honey)
-     b(.168*s,-.157,.157,.107,.196,pale)
-     b(.118*s,-.251,.105,.09,.2,honey)
-   }
-   b(0,.051,.146,.35,.337,grey)
-   b(0,-.096,.18,.174,.488,sand)
-   b(0,-.205,.192,.128,.534,stone())
+   art.local(direction*Math.PI/2,0,0,0,()=>art.local(0,x,y,z,()=>{
+     const detail=direction===0,seed=age()*30
+     const {line,boss,ring,carve}=relief(art.grid,stonework(stone()),0,0,0,.758*k,.741*k,
+       detail?39:18,detail?36:17,.143,seed)
+     for(const s of [-1,1]){
+       boss(s*.165,.092,.166,.214,.144,.022,0,3.4)
+       boss(.369*s,.26,.089,.168,.151,.04,0,4.8)
+       line([[s*.061,.27],[s*.165,.294],[s*.236,.259],[s*.297,.18]],.035,.183,.044)
+       ring(.153*s,.117,.108,.077,.184,.038,.027)
+       boss(s*.163,.101,.052,.046,.172,.033)
+       line([[s*.29,.32],[s*.407,.32],[s*.402,.232],[s*.364,.226]],.027,.188,.03)
+       line([[s*.086,-.064],[s*.222,-.104],[s*.267,-.201],[s*.269,-.255]],.038,.158,.053)
+       boss(s*.335,-.156,.109,.193,.123,.054,0,4.7)
+       ring(s*.337,-.135,.068,.091,.169,.03,.026)
+       boss(s*.342,-.128,.03,.041,.162,.026)
+       line([[s*.426,-.294],[s*.346,-.298],[s*.331,-.364],[s*.383,-.369]],.022,.156,.047)
+       line([[s*.28,-.245],[s*.157,-.287],[0,-.251]],.041,.164,.046)
+       for(let i=0;i<3;i++)boss(s*(.042+i*.069),-.307,.03,.058,.154,.037,0,3.6)
+       line([[0,-.377],[s*.112,-.364],[s*.264,-.396]],.038,.131,.042)
+     }
+     boss(0,.257,.066,.14,.183,.047,0,3)
+     for(let j=-1;j<=1;j++)line([[j*.031,.374],[j*.035,.428]],.023,.189,.067)
+     carve(.0048,-.164)
+     // The projecting block turns out and up. Some tips are worn short.
+     const broken=age()>.81
+     const n=detail?15:9,h=detail?15:8
+     art.grid(stonework(age()>.34?0xd4c5ac:0xc4b79c),n,h,(u,t)=>{
+       const a=t*Math.PI*(broken?.763:1.186),f=2*Math.PI*u
+       const r=(.089-.014*t)*(1+.115*Math.sin(f*4+.76*a))*(1-t**18)
+       const x=r*Math.cos(f)*(1+.08*Math.sin(12*t+3*f)),dy=-.129*Math.sin(a)+.053
+       const z=.168+.12*(1-Math.cos(a))
+       return [x*k,dy*k+r*Math.sin(a)*Math.sin(f),z+r*Math.cos(a)*Math.sin(f),
+         .974+.071*Math.sin(5*a+seed)-.082*Math.sin(3*f)]
+     },.49,.52)
+   }))
  }
  // The meanders alternate orientation on either side of the central line.
  function spiral(x,y,z,s,v,k=1){
+   // The meander sits on its own recessed bed in front of the lattice.
+   block(x,y,z+.043,1.658*k,1.655*k,.126,0xab9c89)
    const p=[[-.73,.77],[.77,.77],[.77,-.78],[-.77,-.78],[-.77,.396],[.388,.396],[.388,-.395],[-.386,-.395],[-.386,.014],[.073,.014]]
    for(let i=1;i<p.length;i++){
      const [a,b]=p[i-1],[A,B]=p[i]
-     block(x+s*(a+A)*.5*k,y+v*(B+b)*.5*k,z+.078,(Math.abs(A-a)+.175)*k,(Math.abs(B-b)+.177)*k,.178,rand()<.6?pale:honey)
+     block(x+s*(a+A)*.5*k,y+v*(B+b)*.5*k,z+.096,(Math.abs(A-a)+.175)*k,(Math.abs(B-b)+.177)*k,.136+.043*age(),rand()<.6?pale:0xc4b796,.014*(age()-.5),0,.006+.014*age())
    }
  }
  // Narrow bars cross on the backing plane, leaving a diamond grid. Relief
  // above the central portal projects ahead of the masks and lattice.
  function lattice(l,r,z){
-   const n=Math.round((r-l)/.47),w=(r-l)/n
-   for(let j=0;j<8;j++)for(let i=0;i<n;i++){
-     const x=l+(i+.5)*w,y=10.75+(j+.5)*3.5/8
-     for(const s of [-1,1])block(x,y,z,.544,.107,.088+(s+1)*.009,stone(),s*.756)
-   }
+   const n=Math.round((r-l)/.493),w=(r-l)/n,h=.438
+   art.local(direction*Math.PI/2,0,0,0,()=>{
+     for(let j=0;j<15;j++){
+       const count=n+(j%2)
+       for(let i=0;i<count;i++){
+         const x=l+(i+(j%2?0:.5))*w,y=10.971+j*3.058/14
+         const front=.123+.026*age(),d=.274+.066*age()
+         // Pierced diamond blocks share an edge on the diagonal. The
+         // upright faces of the openings recede to the backing stones.
+         art.grid(stonework(stone(),.83+.143*age()),4,2,(u,v)=>{
+           const dx=Math.cos(Math.PI*2*u),dy=Math.sin(Math.PI*2*u)
+           const t=v===0?.494:v===.5?d:d-.028
+           return [Math.max(l,Math.min(r,x+dx*w*t)),y+dy*h*t,
+             z+(v===0?.092:v===.5?front:-.009),v===1?.513:v===.5?1:.916]
+         },.74,.14)
+       }
+     }
+   })
  }
- function court(x,z,k){
-   const b=(u,v,w,h,d,c,a=0)=>block(x+u*k,10.75+v*k,z+.139,w*k,h*k,d*k,c,a)
-   // Tiered bars behind the principal figure.
-   for(let i=0;i<7;i++){
-     const w=1.7+i*.31
-     b(0,.58+i*.287,w,.246,.249,sand)
-     for(const s of [-1,1]){
-       b(w/2*s,.58+i*.287,.343,.255,.329,pale)
-       b((w/2+.069)*s,.601+i*.287,.134,.118,.356,russet)
+ function court(x,z){
+   // A seated person, flanked by the two ends of the serpent throne.
+   // Incised bands, stepped framing and superposed plumes share a backing.
+   const {line,boss,ring,carve}=relief(art.grid,stonework(0xdac39b),x,12.5,z+.167,4.37,3.49,238,212,.031,17)
+   for(const s of [-1,1]){
+     for(let i=0;i<6;i++){
+       const y=i*.081-.258,w=.23+i*.039
+       line([[s*.098,y],[s*w,y+.014]],.028,.075,.072)
+       line([[s*.14,y+.011],[s*w,y+.023]],.009,.146,.046)
+       boss(s*w,y,.044,.035,.101,.095,0,7)
+       boss(s*w,y,.022,.015,.192,.043,0,6)
+     }
+     const arc=[]
+     for(let i=0;i<=20;i++){
+       const a=.5*Math.PI*i/20
+       arc.push([s*.176*Math.sin(a)**.785,-.201-.148*Math.cos(a)**.593])
+     }
+     line(arc,.047,.215,.132)
+     line(arc,.013,.332,.054)
+     for(let j=0;j<5;j++)boss(s*(.029+j*.027),-.343,.012,.015,.387,.025)
+     boss(.217*s,-.225,.046,.063,.274,.143,.44*s,3.5)
+     ring(.225*s,-.201,.018,.014,.394,.026,.008)
+     line([[.211*s,-.24],[.273*s,-.239],[.29*s,-.208]],.013,.377,.041)
+     for(let j=0;j<8;j++){
+       const y=.177+.03*j
+       line([[s*.026,y],[s*(.136+.008*j),y+.011]],.019,.135,.095)
+       line([[s*.046,y+.001],[s*(.132+.008*j),y+.01]],.008,.217,.047)
+     }
+     // Plumes fan from the headdress, with rows of short coverts below.
+     for(let j=0;j<12;j++){
+       const a=.075+.115*j
+       const p=(t,w)=>[s*t*.87*Math.sin(a),.113+t*Math.cos(a),w]
+       line([p(.073,.48),p(.206,1),p(.308,.82),p(.353,.19)],.022,.182,.07)
+       line([p(.079,.54),p(.196,.89),p(.327,.31)],.0064,.26,.043)
+       line([p(.039,.68),p(.105,.96),p(.178,.23)],.018,.252,.094)
      }
    }
-   for(let i=-9;i<=9;i++){
-     const a=i*.129
-     b(Math.sin(a)*.953,1.47+Math.cos(a)*1.126,.119,1.467,.465,i%3?pale:grey,-a)
-     b(Math.sin(a)*.718,1.47+Math.cos(a)*.944,.162,.59,.515,sand,-a)
-   }
-   b(0,.409,1.512,.211,.46,honey)
-   b(0,1.045,.731,.813,.591,grey)
-   b(0,1.58,.367,.415,.731,sand)
-   b(0,1.836,.698,.17,.761,pale)
+   boss(0,-.082,.104,.139,.281,.177,0,2.42)
    for(const s of [-1,1]){
-     b(s*.213,1.354,.516,.186,.701,pale,s*.399)
-     b(s*.483,1.08,.217,.636,.684,sand,s*.295)
-     b(s*.331,.643,.846,.244,.757,honey,s*.176)
+     line([[s*.076,.006,.93],[s*.119,-.091,1],[s*.111,-.134,.815]],.032,.314,.139)
+     line([[s*.115,-.138,.81],[s*.057,-.169,.732],[s*.028,-.158,.69]],.031,.406,.098)
+     line([[s*.018,-.182],[s*.102,-.21],[s*.142,-.217]],.047,.319,.159)
+     line([[s*.142,-.226],[s*.098,-.197],[s*.023,-.205]],.031,.413,.098)
+     ring(.092*s,-.046,.012,.016,.457,.057,.006)
+     for(let j=0;j<4;j++)line([[s*(.026+.01*j),-.163],[s*(.023+.009*j),-.178]],.004,.499,.022)
    }
+   for(let j=0;j<3;j++)line([[-.083,-.113+.022*j],[0,-.124+.022*j],[.083,-.113+.022*j]],.009,.426,.057)
+   ring(0,-.101,.019,.023,.481,.039,.009)
+   boss(0,.048,.049,.086,.433,.143,0,2.8)
+   for(const s of [-1,1]){
+     ring(s*.051,.024,.011,.02,.456,.054,.008)
+     line([[s*.009,.061],[s*.026,.065],[s*.044,.057]],.008,.554,.04)
+     line([[s*.012,.049],[s*.03,.043]],.005,.566,.02)
+   }
+   line([[0,.072,.51],[0,.039,1]],.011,.556,.052)
+   line([[-.014,.018],[0,.022],[.014,.018]],.005,.526,.049)
+   for(let i=0;i<3;i++)line([[-.075,.1+.021*i],[0,.104+.022*i],[.075,.1+.021*i]],.01,.533,.055)
+   ring(0,.145,.028,.035,.521,.052,.009)
+   carve(.011,-.15)
  }
- function sculpt(l,r,z,centre=false){
+ function sculpt(l,r,z,centre=false,side=0){
+   direction=side
    // At the base and crown, a square fillet separates two bevelled bands.
    for(const [y,h,d,c] of [[10.233,.167,.201,grey],[10.447,.264,.388,pale],[10.666,.17,.191,sand],
      [14.34,.18,.22,grey],[14.59,.331,.372,sand],[14.826,.158,.242,honey]]){
@@ -197,7 +274,7 @@ export function build({mat}){
    }
    for(let i=0;i<2;i++)course(l,r,15.166+i*.55,z+.077,.553,.721,i?grey:stone(),-.118,.07)
    lattice(l,r,z)
-   for(const x of [l+.34,r-.34])for(let i=0;i<5;i++)mask(x,11.1+i*.7,z,.988)
+   for(const x of [l+.34,r-.34])for(let i=0;i<5;i++)mask(x,11.1+i*.7,z+.121,.988)
    const half=(r-l)/2,mid=(r+l)/2
    for(const s of [-1,1]){
      for(let i=0;(i*3.976+2.827)<half;i++){
@@ -207,10 +284,10 @@ export function build({mat}){
      for(let i=0;i<Math.floor(half/.732)-1;i++){
        const j=Math.abs(4-(i+2)%8)
        if(centre&&i<3)continue
-       mask(mid+s*(i+.55)*.732,11.1+.7*j,z+.155,.967)
+       mask(mid+s*(i+.55)*.732,11.1+.7*j,z+.208,.967)
      }
    }
-   if(centre)court(0,z,1)
+   if(centre)court(0,z)
  }
  const sections=[[-49,-33.1,[-45,-37.65]],[-27.5,27.5,[-21.5,-13.22,-5.46,0,5.46,13.22,21.5]],[33.1,49,[37.65,45]]]
  for(const [l,r,openings] of sections){
@@ -234,13 +311,13 @@ export function build({mat}){
    q.turn(0);wall(l,r,5.986,doors);sculpt(l,r,6,x===0)
    for(const [dx,dw] of doors)door(dx,dw)
    q.finish()
-   q.turn(2);wall(-r,-l,5.99,[]);sculpt(-r,-l,6)
+   q.turn(2);wall(-r,-l,5.99,[]);sculpt(-r,-l,6,false,2)
    q.finish()
    for(const s of [-1,1]){
      const z=s===1?r:-l,end=z===49
      q.turn(s===1?1:3)
      wall(-6,6,z-.012,end?[[0,1.76]]:[])
-     sculpt(-6,6,z)
+     sculpt(-6,6,z,false,s===1?1:3)
      if(end)door(0,1.76,s)
    }
    q.finish()
@@ -273,5 +350,6 @@ export function build({mat}){
    }
  }
  q.finish()
+ root.add(art.finish())
  return root
 }

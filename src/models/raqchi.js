@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {atelier} from './carving.js'
 import {random,quarry} from './masonry.js'
 
 // A roof hypothesis after Carazas Aedo and Rivero Olmos. The south
@@ -7,9 +8,9 @@ export function build({mat}){
  const root=new T.Group(),rand=random(15829)
  const q=quarry(root,mat('stone',0xffffff,2.26))
  const mud=quarry(root,mat('plaster',0xffffff,1.88))
- const straw=quarry(root,mat('wood',0xffffff,1.91))
+ const art=atelier(mat,3854),grass=art.material('wood',1.92,{side:2})
  const volcanic=[0x756660,0x92847b,0x80726a,0x837975,0x887d76,0x877468,0x746960]
- const stalks=[0xc59b55,0xddb36a,0xb68c50,0xcda968,0xd4ad66,0xc79f57,0xc49b5d]
+ const stalks=[0x725737,0xdcc59d,0x725d3f,0x9b8665,0xf0dcaf,0xc7ad7d,0x877259]
  const pick=a=>a[Math.floor(rand()*a.length)]
  const earth=0xc08553,ash=0x72645b,brick=0xad4e32,clay=0xd39563
  function mesh(g,x,y,z,k,c){
@@ -185,52 +186,110 @@ export function build({mat}){
      beam([u*s,height(u)+.241,-46.998],[u*s,height(u)+.241,46.998],.083)
    }
    const run=13.924
-   box(s*run/2,height(run/2)+.443,0,run/Math.cos(alpha),.304,94.046,0x866037,'wood').rotation.z=-s*alpha
-   // Each clump of straw lies over the heads of the next course. The
-   // offset ridges continue down to rough tips at the eaves. The bundle
-   // widths and the positions of the cut ends vary along the roof.
-   const pt=(u,z,h)=>[s*u,height(u)+h,z]
-   function sheet(a,b,c,d,t){
-     if(s===1)straw.face(a,d,c,b,t)
-     else straw.face(a,b,c,d,t)
+   box(s*run/2,height(run/2)+.332,0,run/Math.cos(alpha),.286,94.046,0x866037,'wood').rotation.z=-s*alpha
+   // A smooth field of compacted grass runs down the slope. Adjacent
+   // tufts differ in length and colour, without a hard horizontal ledge
+   // between layers. A softer fringe hangs past the end of the rafters.
+   const n=2330,rows=45,span=94.19
+   const tip=z=>14.083+.046*Math.sin(.924*z)+.028*Math.sin(4.69*z)
+               +.024*Math.sin(13.64*z)+.026*Math.sin(71*z)
+   const fibres=grass(0xbea682)
+   const point=(u,t)=>{
+     const z=s*(u-.5)*span
+     const w=z+.038*Math.sin(4.7*z+3.78*t)+.073*Math.sin(6.11*t+.91*z)
+     const x=t*tip(z)
+     const furrow=.033*Math.sin(.713*w+2.37*x)+.023*Math.cos(3.76*w+.49*x)
+     const stalk=.734*Math.sin(32.23*w)+.532*Math.cos(75.911*w+.268*x)
+     const bent=.045*Math.sin(z*.577+.633*x)+.018*Math.sin(8.02*w+1.53*x)
+     const lap=.027*Math.sin(x*5.12+.622*Math.sin(z*.323)+.115*stalk)
+     const roll=.041*Math.sin(Math.PI*t)
+     const speck=rand()-.5
+     const h=.774+roll+bent+lap+.027*stalk+furrow+.047*speck
+     const dark=.072*Math.sin(z*.94+x*1.27)+.071*Math.cos(z*3.72-.419*x)
+     return [s*x,height(x)+h,z,.956+.115*stalk+dark+1.39*furrow-.13*t**14+.317*speck]
    }
-   for(let row=0;row<17;row++){
-     const a=run*row/17,b=a+run/17
-     const n=280
-     let z=-47.055
-     for(let j=0;j<n;j++){
-       const end=j===n-1?47.055:-47.055+(j+1+.42*(rand()-.5))*94.11/n
-       const col=pick(stalks),m=.697+.052*rand()+.024*Math.sin(z*3)
-       let P,Q,F
-       for(let i=0;i<=7;i++){
-         const w=z+(end-z)*i/7
-         const u=b+.143+rand()*(row===16?.218:.086)
-         const h=m+.039*Math.sin(i*Math.PI/7)+.022*rand()
-         const p=pt(a-.068,w,.552),e=pt(u,w,h),f=pt(u,w,row===16?.26+rand()*.135:.554)
-         if(i){
-           straw.tint(col,.74+.36*rand(),rand(),rand())
-           sheet(P,Q,e,p,1)
-           sheet(Q,F,f,e,.643)
-         }
-         if(j===0&&i===0||j===n-1&&i===7){
-           straw.tint(col,.926,rand(),rand())
-           const d=pt(a-.064,w,.278)
-           if(j===0)sheet(p,d,f,e,.827)
-           else sheet(p,e,f,d,.827)
-         }
-         P=p;Q=e;F=f
-       }
-       z=end
+   const sheet=Array.from({length:rows+1},(_,j)=>Array.from({length:n+1},(_,i)=>point(i/n,j/rows)))
+   art.grid(fibres,n,rows,(u,t,i,j)=>sheet[j][i],span,3.95)
+   // Trace the actual triangular surface for the fine sloping fibres.
+   // This allows a blade to run across a join without hovering over it.
+   function onSlope(u,t){
+     const a=Math.min(n-.0001,Math.max(0,n*u)),b=Math.min(rows-.0001,Math.max(0,rows*t))
+     const i=Math.floor(a),j=Math.floor(b),p=a-i,q=b-j
+     const A=sheet[j][i],B=p>q?sheet[j][i+1]:sheet[j+1][i],C=sheet[j+1][i+1]
+     return A.map((v,k)=>v*(1-Math.max(p,q))+B[k]*Math.abs(p-q)+C[k]*Math.min(p,q))
+   }
+   for(let i=0;i<12600;i++){
+     const tuft=rand(),top=rand()*.967
+     const lean=(rand()-.5)*.001
+     for(let j=0;j<3;j++){
+       const a=tuft+(rand()-.5)*.00076,b=top+rand()*.009
+       const length=.009+.031*rand()**1.5,lift=.016+.033*rand()
+       const m=grass(pick(stalks),.66+.698*rand())
+       const w=.000065+rand()*.000116,spread=lean+.00051*(rand()-.5)
+       art.grid(m,1,2,(u,v)=>{
+         const t=Math.min(1,b+v*length)
+         const p=onSlope(a+v*spread+(u-.5)*w*(1-.79*v),t)
+         p[1]+=.012+.021*Math.sin(v*Math.PI)+(v-.53)*lift
+         p[3]*=.767+.45*v
+         return p
+       },.013,length*15)
      }
    }
-   straw.finish()
+   function fringe(i,t){
+     const c=sheet[rows][i],z=c[2]
+     const wav=.036*Math.sin(z*7.314)+.024*Math.sin(28*z)+.019*Math.sin(z*67.16)
+     const droop=.425+wav+.013*Math.sin(z*11.789)
+     return [c[0]+s*(.073*Math.sin(t*2.41)-.366*t**5+wav*t),c[1]-t*droop,z,
+       c[3]*(1-.29*t)+wav]
+   }
+   art.grid(grass(0xbba07a),n,10,(u,t,i)=>fringe(i,t),span,.521)
+   // Individual grass tips break the edge and expose dark interstices.
+   for(let i=0;i<n;i++)for(let j=0;j<6;j++){
+     const pivot=rand(),long=.05+.218*rand(),bend=.089*(rand()-.5),w=.004+.008*rand()
+     const seed=.315*rand()**1.34+.022,shag=.026+.054*rand()
+     art.grid(grass(pick(stalks),.92),1,3,(u,t)=>{
+       const k=seed+(.686-seed)*t
+       const left=fringe(i,k),right=fringe(i+1,k)
+       const p=left.map((a,d)=>a*(1-pivot)+right[d]*pivot)
+       p[0]+=s*(shag*Math.sin(t*2.95)+.065*t-.009)
+       p[1]-=long*t*t
+       p[2]+=s*((u-.5)*w*(1-.78*t)+t*bend)
+       p[3]*=.958+.127*rand()
+       return p
+     },w,.31)
+   }
+   // The short, exposed verges show the compacted cross-section of
+   // the thatch between its upper surface and the sloping battens.
+   for(const [i,dir] of [[0,-1],[n,1]]){
+     const edge=(a,v,z)=>[a[0]*(1-.009*v**5),a[1]-.484*v,
+       a[2]+s*dir*(.022*Math.sin(v*3.88)+.007*Math.sin(47*v+3*z)+.004*Math.sin(101*v+6*z)),
+       .972+.082*Math.sin(v*48)-.33*v+.07*Math.sin(z*136)]
+     const station=k=>sheet[dir>0?rows-k:k][i]
+     for(let j=0;j<1470;j++){
+       const a=.047+rand()*.906,b=rand()*.941
+       const w=.008+.011*rand(),length=.014+.031*rand(),bend=.067*(rand()-.5)
+       art.grid(grass(pick(stalks),.84),1,2,(u,t)=>{
+         const v=Math.max(0,b+bend*t+(u-.5)*w*(1-.74*t))
+         const z=Math.max(0,Math.min(1,a-length*t*dir)),d=z*rows,k=Math.min(rows-1,Math.max(0,Math.floor(d)))
+         const c=station(k),e=station(k+1)
+         const p=edge(c.map((n,key)=>n+(e[key]-n)*(d-k)),v,z)
+         p[2]+=s*dir*(.014*t+.009*Math.sin(t*Math.PI))
+         return p
+       },.012,length*run)
+     }
+     art.grid(fibres,rows,37,(u,v,k)=>{
+       return edge(station(k),v,u)
+     },run,.477)
+   }
  }
- // Bound ridge. Short sections keep the crest from reading as a single
- // machined cylinder at close range.
- for(let i=0;i<191;i++){
-   const a=-47.06+i*94.12/191
-   beam([0,13.15,a],[0,13.15,a+.515],.296+.034*rand(),pick(stalks),12)
-   if(i%3===0)beam([0,13.15,a+.047],[0,13.15,a+.121],.349,0x9e743c,14)
- }
+ // A continuous roll of grass over the apex, cinched at intervals.
+ const bunches=74
+ art.grid(grass(0xc0a174),704,26,(u,v)=>{
+   const a=(1.245-v*1.49)*Math.PI
+   const groove=Math.abs(Math.sin(Math.PI*bunches*u))
+   const r=.316+.012*Math.sin(58*u)+.009*Math.sin(218*u)+.014*Math.sin(1247*u)-.021*(1-groove)**7
+   return [r*Math.cos(a),13.15+r*Math.sin(a),94.328*(u-.5),.843+.153*groove]
+ },94.32,.71)
+ root.add(art.finish())
  return root
 }

@@ -100,8 +100,11 @@ function launch(site,signal){
           ${site.passage?'<button data-pose="passage">Passage</button>':''}
           <button data-pose="figure" title="See the 1.70 m figure up close">Figure</button>
           <button data-pose="close">${site.detail}</button>
+          ${site.carving?'<button data-pose="carving">Sculpture</button>':''}
+          ${site.approach?'<button data-pose="approach">West pools</button>':''}
           ${site.early?'<button data-pose="early">Summit c. 1150</button>':''}
         </div>
+        ${id==='istanbul'?'<label class="era">Year <select id="year"><option value="537">537</option><option value="562">562</option><option value="1500" selected>1500</option></select></label>':''}
         <label class="sun" title="Illustrative daylight from sunrise to sunset">Time <input type="range" id="hour" aria-label="Time of day" min="360" max="1080" step="1" value="600"><output for="hour" id="clock">10:00</output></label>
         <div class="options">
           <button id="tape" aria-pressed="false" title="Measure a straight line on the model">Measure</button>
@@ -209,7 +212,7 @@ function launch(site,signal){
  }
  hour.oninput()
  function disabled(state){
-   for(const b of host.querySelectorAll('.controls button,.controls input,#pad button,#pad input'))b.disabled=state
+   for(const b of host.querySelectorAll('.controls button,.controls select,.controls input,#pad button,#pad input'))b.disabled=state
  }
  disabled(true)
  for(const b of poses)b.disabled=false
@@ -256,6 +259,35 @@ function launch(site,signal){
      const next=neighbours[stepDirection<0?0:1]
      clearTimeout(intent)
      intent=setTimeout(()=>{if(!signal.aborted&&!document.hidden)warm(next)},55)
+   }
+   const year=$('#year')
+   if(year){
+     const note=$('#settingNote'),figure=$('[data-pose="figure"]')
+     const label={
+       537:'537 · The first dome may have been about six metres lower.',
+       562:'562 · Isidore the Younger rebuilt the dome with a steeper curve.'
+     }
+     let last='1500',change=0
+     year.onchange=async()=>{
+       const value=year.value,token=++change
+       const wait=setTimeout(()=>{
+         if(token===change&&!signal.aborted){note.hidden=false;note.textContent='Loading the view for '+value+'…'}
+       },250)
+       try{
+         if(!await api.phase(value)||token!==change||signal.aborted)return
+         last=value
+         host.querySelector('.location p').innerHTML=last==='1500'?'Istanbul <span>·</span> Ottoman Empire':'Constantinople <span>·</span> Eastern Roman Empire'
+         figure.disabled=last!=='1500'
+         note.textContent=label[value]??''
+         note.hidden=!label[value]
+         stage.dataset.year=value
+       }catch(e){
+         if(token!==change||signal.aborted)return
+         year.value=last
+         note.hidden=false
+         note.textContent='Could not load '+value+'. Still showing '+last+'.'
+       }finally{clearTimeout(wait)}
+     }
    }
    const tape=$('#tape')
    tape.onclick=()=>{

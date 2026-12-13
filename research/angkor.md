@@ -1,6 +1,8 @@
 # Angkor Wat, Cambodia
 
-This study starts at the cruciform terrace on the western approach to the central temple. The long causeway, pools, wall, western entrance to the precinct and moat lie beyond the model. The plan includes the three tiers of the temple itself. The fourth enclosure described in the literature surrounds a much larger area.
+The view follows the western approach between two pools and across the cruciform terrace to the three tiers of the temple. The outer wall, western gate, moat and much of the causeway lie beyond the model. The fourth enclosure described in the literature surrounds a much larger area.
+
+The [guide to Angkor Wat](https://www.tourismcambodia.com/attractions/angkor/angkor-wat.htm) gives the dimensions of the two basins as about 65 by 50 metres. The [APSARA National Authority](https://apsaraauthority.gov.kh/2026/11/06/reopens-angkor-wats-northern-pond-2/) describes the sandstone steps and laterite foundations of the northern pool. Both basins hold water in this view. The water level, banks, spacing of the pools and positions of the trees illustrate a possible wet season. Their precise condition in 1500 is unknown.
 
 ## Sources for the architecture
 

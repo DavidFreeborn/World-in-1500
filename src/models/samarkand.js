@@ -190,19 +190,15 @@ export function build({mat}){
     const r=7.5*cos(a)-.316*(1-Math.min(t/.265,1))**2
     return [r,21.41+4.05*Math.min(1,t/.265)+7.872*sin(a)]
   }
-  const n=132,cols=9
+  // Sample in angle around the small semicircular section. The glaze then
+  // continues to the valley without being stretched by the steep sides.
+  const azure=material('timurid',1,{roughness:.34,metalness:.016})
   around(64,()=>{
-    // The flutes carry aligned lozenges with amber crosses at the heart.
-    const at=(u,v)=>{
-      const [r,y]=profile(v),groove=1-sqrt(Math.max(0,1-(2*u-1)**2))
-      return polar(tau*(u-.5)/64,y,r*(1-.043*groove))
-    }
-    for(let j=0;j<n;j++)for(let a=0;a<cols;a++){
-      const x=abs(a-4),y=abs(j%12-5),d=x+y
-      const colour=x===4?0x236d74:d===0?0x132c48:d===1||d===5&&x===0?0xe2a452:
-        d===2?0x86c7b5:d===3||d===4&&x>0&&y>0?0x243f65:d===4?0x327b89:0x54b6ac
-      face(tile(colour,.87+rnd()*.213),at(a/cols,j/n),at((a+1)/cols,j/n),at((a+1)/cols,(j+1)/n),at(a/cols,(j+1)/n),a*.079,j*.114)
-    }
+    const shade=azure(0xfffefa,.965+rnd()*.072)
+    grid(shade,24,114,(u,v)=>{
+      const [r,y]=profile(v),phi=PI*(u-.5)
+      return polar(tau*.5*sin(phi)/64,y,r*(1-.043*(1-cos(phi))))
+    },1,11)
   })
   lathe(gold,0,0,[[.25,33.283],[.299,33.351],[.096,33.439],[.161,33.572],[.057,33.727],[.042,33.91],[0,34]],24)
   return finish()

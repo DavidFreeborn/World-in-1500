@@ -31,26 +31,5 @@ export function build({mat}){
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  geo.setIndex(idx);geo.computeVertexNormals()
  land.add(new T.Mesh(geo,mat('grass_ground',0xffffff,2.51)))
- const blades=[],colours=[],normals=[]
- for(let i=0;i<21100;i++){
-   const x0=rand()*253-126,z0=rand()*253-127
-   if(H(Math.floor(x0),Math.floor(z0))>29.7||H(Math.floor(x0),Math.floor(z0))<.1||wave(x0,z0)<-.6)continue
-   const tint=col.setHex(0x778345).lerp(new T.Color(0xc7aa64),rand())
-   const len=.066+rand()**2*.205
-   for(let k=0;k<5;k++){
-     const x=x0+.5*rand(),z=z0+.5*rand(),a=Math.floor(x),b=Math.floor(z)
-     const u=x-a,v=z-b
-     const y=(H(a,b)*(1-u)+H(a+1,b)*u)*(1-v)+(H(a,b+1)*(1-u)+H(a+1,b+1)*u)*v
-     const t=rand()*6.28,w=.015+rand()*.016,d=Math.cos(t)*w,f=Math.sin(t)*w
-     blades.push(x-d,y-.025,z-f,x+d,y-.025,z+f,x+f*3+.045,y+len*(.63+rand()*.46),z-d*3)
-     for(const bright of [.62,.65,1.18]){
-       colours.push(tint.r*bright,tint.g*bright,tint.b*bright)
-       normals.push(.5*Math.cos(t),.866,.5*Math.sin(t))
-     }
-   }
- }
- const g=new T.BufferGeometry()
- for(const [key,data] of [['position',blades],['normal',normals],['color',colours]])g.setAttribute(key,new T.Float32BufferAttribute(data,3))
- land.add(new T.Mesh(g,mat('plain',0xffffff,1,{side:T.DoubleSide})))
  return land
 }
