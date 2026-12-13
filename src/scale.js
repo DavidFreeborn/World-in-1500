@@ -1,11 +1,12 @@
 import {sites,fmt} from './sites.js'
-import {drawPlates} from './comparePlates.js'
+import {ensurePlates} from './comparePlates.js'
+import {compareStage} from './compareStage.js'
 import './compare.css'
 
-// Heights here are rounded for reading. The renderer measures the meshes.
-const initial=sites.map(s=>s.id)
 const catalogue=[...sites].sort((a,b)=>b.height-a.height)
+const initial=catalogue.map(s=>s.id)
 const defaults=()=>({mode:'3d',humans:true,overlap:false})
+const pressed=(button,on)=>button.setAttribute('aria-pressed',on)
 
 export function setupScale(host){
  const choices=catalogue.map(s=>`<div class="choice"><label><input type="checkbox" value="${s.id}"><span>${s.name}</span><small>${fmt(s.height)}</small></label><button data-only="${s.id}" aria-label="Only ${s.name}">Only</button></div>`).join('')
@@ -27,37 +28,57 @@ export function setupScale(host){
    </div>
  </div>
  <figure id="plot" aria-label="Monuments at a common scale in metres" aria-describedby="compare-key">
-   <div class="drawings"></div>
+   <div class="comparison-marks" aria-hidden="true"></div>
+   <div class="drawings" aria-hidden="true"></div>
    <div class="compare-room" hidden></div>
+   <div class="comparison-names"></div>
    <div class="compare-status" role="status" hidden></div>
    <div class="compare-warning" role="status" hidden></div>
  </figure>
+ <div class="row-bar">
+    <button data-page-row="prev" title="Scroll left" aria-label="Scroll left">←</button>
+    <div class="row-progress" role="scrollbar" tabindex="0" aria-label="Scroll along the monuments" aria-orientation="horizontal" aria-controls="plot" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+       <div class="row-track"><div class="row-notches"></div><div class="row-window"></div></div>
+    </div>
+    <button data-page-row="next" title="Scroll right" aria-label="Scroll right">→</button>
+ </div>
  <div class="turn-bar">
-   <label for="turn">Rotate</label>
-   <select id="turn"></select>
-   <span id="identification">Drag a monument to turn it. Drag the background to turn all.</span>
-   <a id="visitSelected" hidden>Visit</a>
+   <div class="turn-selection">
+     <label for="turn">Rotate</label>
+     <select id="turn"></select>
+     <div class="cluster compare-rotation">
+       <button data-camera="left" title="Turn left" aria-label="Turn left">↶</button>
+       <button data-camera="right" title="Turn right" aria-label="Turn right">↷</button>
+     </div>
+     <a id="visitSelected" hidden>Visit</a>
+   </div>
+   <span id="identification">Drag one monument to turn it. Drag the sky to turn all.</span>
+   <span class="row-position"></span>
+   <div class="cluster compare-tools" role="group" aria-label="Zoom controls">
+     <button data-camera="out" title="Zoom out" aria-label="Zoom out">−</button>
+     <button data-camera="in" title="Zoom in" aria-label="Zoom in">+</button>
+     <button data-camera="fit" title="Fit the selection on one line">Fit all</button>
+   </div>
    <ul id="compare-key" class="compare-sr" aria-label="Selected monuments and approximate heights"></ul>
- </div>`
+ </div>
+ <span class="comparison-ruler" aria-hidden="true"></span>`
  const $=s=>host.querySelector(s)
- const plot=$('#plot'),room=$('.compare-room'),drawings=$('.drawings'),status=$('.compare-status')
+ const plot=$('#plot'),room=$('.compare-room'),status=$('.compare-status')
  const warning=$('.compare-warning'),key=$('#compare-key'),picker=$('.compare-picker')
  const overlay=$('[data-option=overlay]'),human=$('[data-option=human]')
  const choose=$('[data-option=choose]'),selection=$('#selection')
  const modes=[...host.querySelectorAll('[data-mode]')],boxes=[...selection.querySelectorAll('input')]
  const turn=$('#turn'),hint=$('#identification'),visit=$('#visitSelected')
+ const active=new Set(initial)
+ let state=defaults(),version=0,stage,session,controller,engine,fallback=false
  function identify(){
     const s=catalogue.find(s=>s.id===turn.value)
-    hint.textContent=fallback?'Still views at the same scale':s?s.name+' · '+fmt(s.height):state.overlap?'Choose a monument to turn it on its own.':'Drag a monument to turn it. Drag the background to turn all.'
+    hint.textContent=fallback?'Still views at the same scale':host.dataset.live==='false'?'Zoom and scroll while the models load.':s?s.name+' · '+fmt(s.height):state.overlap?'Choose a monument to turn it on its own.':'Drag one monument to turn it. Drag the sky to turn all.'
     turn.disabled=fallback
     visit.hidden=!s
     if(s)visit.href='#'+s.id
  }
  turn.onchange=identify
- const active=new Set(initial),dimensions=new Map()
- let state=defaults()
- let version=0,session,controller,engine,fallback=false
- const pressed=(button,on)=>button.setAttribute('aria-pressed',on)
  const menu=open=>{
    choose.setAttribute('aria-expanded',open)
    selection.hidden=!open
@@ -79,10 +100,8 @@ export function setupScale(host){
  function leave(){
    version++
    session?.abort()
-   session=undefined
-   dimensions.clear()
+   session=stage=undefined
    stop3d()
-   drawings.replaceChildren()
    menu(false)
  }
  function message(text){
@@ -94,9 +113,9 @@ export function setupScale(host){
    fallback=true
    stop3d()
    if(state.mode==='3d')state.mode='front'
-   warning.textContent='Showing still views. Select Angled to retry 3D.'
+   warning.textContent='Still views. Choose Angled to retry 3D.'
    warning.hidden=false
-   update()
+   update(true)
  }
  function controls(list){
    const {mode,humans,overlap}=state
@@ -112,7 +131,7 @@ export function setupScale(host){
      turn.replaceChildren(new Option('All together',''),...list.map(s=>new Option(s.name+' · '+s.height+' m',s.id)))
      if(active.has(old))turn.value=old
      key.dataset.ids=ids
-     key.innerHTML=list.map(s=>`<li><a href="#${s.id}">${s.name}</a><small>${fmt(s.height)}</small></li>`).join('')
+     key.innerHTML=list.map(s=>`<li>${s.name} · ${fmt(s.height)}</li>`).join('')
    }
    identify()
    plot.dataset.view=mode
@@ -124,51 +143,45 @@ export function setupScale(host){
    const id=++version
    const list=catalogue.filter(s=>active.has(s.id))
    if(list.length===1)state.overlap=false
+   const live=engine?.loaded(list)
+   host.dataset.live=!!live
    controls(list)
-   // Camera and visibility changes are synchronous. The live canvas stays
-   // put, with no transient loading state or replacement of the legend.
-   if(engine?.apply(list,state,reset)){
-     if(id===version&&plot.getAttribute('aria-busy')==='true'){
-       message('')
-       plot.setAttribute('aria-busy','false')
-     }
+   for(const btn of host.querySelectorAll('.compare-rotation button'))btn.disabled=!live
+   if(live){
+     stage.update(list,state,engine,reset)
+     if(id===version){message('');plot.setAttribute('aria-busy','false')}
      return
    }
    plot.setAttribute('aria-busy','true')
-   if(fallback){
-     try{
-       const drawing=await drawPlates(plot,list,state,dimensions,session.signal)
-       if(id!==version)return
-       drawings.replaceChildren(...drawing.children)
+   try{
+     await ensurePlates(list,session.signal)
+     if(id!==version)return
+     stage.update(list,state,null,reset)
+     if(fallback){
        message('')
-     }catch{
-       if(id!==version)return
-       message('A drawing did not load. Select the view again to retry.')
-     }
-   }else{
-     message('Loading 3D models…')
-     try{
-       const {createComparison}=await import('./compare3d.js')
-       if(id!==version)return
-       if(!engine){
-         controller=new AbortController()
-         engine=createComparison(room,controller.signal,unavailable)
-       }
-       await engine.show(list,n=>{
-         if(id===version)message(n<list.length?`Loading 3D models… ${n} of ${list.length}`:'Preparing the 3D view…')
-       })
-       if(id!==version)return
-       room.hidden=false
-       engine.apply(list,state,true)
-       if(id!==version)return
-       drawings.replaceChildren()
-       message('')
-     }catch{
-       if(id===version)unavailable()
+       plot.setAttribute('aria-busy','false')
        return
      }
+     message('Preparing 3D…')
+     const {createComparison}=await import('./compare3d.js')
+     if(id!==version)return
+     if(!engine){
+       controller=new AbortController()
+       room.innerHTML='<canvas tabindex="0" aria-label="3D comparison. Left and right arrows rotate. Shift and arrows pan. Plus and minus zoom. Home fits the row."></canvas>'
+       engine=createComparison(room,controller.signal,unavailable)
+     }
+     await engine.show(list,n=>{
+       if(id===version)message(n<list.length?`Preparing 3D · ${n} of ${list.length}`:'Preparing 3D…')
+     })
+     if(id===version)update()
+   }catch{
+     if(id!==version)return
+     if(!fallback)unavailable()
+     else{
+       message('A drawing did not load. Select the view again to retry.')
+       plot.setAttribute('aria-busy','false')
+     }
    }
-   plot.setAttribute('aria-busy','false')
  }
  function select(view){
    state.mode=view
@@ -207,9 +220,7 @@ export function setupScale(host){
    const outside=e=>{if(!selection.hidden&&!picker.contains(e.target))menu(false)}
    document.addEventListener('pointerdown',outside,options)
    document.addEventListener('focusin',outside,options)
-   const plates=new ResizeObserver(()=>{if(fallback)update()})
-   plates.observe(plot)
-   session.signal.addEventListener('abort',()=>plates.disconnect())
+   stage=compareStage(host,session.signal,unavailable)
    fallback=false
    warning.hidden=true
    return update()

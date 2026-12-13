@@ -132,13 +132,34 @@ export function build({mat}){
   box(terra,0,.078,9.386,2*w,.156,2.342)
   // Richly patterned borders frame an unlettered inscription field.
   lathe(earth,0,0,[[6.827,12.621],[6.827,21.574]],192)
-  for(const [y,h,m] of [[12.811,.184,ivory],[13.024,.498,cobalt],[13.536,.118,sky],[17.352,.12,blue],[17.478,.374,ivory],[17.869,.115,blue],[18.943,.094,ivory],[19.063,1.278,jade],[20.374,.119,ivory],[20.518,.623,blue],[21.158,.402,cobalt]])ring(m,6.884,h,y)
+  for(const [y,h,m] of [[12.811,.184,ivory],[13.024,.498,cobalt],[13.536,.118,sky],[17.352,.039,cobalt],[17.409,.443,lime],[17.868,.039,cobalt],[18.971,.04,cobalt],[19.063,1.278,jade],[20.361,.063,ivory],[20.451,.568,jade],[21.057,.498,cobalt]])ring(m,6.884,h,y)
   around(96,i=>{
-    for(const y of [13.27,17.671,18.456,19.713]){
-      const m=y===17.671?blue:ivory
-      diamond(m,0,y,6.895,.212,y===19.713?.538:y===18.456?.414:.148)
-      diamond(y===19.713?jade:y===18.456?terra:i%2?cobalt:sky,0,y,6.907,.151,y===19.713?.41:y===18.456?.311:.094)
-      if(y===19.713||y===18.456)diamond(i%2?sky:blue,0,y,6.918,.09,.201)
+    diamond(ivory,0,13.27,6.895,.212,.148)
+    diamond(i%2?sky:cobalt,0,13.27,6.907,.151,.094)
+    if(i%2===0){
+      rect(cobalt,0,17.632,6.894,.39,.199)
+      rect(lime,0,17.632,6.903,.333,.149)
+      rect(jade,0,17.632,6.915,.211,.038)
+    }else{
+      diamond(cobalt,0,17.632,6.894,.124,.127)
+      diamond(lime,0,17.632,6.907,.088,.091)
+    }
+    // Dotted brick lozenges in two colours, followed by a strip of
+    // turquoise panels separated by narrow pale vertical joints.
+    for(let j=0;j<9;j++){
+      const y=18.426+j*.119-.476,x=(4-abs(j-4))*.047
+      const m=i%2?jade:cobalt
+      rect(m,x,y,6.834,.036,.09)
+      if(x)rect(m,-x,y,6.834,.036,.09)
+      if(j===4)rect(i%2?cobalt:jade,0,y,6.834,.036,.109)
+    }
+    rect(lime,-.222,19.706,6.893,.023,1.294)
+    for(let j=0;j<3;j++){
+      const y=19.268+.427*j
+      rect(cobalt,0,y,6.899,.274,.116)
+      rect(cobalt,0,y,6.905,.109,.256)
+      rect(amber,0,y,6.913,.077,.081)
+      for(const sign of [-1,1])rect(blue,sign*.174,y+.173,6.896,.044,.048)
     }
     for(let j=0;j<27;j++){
       const y=13.725+j*.134
@@ -147,10 +168,21 @@ export function build({mat}){
       if(j===0||j===26)diamond(x%2===0?ivory:blue,0,y,6.846,.123,.056)
     }
   })
-  around(64,i=>{
-    box(i%2?jade:blue,0,20.943,6.971,.429,.791,.356,.614,.584)
-    flower(ivory,0,20.889,7.212,.154,8)
-    orb(jade,0,21.288,7.039,.281,.288,.248,9,5)
+  // Each rib starts above a faceted pendant with a dark recessed face.
+  around(64,()=>{
+    box(jade,0,20.705,6.923,.433,.491,.231,.594,.494)
+    diamond(cobalt,0,20.699,7.127,.169,.203)
+    diamond(amber,0,20.699,7.136,.063,.079)
+    box(blue,0,21.176,6.989,.486,.488,.397,.634,.513)
+    for(const sign of [-1,1]){
+      const x=sign*.219
+      const facet=(material,...points)=>face(material,...(sign===1?points:points.reverse()))
+      facet(jade,[0,20.919,7.258],[x,21.029,7.275],[x,21.356,7.275],[0,21.48,7.258])
+      facet(blue,[x,21.029,7.275],[sign*.29,21.094,7.169],[sign*.29,21.32,7.169],[x,21.356,7.275])
+      rect(ivory,x,21.193,7.287,.032,.319)
+    }
+    diamond(lapis,0,21.197,7.284,.184,.249)
+    diamond(amber,0,21.197,7.294,.054,.078)
   })
   // The section rounds out below the equator and then curves up to the finial.
   const profile=t=>{
@@ -158,18 +190,18 @@ export function build({mat}){
     const r=7.5*cos(a)-.316*(1-Math.min(t/.265,1))**2
     return [r,21.41+4.05*Math.min(1,t/.265)+7.872*sin(a)]
   }
-  const n=96
-  around(64,i=>{
-    // A tile changes colour along both diagonals of a repeating lozenge.
+  const n=132,cols=9
+  around(64,()=>{
+    // The flutes carry aligned lozenges with amber crosses at the heart.
     const at=(u,v)=>{
       const [r,y]=profile(v),groove=1-sqrt(Math.max(0,1-(2*u-1)**2))
       return polar(tau*(u-.5)/64,y,r*(1-.043*groove))
     }
-    for(let j=0;j<n;j++)for(let a=0;a<10;a++){
-      const x=abs(a-4.5),y=abs((j+8*(i%2))%16-7.5)
-      const d=x*1.42+y
-      const colour=a===0||a===9?0x1a577d:d<1.98?0x183f6e:d<3.32?0x80d3c9:d>5.8&&d<7.91?0x215488:d>10.439?0x346997:0x329fa9
-      face(tile(colour,.843+rnd()*.251),at(a/10,j/n),at((a+1)/10,j/n),at((a+1)/10,(j+1)/n),at(a/10,(j+1)/n),a*.081,j*.142)
+    for(let j=0;j<n;j++)for(let a=0;a<cols;a++){
+      const x=abs(a-4),y=abs(j%12-5),d=x+y
+      const colour=x===4?0x236d74:d===0?0x132c48:d===1||d===5&&x===0?0xe2a452:
+        d===2?0x86c7b5:d===3||d===4&&x>0&&y>0?0x243f65:d===4?0x327b89:0x54b6ac
+      face(tile(colour,.87+rnd()*.213),at(a/cols,j/n),at((a+1)/cols,j/n),at((a+1)/cols,(j+1)/n),at(a/cols,(j+1)/n),a*.079,j*.114)
     }
   })
   lathe(gold,0,0,[[.25,33.283],[.299,33.351],[.096,33.439],[.161,33.572],[.057,33.727],[.042,33.91],[0,34]],24)

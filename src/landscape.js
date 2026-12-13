@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {chips,grass,groundShader,shelf,stones} from './ground.js'
+import {passageFloor} from './navigation.js'
 import {pond,pondTerrain,lakebank} from './pond.js'
 import {surroundings} from './precinct.js'
 import {woodland} from './woodland.js'
@@ -83,6 +84,7 @@ function floorMesh(site,own,stain){
  const distance=site.id==='tonga'?'length(vec2(abs(q.x)-1.96,q.y*.37))-.68':
    site.id==='jerusalem'?'max(max(q.x,q.y),.7071*(q.x+q.y))-wall':
    ['giza','chichen'].includes(site.id)?'max(q.x,q.y)-wall':'length(q)-wall'
+ m.customProgramCacheKey=()=> 'ground'+distance+(pit?'pit':site.id==='nanmadol'?'lagoon':'')
  m.onBeforeCompile=s=>{
    s.vertexShader='varying vec2 metres;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n metres=position.xz;')
    s.fragmentShader=(pit?shelf:site.id==='nanmadol'?stones:'')+'uniform sampler2D stain; varying vec2 metres; uniform float wall;\n'+s.fragmentShader.replace('#include <map_fragment>',`
@@ -128,7 +130,7 @@ export async function landscape(scene,site,res,small){
  let env,loading,enabled=false
  const state={water:null,setting:null,
    terrainHeight(x,z){
-     if(site.id==='nanmadol'&&Math.abs(x)<30&&Math.abs(z)<37)return Math.abs(x)<12&&z>-13&&z<21.6?2.05:1.12
+     if(site.id==='nanmadol'||site.id==='trowulan')return passageFloor(site.id,x,z)
      if(pit&&Math.abs(x)<1.01&&z>10.35&&z<38)return Math.max(0,12.02*(z-18.1)/19.9)
      if(pit&&Math.max(Math.abs(x),Math.abs(z))<11.9)return 0
      return (enabled||jp)&&env?env.terrainHeight(x,z):pit?12:0
@@ -140,6 +142,7 @@ export async function landscape(scene,site,res,small){
          env=await loading
        }catch(e){loading=null;throw e}
      }
+     if(on&&jp)await env.garden()
      enabled=on
      if(jp&&env)env.park.value=+on
      if(floor)floor.visible=!on
@@ -217,8 +220,15 @@ async function environment(scene,surround,site,res,small){
      pts[k]*(1-v)+pts[k+3*side]*(v-u)+pts[k+3*side+3]*u
  }
  const earth=new T.Mesh(geo,ground);earth.receiveShadow=true;(jp?scene:surround).add(earth)
- if(!eg){
-   const clusters=await woodland(surround,site,res,terrainHeight,small,setting)
+ // The pavilion and pond stand alone in the opening view. Construct the
+ // surrounding trees only if the visitor asks to see the garden.
+ let planting
+ function garden(){
+   return planting??=woodland(surround,site,res,terrainHeight,small,setting)
+     .catch(error=>{planting=null;throw error})
+ }
+ if(!eg&&!jp){
+   const clusters=await garden()
    const color=geo.getAttribute('color')
    // Diffuse occlusion, integrated into the ground at each stand.
    const cells=Array.from({length:side},(_,i)=>pts[i*3])
@@ -231,7 +241,7 @@ async function environment(scene,surround,site,res,small){
        shade[k]=Math.max(.22,shade[k]*(.51+.49*T.MathUtils.smoothstep(t,.04,.85)))
      }
    }
-   if(!jp)shade.forEach((v,k)=>color.setXYZ(k,color.getX(k)*v,color.getY(k)*v,color.getZ(k)*v))
+   shade.forEach((v,k)=>color.setXYZ(k,color.getX(k)*v,color.getY(k)*v,color.getZ(k)*v))
  }
  if(eg){
    const shape=own(new T.DodecahedronGeometry(1,0))
@@ -258,5 +268,5 @@ async function environment(scene,surround,site,res,small){
    }
    rock.receiveShadow=true;rock.castShadow=true;surround.add(rock);own(rock)
  }
- return {setting,park:ground.userData.park,water:jp?pond(scene,own,small,terrainHeight,rockMat):null,terrainHeight}
+ return {garden,setting,park:ground.userData.park,water:jp?pond(scene,own,small,terrainHeight,rockMat):null,terrainHeight}
 }

@@ -1,11 +1,12 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {forget} from './assets.js'
 import {resources} from './mesh.js'
 import {landscape} from './landscape.js'
 import {ruler} from './ruler.js'
 import {finish} from './finish.js'
 import {contact} from './ground.js'
-import {stairEdge,wallClearance} from './navigation.js'
+import {pagodaRadius,stairEdge,wallClearance} from './navigation.js'
 import {figureId} from './sites.js'
 import {fieldOfView,fitHome} from './homeFit.js'
 import {navigationKeys} from './eye.js'
@@ -40,7 +41,7 @@ function makeSky(scene,res){
  }))
  const sphere=new T.Mesh(res.own(new T.SphereGeometry(2,32,16)),material)
  sphere.frustumCulled=false;sphere.renderOrder=1000;scene.add(sphere)
- return material.uniforms
+ return sphere
 }
 // Reflections in lacquer, marble and gilding use a blurred, low-resolution
 // environment. The high-resolution plate is kept separate from the PMREM.
@@ -56,14 +57,39 @@ function probe(texture,res,warm){
  return map
 }
 
+// The renderer outlives a visit. Keep its event callbacks independent
+// of any one site's lights, scene, controls and navigation state.
+function startRenderer(store,canvas){
+ if(!store.renderer){
+   const renderer=store.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:false})
+   store.destroy=()=>{
+     renderer.dispose()
+     if(!renderer.getContext().isContextLost())renderer.forceContextLoss()
+   }
+   canvas.addEventListener('webglcontextlost',()=>forget(store),{once:true})
+ }
+ return store.renderer
+}
+
+function mark(step){
+ const key='atlas:'+step
+ performance.clearMarks(key)
+ performance.mark(key)
+}
+
 export async function createViewer(canvas,site,config,signal,report){
- const mobile=matchMedia('(max-width: 730px)').matches
- const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:false})
+ const store=config.downloads.store,mobile=store.small
+ const shared={own(obj){store.keep.add(obj);return obj}}
+ mark('viewer')
+ const renderer=startRenderer(store,canvas)
  const scene=new T.Scene()
  scene.fog=new T.Fog(0xe5ddc8,0,site.horizon*2.63)
- const res=resources(signal,renderer.capabilities.getMaxAnisotropy(),Infinity,config.downloads)
- const render=finish(renderer,res.own,mobile)
- const sky=makeSky(scene,res)
+ const res=resources(signal,renderer.capabilities.getMaxAnisotropy(),mobile?2048:Infinity,config.downloads)
+ const render=store.render??=finish(renderer,shared.own,mobile)
+ if(!store.sky)store.sky=makeSky(scene,shared)
+ else scene.add(store.sky)
+ const sky=store.sky.material.uniforms
+ mark('context')
  const reach={lalibela:56,jerusalem:144,tonga:32,pisa:301,delhi:260,kyoto:68,giza:713,chichen:230}[site.id]??site.horizon*1.63
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
@@ -89,7 +115,7 @@ export async function createViewer(canvas,site,config,signal,report){
  const source=new T.DirectionalLight(0xffe5c4,3.12)
  source.castShadow=true
  const radius=site.shadow/2
- const size=mobile?1536:3072
+ const size=Math.min(mobile?1536:3072,renderer.capabilities.maxTextureSize)
  source.shadow.mapSize.set(size,size)
  source.shadow.normalBias=site.shadow/size*.95
  source.shadow.bias=-.000085
@@ -114,9 +140,9 @@ export async function createViewer(canvas,site,config,signal,report){
    clearTimeout(settle)
    observer.disconnect()
    orbit.dispose();source.shadow.dispose();res.dispose()
-   renderer.renderLists.dispose();renderer.dispose()
-   // Browsers cap the number of contexts even on detached canvases.
-   if(signal.aborted)renderer.forceContextLoss()
+   renderer.renderLists.dispose()
+   scene.remove(store.sky)
+   store.contact?.removeFromParent()
  }
  signal.addEventListener('abort',dispose,{once:true})
  function changedShadow(){renderer.shadowMap.needsUpdate=true;invalidate()}
@@ -169,7 +195,11 @@ export async function createViewer(canvas,site,config,signal,report){
    if(!preset)return
    const studies={chichen:[[-29,96,69],[0,12,0]],pisa:[[62,90,36],[1,27,0]],
      delhi:[[-69,126,54],[0,38,0]],giza:[[-161,385,239],[0,42,0]]}
-   const [eye,target]=preset==='aerial'&&!setting&&studies[site.id]||site[preset]
+   const [x,y,z,yaw]=site.figure
+   const angle=site.id==='lalibela'?1.03:site.id==='kyoto'?.46:yaw+(yaw<0?.27:-.27)
+   const range=site.id==='kyoto'?3.82:3.02
+   const figure=[[x+Math.sin(angle)*range,y+(site.id==='kyoto'?1.49:1.12),z+Math.cos(angle)*range],[x,y+.86,z]]
+   const [eye,target]=preset==='figure'?figure:preset==='aerial'&&!setting&&studies[site.id]||site[preset]
    orbit.target.fromArray(target)
    const rel=new T.Vector3().fromArray(eye).sub(orbit.target)
    let factor=1
@@ -190,7 +220,10 @@ export async function createViewer(canvas,site,config,signal,report){
  function pixels(){
    sizePending=false
    const density=Math.min(Math.max(devicePixelRatio,mobile?1:1.32),Math.sqrt((mobile?1.7e6:3.18e6)/(w*h)),2)
-   renderer.setDrawingBufferSize(w,h,density*(still?1:resolution))
+   const ratio=density*(still?1:resolution)
+   if(renderer.getPixelRatio()!==ratio||canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio)){
+     renderer.setDrawingBufferSize(w,h,ratio)
+   }
  }
  function resize(){
    w=canvas.clientWidth;h=canvas.clientHeight
@@ -216,7 +249,7 @@ export async function createViewer(canvas,site,config,signal,report){
      kyoto:y<10?7.35:6.15,
      delhi:Math.max(4.75,9.12-y*.058),
      jerusalem:y<12.2?29.21:y<23?27.74:11.5,
-     tonga:0,lalibela:0,pisa:9.2
+     tonga:0,lalibela:0,pisa:9.2,kaifeng:pagodaRadius(y),sanchi:30.12,gonbad:8.87
    }
    const id=site.id
    let dx=eye.x,dz=eye.z
@@ -239,9 +272,11 @@ export async function createViewer(canvas,site,config,signal,report){
      }
    }else if(site.bounds&&y<site.height+.36){
      const [rx,rz]=id==='uxmal'&&y>7.5?[49.5,6.95]:
+       id==='wudang'?[2.37+1.33*T.MathUtils.smoothstep(y,1.49,2.1),1.75+1.32*T.MathUtils.smoothstep(y,1.49,2.1)]:
+       id==='nanmadol'&&y<1.55?[31.78,39.8]:
        id==='tulum'&&dz>0?[dx>4.66&&dz<1.25?7.2:4.82,3.17]:site.bounds
      const gapX=rx+.25-Math.abs(dx),gapZ=rz+.25-Math.abs(dz)
-     const gate=id==='nanmadol'&&dx>.02&&dx<2.28&&dz>6||id==='trowulan'&&Math.abs(dx)<.53&&y<3.6
+     const gate=id==='nanmadol'&&dx>.02&&dx<2.28&&dz>6||id==='trowulan'&&Math.abs(dx)<.53&&y<5.83
      if(gapX>0&&gapZ>0&&!gate){
        if(site.height+.36-y<Math.min(gapX,gapZ))eye.y=site.height+.37
        else if(gapX<gapZ)eye.x+=Math.sign(dx||1)*gapX
@@ -378,7 +413,8 @@ export async function createViewer(canvas,site,config,signal,report){
    if(!alive)return
    day.wrapT=dusk.wrapT=T.ClampToEdgeWrapping
    sky.plate.value=day;sky.dusk.value=dusk
-   scene.environment=probe(day,res,false)
+   if(!store.probes.has(site.sky))store.probes.set(site.sky,probe(day,shared,false))
+   scene.environment=store.probes.get(site.sky)
    light(config.time??10)
  }
  try{
@@ -392,15 +428,22 @@ export async function createViewer(canvas,site,config,signal,report){
    setting=context.setting
    person=outputs[1];floor=outputs[2].terrainHeight
    person.position.fromArray(site.figure);person.rotation.y=site.figure[3]
-   contact(person,res.own)
+   if(!store.contact){
+     contact(person,shared.own)
+     store.contact=person.children.at(-1)
+   }else person.add(store.contact)
    person.visible=config.show
    scene.add(person)
    reposition()
    renderer.shadowMap.needsUpdate=true
-   await renderer.compileAsync(scene,camera)
+   mark('assets')
+   if(sizePending)pixels()
+   await render.prepare(scene,camera)
    if(!alive)return
+   mark('compiled')
    ready=true
    draw(performance.now())
+   mark('draw')
    report({triangles:renderer.info.render.triangles,calls:renderer.info.render.calls})
    return {
      nudge,light,

@@ -12,18 +12,18 @@ Open a marker or an illustration to visit a monument. Select a name on the map o
 
 - Drag to turn. Scroll or pinch to zoom. Double-click a detail to bring it closer. Slide the view with a right drag or two fingers.
 - Move with W, A, S and D. E raises the viewpoint and Q lowers it. Hold Shift to move faster. **Controls** contains buttons for the same movements.
-- Choose **Aerial** to see the building from above, or **Full view** to return to the opening position. When the model has keyboard focus, the arrow keys turn and tilt the view, + and − zoom and Home resets it.
+- Choose **Aerial** to look down on the roof, **Figure** to see the person beside the building or **Full view** to return to the opening position. When the model has keyboard focus, the arrow keys turn and tilt the view, + and − zoom and Home resets it.
 - Move **Time** between 06:00 and 18:00 to see the shadows change. The path of the sun illustrates a day. It has no particular date or season.
 - **Measure** gives the straight-line distance between two points on the model. Click the points, or use Shift with the arrow keys to position the crosshair and Enter to select.
 - Select **About this monument** for the evidence behind a reconstruction. Seven sites have a wider landscape under **Controls**. The surroundings are generally less certain than the monument.
 
 ## Comparing sizes
 
-[Compare sizes](https://davidfreeborn.github.io/World-in-1500/#compare) opens with all 22 buildings selected. Under **Monuments**, choose **Only** beside one building and tick others to make a smaller group. **Front** shows heights directly. **From above** shows the area each building occupies. **Overlay** brings their centres together.
+[Compare sizes](https://davidfreeborn.github.io/World-in-1500/#compare) opens with all 22 buildings in a single row, from tallest to shortest. On a small screen, follow the row with the arrows below it. **Fit all** brings the whole row into view. Under **Monuments**, choose **Only** beside one building and tick others to make a smaller group. **Front** shows heights directly. **From above** shows the area each building occupies. **Overlay** brings their centres together.
 
-When the models stand side by side, drag one to turn it independently or drag the background to turn the group. In **Overlay**, choose a monument or **All together** under **Rotate**, then drag or use the arrow buttons. Scroll or pinch to zoom and Shift-drag to pan. The same scale applies to every row and stays fixed through a rotation.
+When the models stand side by side, drag one to turn it independently or drag the background to turn the group. In **Overlay**, choose a monument or **All together** under **Rotate**, then drag or use the arrow buttons. Scroll or pinch to zoom and Shift-drag to pan. You can turn a building without changing the scale of the row.
 
-The figures measure 1.70 m including headwear. Eight have clothing based on historical sources. The other fourteen use the same bronze figure as a size reference. The choice of height says nothing about average stature.
+The [figures](research/figures.md) measure 1.70 m including headwear. Eight have clothing based on historical sources. The other fourteen use the same bronze figure as a size reference. The choice of height says nothing about average stature.
 
 ## The evidence
 
@@ -74,8 +74,12 @@ npm run build
 npm test
 node tools/check.mjs
 node tools/check-regions.mjs
+node tools/reuse.mjs
+node tools/speed.mjs
 node tools/travel.mjs
 ```
+
+The reuse check interrupts pending downloads, revisits sites, changes the screen width and tests decoding without workers. The [speed check](research/performance.md) times a complete visit to each monument and a return to two of them. It serves the built atlas from the local machine and writes timings and transfer sizes to `qa/speed.json`. Internet downloads can take longer.
 
 The build writes `dist/` with relative URLs. Serve that directory over HTTP. GitHub Pages serves the root of the `gh-pages` branch. The `main` branch contains the source.
 
@@ -84,9 +88,9 @@ The unit tests decode each comparison mesh and check its bounds against the scal
 ## Model and asset pipeline
 
 - [Site records](src/sites.js) hold longitude and latitude, dimensions, camera positions and lighting. Each [model](src/models/) uses metres with the vertical axis pointing up. The figures have separate meshes.
-- `npm run models` rebuilds geometry, approximates ambient occlusion and groups triangles by material. The comparison uses lighter meshes made by `tools/miniatures.mjs`. It preserves the full mesh at Giza to keep the horizontal courses intact. The compiler quantises the vertices and compresses the data with meshoptimizer and gzip. It also produces the orthographic drawings and their dimensions. To rebuild one model, use `node tools/bake.mjs pisa` and then `node tools/miniatures.mjs pisa` with the appropriate identifier.
+- `npm run models` rebuilds geometry, approximates ambient occlusion and groups triangles by material. The comparison uses lighter meshes made by `tools/miniatures.mjs`. These smaller meshes carry surface colours at their vertices. The pyramid uses the same 203 measured levels as the larger model. A continuous surface follows the dome of the Great Stupa to prevent gaps from opening between stones at small scales. The compiler quantises the vertices and compresses the data with meshoptimizer and gzip. It also produces the orthographic drawings and their dimensions. To rebuild one model, use `node tools/bake.mjs pisa` and then `node tools/miniatures.mjs pisa` with the appropriate identifier.
 - [Ground surfaces](src/ground.js) blend material photographs using a site-wide mask, with separate patterns for wear and vegetation. [Distant relief](research/terrain.md) comes from smoothed elevations. A separate shadow map for the surrounding architecture updates only when the sun changes. [Collision checks](src/navigation.js) run on nearby objects independently of the rendering batches.
-- The [viewer](src/viewer.js) loads on demand. The map needs no WebGL. The 3D views use WebGL 2, physical materials, shadow maps, instanced trees and a reflected scene for the pond. The reflection updates when the camera or scene changes. On compatible desktop hardware a separate pass adds contact shading from the depth buffer. If the camera repeatedly misses frames during motion, the viewer reduces the number of pixels it draws, then restores the full image at rest. The renderer stops when the view is still. A rendered still remains available if the viewer cannot start.
+- The [viewer](src/viewer.js) loads on demand. The map needs no WebGL. The browser fetches the selected model, figure and materials in parallel. Up to two web workers unpack the meshes. Subsequent visits reuse the WebGL context, skies, common textures and recently decoded geometry. The geometry cache holds up to 76 MiB on large screens and 23 MiB on small ones. Leaving the viewer releases its resources after a minute, or 18 seconds on small screens. The 3D views use WebGL 2, physical materials, shadow maps, instanced trees and a reflected scene for the pond. The reflection updates when the camera or scene changes. On compatible desktop hardware a separate pass adds contact shading from the depth buffer. If the camera repeatedly misses frames during motion, the viewer reduces the number of pixels it draws, then restores the full image at rest. The renderer stops when the view is still. A rendered still remains available if the viewer cannot start.
 - After a model or lighting change, build once, run `node tools/posters.mjs` in a Chrome environment with WebGL 2, repeat with the environment variable `TALL=1` for portrait screens, then build again to include the new stills.
 - For an optional rebuild of the geographic and photographic assets, use PowerShell 7 to run `tools/sources.ps1`. It saves the source archives and images in `.cache/`. Then run `npm run map`, `node tools/materials.mjs`, `node tools/land.mjs`, `node tools/relief.mjs` and `node tools/sprigs.mjs`. The relief script downloads missing tiles into `.cache/relief`. The scripts for [patina](tools/patina.mjs) and [gold leaf](tools/kyoto-leaf.mjs) generate their own textures. [Delhi’s ornament](research/delhi.md#carved-inscriptions) needs a local Arabic font at build time.
 

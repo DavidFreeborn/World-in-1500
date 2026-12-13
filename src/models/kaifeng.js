@@ -3,7 +3,7 @@
 import {atelier,PI,abs,sin,cos,round} from './carving.js'
 
 export function build({mat}){
-  const {material,rnd,around,local,box,rod,orb,face,grid,lathe,rect,flower,boss,finish}=atelier(mat,1049)
+  const {material,rnd,around,local,box,rod,orb,face,grid,lathe,rect,boss,finish}=atelier(mat,1049)
   const glaze=material('tile',1.375,{roughness:.465,metalness:.147})
   const bronze=material('bronze',2,{roughness:.43,metalness:.52})
   const dark=glaze(0x3e3030),brown=glaze(0x784d3b),green=glaze(0x46695b),black=glaze(0x1c1718)
@@ -36,26 +36,65 @@ export function build({mat}){
       box(brown,0,.51,.502,.539,.085,.161)
     })
   }
-  function niche(y,z,h){
+  function niche(y,z,h,detail){
     local(0,0,y,z,()=>{
-      const r=.271*h
-      rect(dark,0,h*.5,0,2*r+.072,h)
-      for(let i=0;i<3;i++){
-        const w=r*(1-i*.234)
-        rect(i%2?ochre:edge,0,h*(.344+i*.176),.005+i*.004,2*w,h*(.631-i*.103))
+      // The panel steps in under the glazed hood. Its sill clears the
+      // projecting ledge, which hides the first courses of every upper floor.
+      const r=.29*h
+      const arch=(m,w,base,spring,depth,rise)=>{
+        grid(m,12,1,(u,v)=>{
+          const a=PI*u
+          return [-w*h*cos(a),h*(base+v*(spring-base+rise*sin(a))),depth]
+        },w*h*2,h)
       }
-      orb(ochre,0,.592*h,.018,.175*h,.253*h,.031,12,5)
-      orb(brown,0,.592*h,.034,.147*h,.223*h,.023,12,5)
-      orb(gold,0,.612*h,.057,.082*h,.096*h,.039*h,9,5)
-      orb(umber,0,.69*h,.047,.077*h,.058*h,.045*h,9,4)
-      orb(umber,0,.738*h,.037,.031*h,.027*h,.03*h,7,4)
-      orb(ochre,0,.371*h,.038,.132*h,.174*h,.063*h,10,5)
-      for(const k of [-1,1]){
-        rod(gold,[k*.118*h,h*.412,.056],[k*.044*h,h*.312,.127],.024,.021,6)
-        orb(gold,k*.068*h,.234*h,.061,.092*h,.038*h,.056,8,4)
+      box(edge,0,.367*h,.01,2*r,.733*h,.093)
+      for(let j=0;j<4;j++){
+        const width=r*(1-j*.202)
+        box(ochre,0,h*(.758+j*.059),.011,2*width,h*.062,.091)
+        box(umber,0,h*(.792+j*.059),.051,2*width,h*.014,.063)
       }
-      box(ochre,0,h*.171,.04,.416*h,.074,.137,.337*h,.158)
-      flower(gold,0,h*.167,.12,.046,6)
+      for(const s of [-1,1]){
+        box(ochre,s*.238*h,.376*h,.068,h*.058,h*.711,.049)
+        box(gold,s*.243*h,.38*h,.092,h*.016,h*.637,.017)
+      }
+      arch(ochre,.222,.032,.585,.071,.221)
+      arch(gold,.184,.074,.573,.078,.196)
+      arch(umber,.165,.078,.573,.088,.172)
+      const body=detail?10:7
+      orb(ochre,0,.578*h,.092,.129*h,.137*h,.024*h,body,4)
+      orb(edge,0,.578*h,.105,.114*h,.122*h,.019*h,body,4)
+      // Standing figure. The profile widens again towards the hem.
+      lathe(ochre,0,.126,[[.111*h,.126*h],[.109*h,.161*h],[.075*h,.323*h],[.107*h,.439*h],[.059*h,.488*h],[.045*h,.519*h]],body)
+      orb(umber,0,.607*h,.143,.063*h,.058*h,.061*h,body,4)
+      orb(umber,0,.657*h,.148,.029*h,.025*h,.031*h,7,3)
+      orb(gold,0,.565*h,.166,.055*h,.067*h,.055*h,body,detail?6:4)
+      for(const s of [-1,1]){
+        const arm=[s*.117*h,.302*h,.189]
+        rod(ochre,[s*.084*h,.434*h,.143],arm,.039*h,.044*h,6)
+        rod(gold,arm,[s*.022*h,.37*h,.126+.106*h],.028*h,.016*h,6)
+        if(detail){
+          orb(gold,s*.054*h,.551*h,.163,.011*h,.029*h,.013*h,6,3)
+          rod(umber,[s*.009*h,.571*h,.166+.054*h],[s*.034*h,.566*h,.166+.043*h],.004,.003,4)
+          orb(gold,s*.02*h,.373*h,.126+.112*h,.018*h,.022*h,.019*h,6,3)
+          for(let i=0;i<2;i++){
+            const k=i*.038
+            rod(gold,[s*(.09-k)*h,.145*h,.126+(.065+k)*h],[s*(.055-k)*h,.313*h,.126+(.056+k*.6)*h],.009,.004,5)
+          }
+        }
+      }
+      if(detail){
+        orb(ochre,0,.552*h,.166+.054*h,.009*h,.017*h,.009*h,6,3)
+        rod(edge,[-.014*h,.532*h,.166+.046*h],[.014*h,.532*h,.166+.046*h],.003,.003,5)
+        for(let i=-4;i<=4;i++){
+          const a=i*PI/8
+          orb(gold,.137*h*sin(a),(.575+.147*cos(a))*h,.106,.011*h,.011*h,.012*h,5,3)
+        }
+      }
+      box(ochre,0,.089*h,.131,.329*h,.077*h,.221,.232*h,.181)
+      for(let i=-2;i<=2;i++){
+        const x=i*h*.061
+        boss(gold,[[x+.03*h,.09*h],[x,.133*h],[x-.03*h,.09*h],[x,.064*h]],.239,.016)
+      }
     })
   }
   function opening(y,z,w,h,open){
@@ -82,12 +121,14 @@ export function build({mat}){
       const z=R-run*v
       return [u*z*t,y+rise*v*(.64+.36*v)+lift*abs(u)**3*(1-v)**2+d,z]
     }
-    grid(brown,20,5,(u,v)=>q(2*u-1,v),2*t*R,run)
-    grid(dark,16,3,(u,v)=>q(1-2*u,v,-.106),2*t*R,run)
+    grid(brown,n,top?5:3,(u,v)=>q(2*u-1,v),2*t*R,run)
+    grid(dark,n,1,(u,v)=>q(1-2*u,v,-.106),2*t*R,run)
+    // Match the fascia to the upturned corners all the way to the hip.
+    grid(edge,n,1,(u,v)=>v?q(2*u-1,0,-.106):[(2*u-1)*(R-.137)*t,y-.203,R-.137],2*t*R,.134)
     for(let j=0;j<n;j++){
       const a=2*j/n-1,b=a+2/n,c=(a+b)/2
-      face(umber,q(a,0,-.105),q(b,0,-.105),q(b,0),q(a,0))
-      grid(kiln(),4,top?6:3,(u,v)=>{
+      face(umber,q(a,0,-.106),q(b,0,-.106),q(b,0),q(a,0))
+      grid(kiln(),3,top?6:3,(u,v)=>{
         const p=q(c,v,.052*sin(PI*u))
         p[0]-=.064*cos(PI*u)*(1-.89*run/R*v)
         return p
@@ -119,12 +160,18 @@ export function build({mat}){
         if(abs(x)>.56){
           const s=k*.321
           boss((a+b)%2===0?edge:green,[[x+s*1.51,cy],[x,cy+s],[x-s*1.51,cy],[x,cy-s]],r+.025,.024)
-          if((a+b+i)%4===0)flower(ochre,x,cy,r+.052,s*.831,5)
+          if((a+b+i)%4===0){
+            for(let j=0;j<6;j++){
+              const p=j*PI/3
+              const at=(u,v)=>[x+s*(u*cos(p)-v*sin(p)),cy+s*(u*sin(p)+v*cos(p))]
+              boss(ochre,[at(.05,0),at(.51,-.212),at(.868,0),at(.51,.212)],r+.047,.012)
+            }
+          }
         }
       }
       lathe(umber,w/2,r,[[.154,y],[.168,y+.097],[.137,y+h+shelf-.123],[.178,y+h+shelf]],9)
       if(j%2===0)opening(y+shelf,r+.031,doorW[i],doorH[i],j===(i===0?0:(28-2*(i-1))%8))
-      else niche(y+.105,r+.031,Math.min(h+shelf-.173,1.299))
+      else niche(y+shelf+.019,r+.031,Math.min(h-.037,1.444),i<3)
       const platform=y+h+shelf
       band(r,platform,.123,edge,r+.23)
       band(r+.23,platform+.123,.143,green)
@@ -139,7 +186,6 @@ export function build({mat}){
       }
       const count=round((w+.47)/.64)
       for(let a=0;a<count;a++)bracket((a+.5-count*.5)*(w+.367)/count,platform+.139,r+.139)
-      band(r+out-.137,roofY-.203,.101,edge,r+out)
       eaves(r,roofY,out,r+out-b,rise,top)
       const nextY=roofY+rise
       if(top){

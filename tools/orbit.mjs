@@ -38,6 +38,13 @@ try{
      assert.ok((await sharp(input).stats()).channels[0].stdev>10,id+' blank frame '+j)
      images.push({input,left:(j%4)*275,top:Math.floor(j/4)*134})
      if(j%6===0){
+       // First request a fresh draw without changing the scene, light or
+       // camera. The frame must be byte-identical.
+       await p.locator('#hour').evaluate(input=>input.dispatchEvent(new Event('input')))
+       assert.ok((await capture()).equals(picture),id+' static redraw '+j)
+       // Separately swap out and restore the entire precinct. On some
+       // GPUs a few channels round differently in the multisample resolve.
+       // Bound both the largest change and the fraction affected.
        await p.click('#controls');await p.uncheck('#setting');await frame();await p.check('#setting');await p.click('#fold')
        await c.focus()
        const after=await capture()
@@ -46,8 +53,9 @@ try{
          await sharp(after).png().toFile(dir+'/'+id+'-b.png')
          const a=await sharp(picture).raw().toBuffer(),b=await sharp(after).raw().toBuffer()
          const difference=a.map((v,k)=>Math.abs(v-b[k]))
-         console.log(id,j,'difference',difference.filter(d=>d>0).length,difference.filter(d=>d>6).length)
-         assert.ok(difference.filter(d=>d>0).length===0,id+' static re-render '+j)
+         const changed=difference.filter(d=>d>0).length,max=difference.reduce((a,b)=>Math.max(a,b),0)
+         console.log(id,j,'restored landscape',changed,'of',a.length,'channels differ, maximum change',max)
+         assert.ok(changed<a.length*.001&&max<=1,id+' landscape toggle '+j)
        }
      }
      await c.press('ArrowRight')

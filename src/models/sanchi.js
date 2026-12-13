@@ -2,14 +2,21 @@
 // Elevations from Marshall, Monuments of Sanchi I, pp. 29–38.
 import {atelier,tau,PI,abs,mix,sqrt,sin,cos,polar,round,atan2,hypot} from './carving.js'
 
+export const profile={
+  height:16.46,terrace:4.7244,radius:18.3,crown:5.79,
+  at(y){
+    return sqrt(this.radius**2-(this.radius**2-this.crown**2)*(y/this.height)**2)
+  }
+}
+
 export function build({mat}){
   const {material,rnd,face,grid,box,rod,orb,lathe,around,local,flower,finish}=atelier(mat,1819)
   const stone=material('stone',1.467),plaster=material('plaster',3.12)
   const grey=stone(0x786256),deep=stone(0x695149),buff=stone(0xc6a27e),pink=stone(0xb48e71),pale=stone(0xcebaa1)
   const dressed=()=>stone([0xad8f73,0xc19c7b,0xbb9884,0xbb9272,0xc3987a,0xa88775][Math.floor(6*rnd())],.877+.233*rnd())
   const rubble=()=>stone([0x987961,0x715f5a,0x806d64,0x957a6f,0x887266,0x755f57][Math.floor(6*rnd())],.824+.284*rnd())
-  const H=16.46,B=4.7244,R=18.3,topR=5.79
-  const dome=y=>sqrt(R*R-(R*R-topR*topR)*(y/H)**2)
+  const {height:H,terrace:B,crown:topR}=profile
+  const dome=y=>profile.at(y)
   const T=dome(B)+1.753,F=T+B*.2,G=F+2.9
   // Rough, horizontal sandstone courses interrupted by remnants of render.
   function stonework(y0,y1,rad){

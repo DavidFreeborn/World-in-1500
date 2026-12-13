@@ -1,5 +1,6 @@
 import './visit.css'
-import {sites,siteById,figureId} from './sites.js'
+import {prepare} from './assets.js'
+import {sites,siteById} from './sites.js'
 import {setupMap} from './map.js'
 import {setupScale} from './scale.js'
 import {notes} from './notes.js'
@@ -47,7 +48,10 @@ function preview(id){
 }
 for(const type of ['pointerover','focusin','touchstart'])document.addEventListener(type,e=>{
  const id=e.target.closest?.('a[href^="#"]')?.getAttribute('href').slice(1)
- if(id&&Object.hasOwn(siteById,id))preview(id)
+ if(id&&Object.hasOwn(siteById,id)){
+   preview(id)
+   if(!navigator.connection?.saveData)import('./viewer.js').catch(()=>{})
+ }
 },{passive:true})
 function launch(site,signal){
  const id=site.id,i=sites.indexOf(site),jp=id==='kyoto'
@@ -61,7 +65,7 @@ function launch(site,signal){
       </div>
     </div>
     <div class="view-frame">
-      <div class="stage" aria-busy="true">
+      <div class="stage" data-site="${id}" aria-busy="true">
         <picture><source media="(max-aspect-ratio:1/1)" srcset="./views/${id}-tall.webp"><img class="poster" alt="View of ${site.name}" fetchpriority="high" src="./views/${id}.webp"></picture>
         <canvas aria-label="3D reconstruction of ${site.name}. Arrow keys rotate and tilt. Use plus and minus to zoom, Home to reset." tabindex="0"></canvas>
         <div id="measureText" role="status" hidden></div>
@@ -75,6 +79,7 @@ function launch(site,signal){
           <button data-pose="aerial">Aerial</button>
           <button data-pose="near">${jp?'Pond':'Eye level'}</button>
           ${site.passage?'<button data-pose="passage">Passage</button>':''}
+          <button data-pose="figure" title="See the 1.70 m figure up close">Figure</button>
           <button data-pose="close">${site.detail}</button>
         </div>
         <label class="sun" title="Illustrative daylight from sunrise to sunset">Time <input type="range" id="hour" aria-label="Time of day" min="360" max="1080" step="1" value="600"><output for="hour" id="clock">10:00</output></label>
@@ -100,13 +105,26 @@ function launch(site,signal){
         </div>
       </section>
     </div>`
- const stage=$('.stage'),frame=$('.view-frame'),canvas=stage.querySelector('canvas'),notice=$('.loading')
+ const stage=$('.stage'),frame=$('.view-frame'),notice=$('.loading')
+ const placeholder=stage.querySelector('canvas')
+ const lifetime=new AbortController()
+ const downloads=prepare(site,lifetime.signal)
+ const canvas=downloads.store.canvas??=placeholder
+ if(canvas!==placeholder){
+    canvas.className=''
+    canvas.setAttribute('aria-label',placeholder.getAttribute('aria-label'))
+    placeholder.replaceWith(canvas)
+ }
  const poster=stage.querySelector('.poster')
  const poses=[...host.querySelectorAll('[data-pose]')]
  const expand=$('.expand')
  let api,failed=false
- const lifetime=new AbortController()
- signal.addEventListener('abort',()=>lifetime.abort(),{once:true})
+ signal.addEventListener('abort',()=>{
+    lifetime.abort()
+    // A pooled canvas must not keep the previous controls or scene alive.
+    canvas.remove()
+    api=null
+ },{once:true})
  $('#evidence').onclick=()=>jump('notes-'+id)
  function fullscreen(){
    const active=document.fullscreenElement===frame||frame.classList.contains('fit')
@@ -133,6 +151,10 @@ function launch(site,signal){
    if(e.key==='Escape'&&!pad.hidden){e.preventDefault();e.stopPropagation();controls(false);toggle.focus()}
  },{signal})
  for(const b of poses)b.onclick=()=>{
+   if(b.dataset.pose==='figure'&&!$('#show').checked){
+     $('#show').checked=true
+     api?.human(true)
+   }
    api?.view(b.dataset.pose)
    controls(false)
    canvas.focus({preventScroll:true})
@@ -169,15 +191,10 @@ function launch(site,signal){
  }
  // Start the selected model and its common maps while the viewer
  // module loads and WebGL starts up. Abandon them together on navigation.
- const files=['models/'+id+'.bin','models/'+figureId(site)+'.bin',
-   'textures/'+site.sky+'.webp','textures/patina.webp','textures/sunset.webp']
- if(id==='lalibela')files.push('models/lalibela-court.bin')
- const downloads=new Map(files.map(file=>{
-   const task=fetch(import.meta.env.BASE_URL+file,{signal:lifetime.signal})
-   task.catch(()=>{}) // May abort before the module is ready to await it.
-   return [file,task]
- }))
  import('./viewer.js').then(async({createViewer})=>{
+   // Let the first still reach the screen before the graphics driver
+   // starts up. Subsequent visits can draw into an existing context.
+   if(!downloads.store.renderer)await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
    if(signal.aborted||failed)return
    api=await createViewer(canvas,site,{show:true,downloads},lifetime.signal,report)
    if(!api||signal.aborted)return

@@ -86,10 +86,11 @@ async function comparisons(p){
  await p.waitForFunction(y=>document.querySelector('#plot canvas').dataset.yaw!==y,start.yaw)
  assert.deepEqual((await metrics()).angles,one.angles)
  const box=await canvas.boundingBox()
- const label=await p.locator('[data-label=giza]').boundingBox()
- await p.mouse.move(label.x+label.width/2,box.y+box.height*.22)
+ const x=box.x+await p.locator('[data-label=giza]').evaluate(a=>parseFloat(a.style.left))
+ const y=box.y+await p.locator('.comparison-tick.datum').evaluate(a=>parseFloat(a.style.top))-65*+start.ppm
+ await p.mouse.move(x,y)
  await p.mouse.down()
- await p.mouse.move(label.x+label.width/2+80,box.y+box.height*.22,{steps:4})
+ await p.mouse.move(x+80,y,{steps:4})
  await p.mouse.up()
  assert.equal(await p.inputValue('#turn'),'giza')
  assert.notEqual((await metrics()).angles.giza,0)
@@ -164,6 +165,8 @@ async function visit(p,s){
    await p.uncheck('#setting')
    await p.click('#fold')
  }else assert.equal(await p.locator('#setting').count(),0)
+ await pose('figure')
+ await snap(p,'figure-'+id)
  await pose('close')
  await snap(p,'close-'+id)
  if(['pisa','giza','lalibela','nanmadol','kyoto','andria'].includes(id)){
@@ -311,8 +314,8 @@ try{
    const slow=await localPage(browser,1440,850)
    let release
    const wait=new Promise(resolve=>{release=resolve})
-   const fetched=slow.waitForRequest('**/models/giza.bin',{timeout:12000})
-   await slow.route('**/models/giza.bin',async route=>{
+   const fetched=slow.waitForRequest('**/scale/giza.bin',{timeout:12000})
+   await slow.route('**/scale/giza.bin',async route=>{
      await wait
      await route.fallback()
    })
@@ -321,7 +324,7 @@ try{
    try{
      assert.equal(await slow.evaluate(()=>scrollY),0)
      for(const mode of ['plan','front','plan','front'])await slow.click('[data-mode='+mode+']')
-     assert.equal(await slow.locator('#plot img').count(),0)
+     assert.equal(await slow.locator('#plot img:not(.little)').count(),sites.length)
      assert.equal(await slow.locator('#plot').getAttribute('aria-busy'),'true')
    }finally{release()}
    await slow.waitForSelector('#plot[data-view="front"][aria-busy="false"] canvas[data-models="'+sites.length+'"]')

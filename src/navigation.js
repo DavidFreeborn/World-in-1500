@@ -1,5 +1,26 @@
 import {MathUtils,Vector3,Box3,Matrix4,Quaternion} from 'three'
 
+// A circular limit must clear the diagonals of the pagoda's octagonal
+// eaves and the bells beneath them. Stay closer at the lowest door.
+export function pagodaRadius(y){
+ return Math.min(6.86,Math.max(4.56,7.52-.056*y),5.94+Math.max(0,y-1.8)*.48)
+}
+
+// Interpolate along the stair nosings so that a person walking straight
+// through either gate rises smoothly and keeps the same eye height.
+export function passageFloor(id,x,z){
+ const k=MathUtils.clamp
+ if(id==='trowulan'&&Math.abs(x)<.71)return 2.48*k((5.25-Math.abs(z))/(12*.277),0,1)
+ if(id==='nanmadol'){
+   if(x>-.6&&x<2.76&&z>36.06)return 1.12*k((39.21-z)/3.15,0,1)
+   if(Math.abs(x)<30&&Math.abs(z)<37){
+     if(x>-.6&&x<2.76&&z>21.6)return 1.12+.93*k((24.2-z)/2.6,0,1)
+     return Math.abs(x)<12&&z>-13&&z<=21.6?2.05:1.12
+   }
+ }
+ return 0
+}
+
 // Slide along the exposed sides of the four stairs. Pushing outward along
 // the pyramid's radius here would move a visitor several metres in one step.
 export function stairEdge(p,prior,halfWidth,reach){

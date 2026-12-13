@@ -5,10 +5,17 @@ import {workshop,tau} from './workshop.js'
 // arches on each face. Local z points out from the plane of the masonry.
 export function build({mat}){
  const {root,box,cylinder,wall,group,arch,frame,panel,mesh,rand}=workshop(mat,1184)
- const clay=0xcd976c,cut=0xe3b689,shade=0x513426,ivory=0xf5dbb2
+ const clay=0xcd976c,cut=0xe3b689,ivory=0xf5dbb2
  const gold=mat('bronze',0xeab14b,1,{roughness:.32,metalness:.72})
  const faience=[0x2c6461,0x37827d,0x397570,0x286163].map(c=>mat('plain',c,1,{roughness:.3}))
  const brass=mat('bronze',0x9c6330)
+ // A pale eight-point star in the narrow strips beside the lantern.
+ const star=new T.RingGeometry(.85,1,16)
+ const points=star.attributes.position
+ for(let i=0;i<points.count;i++){
+   const r=i%17%2===0?.287:.195
+   points.setXYZ(i,points.getX(i)*r,points.getY(i)*r,0)
+ }
  function edge(g,y,r,w){
    for(const [off,extra,h,col] of [[0,.12,.14,clay],[.12,.21,.1,cut],[.31,.27,.26,cut],[.49,.14,.12,clay]])box(g,0,y+off,r,w+2*extra,h,extra*2,col)
  }
@@ -44,17 +51,106 @@ export function build({mat}){
      }
    }
  }
+ // White joints separate green squares and six-sided tiles. Truncate
+ // the perimeter tiles at the edges of the frieze, including the corners.
+ function mosaic(g,w,z,y,n,rows){
+   const unit=w/n,h=rows*unit
+   box(g,0,y+h/2,z,w,h,.092,ivory)
+   const colours=()=>faience[Math.floor(rand()*faience.length)]
+   for(let i=0;i<n;i++)for(let j=0;j<rows;j++){
+     const x=((i+.5)-n/2)*unit,v=y+(j+.5)*unit
+     box(g,x,v,z+.05,.367*unit,.367*unit,.023,colours())
+   }
+   for(let axis=0;axis<2;axis++){
+     const across=axis?rows:n,high=axis?n:rows
+     for(let i=0;i<across;i++)for(let j=0;j<=high;j++){
+       const pts=[[-.416,0],[-.254,-.158],[.254,-.158],[.416,0],[.254,.158],[-.254,.158]]
+       const outline=pts.filter(([,v])=>!(j===0&&v<0||j===high&&v>0)).map(([u,v])=>{
+         const a=i+.5+u,b=j+v
+         return new T.Vector2((axis?b:a)*unit,(axis?a:b)*unit)
+       })
+       mesh(g,new T.ShapeGeometry(new T.Shape(outline)),colours(),-w/2,y,z+.061)
+     }
+   }
+ }
+ // An arc is made of a row of round lobes cut into the soffit. The
+ // end bays show the inner halves of arches cut off by the frame.
+ function scallop(g,x,y,z,r,lobes,half=0){
+   const edge=(a,inset)=>{
+     const u=a*Math.PI,k=Math.cos(u)
+     const lobe=Math.sqrt(Math.abs(Math.sin(u*lobes)))
+     const d=r*(inset?.777+.174*lobe:1.11)
+     return [d*k,d*Math.sin(u)*(1.247-.219*Math.abs(k))]
+   }
+   const from=half<0?.5:0,to=half>0?.5:1,n=(to-from)*lobes*8
+   const outline=inner=>Array.from({length:n+1},(_,i)=>edge(from+(to-from)*i/n,inner))
+   panel(g,x,y,z,[...outline(false),...outline(true).reverse()],.141,0xd6a57c,0)
+ }
+ function light(g,x,y,z,r,h,open=true){
+   const s=h-r*1.21
+   const arc=Array.from({length:21},(_,i)=>{
+     const a=i*Math.PI/20
+     return [r*Math.cos(a),s+r*Math.sin(a)*(1.21-.34*Math.abs(Math.cos(a)))]
+   })
+   const contour=[[r*.849,0],[r*.849,s-r*.43],[r,s-.052],...arc,[-r,s-.052],[-r*.849,s-r*.43],[-r*.849,0]]
+   panel(g,x,y,z,contour.map(([a,b])=>[a*1.173,b*1.049]),.106,cut,0)
+   panel(g,x,y,z+.107,contour,.024,open?0x2e211b:0xc69065,0)
+   if(open){
+     for(let i=-2;i<=2;i++)box(g,x+.27*r*i,y+s*.285,z+.145,.022,s*.57,.024,0x523c2d)
+     for(let j=1;j<=2;j++)box(g,x,y+s*.285*j,z+.146,r*1.686,.025,.024,0x523c2d)
+   }
+ }
+ function column(g,x,y,z,h){
+   const marble=mat('marble',0xe6be93,1.1)
+   cylinder(g,x,y+(h-.532)*.5,z,.152,h-.532,marble,12,.122)
+   cylinder(g,x,y+h-.523,z,.187,.103,marble,12)
+   cylinder(g,x,y+h-.342,z,.159,.285,marble,8,.229)
+   for(let i=-1;i<=1;i+=2){
+     cylinder(g,x+i*.126,y+h-.267,z+.197,.07,.071,marble,10).rotation.x=tau/4
+   }
+   for(let j=0;j<2;j++)box(g,x,y+h-.142+.096*j,z,.443+j*.159,.099,.369+j*.103,marble)
+ }
+ function arcade(g){
+   const y=43.344,step=2.196
+   frame(g,0,y+2.634,6.443,9.528,5.754,.127,.189,cut)
+   box(g,0,y+2.589,6.413,9.243,5.444,.068,0xa26c47)
+   for(let j=-2;j<=2;j++){
+     const x=step*j
+     if(Math.abs(j)<2){
+       panel(g,x,y+2.893,6.46,[[-.172,0],[.172,0],[.172,.578],[.142,.687],[.083,.769],[0,.805],[-.083,.769],[-.142,.687],[-.172,.578]],.043,0x382922,0)
+     }
+     scallop(g,x,y+2.956,6.505,1.358,5,j===-2?1:j===2?-1:0)
+     column(g,x,y,6.621,1.729)
+   }
+   for(let j=0;j<4;j++){
+     const x=(j-1.5)*step
+     light(g,x,y,6.469,.565,2.444,j===1||j===2)
+     scallop(g,x,y+1.714,6.575,1.057,7)
+   }
+   for(let j=0;j<=4;j++)box(g,(j-2)*step,y+5.082,6.483,.429,.524,.234,cut)
+   box(g,0,y+5.319,6.501,9.238,.127,.229,cut)
+ }
  for(let k=0;k<4;k++){
    const g=group(root,k*tau/4)
-   wall(g,12.8,54.91,0,6.4,clay,.39,1.08)
+   wall(g,12.8,54.91,0,6.4,clay,.431,1.18)
    if(k===0){
      grille(g,0,.02,.93,3.44,6.427)
      box(g,0,1.1,6.525,1.84,2.2,.09,mat('wood',0x603625,1.9))
      for(let i=0;i<15;i++)box(g,-.85+i*.121,1.09,6.58,.016,2.17,.02,0x36251a)
-     for(let y of [.3,1,1.9])box(g,0,y,6.6,1.78,.063,.04,brass)
+     for(let y of [.3,1,1.9]){
+       box(g,0,y,6.6,1.78,.063,.04,brass)
+       for(let j=-5;j<=5;j++)cylinder(g,j*.16,y,6.647,.022,.054,brass,7).rotation.x=tau/4
+     }
+     for(let s of [-1,1])mesh(g,new T.TorusGeometry(.084,.016,6,16),brass,.167*s,1.183,6.641)
+     box(g,0,1.117,6.623,.045,2.22,.04,0x422918)
+     box(g,0,2.244,6.598,1.85,.109,.086,0x704629)
+     for(let j=0;j<17;j++){
+       const a=(j+.5)*Math.PI/17
+       box(g,1.042*Math.cos(a),2.325+1.293*Math.sin(a),6.554,.148,.161,.083,j%2?0xe4b689:0xd6a378).rotation.z=a
+     }
    }
    for(let row=0;row<3;row++){
-     const y=[8.4,18.7,29.7][row]
+     const y=[9.15,20.68,32.65][row]
      const variant=(k+row)%4
      const count=[1,2,1,2][variant],x0=(row===0&&k%2)?.81:0
      const w=count===1?4.65:6.42
@@ -71,49 +167,44 @@ export function build({mat}){
        fret(g,side*4.623,y+.09,6.449,1.76,6.43,2,4)
      }
    }
-   edge(g,38.84,6.4,12.8)
-   frame(g,0,44.37,6.46,11.7,8.78,.17,.168,cut)
-   for(let i=-1;i<=1;i++){
-     const x=i*3.68
-     grille(g,x,40.32,1.52,6.77,6.435,false)
-     for(let j=-1;j<=1;j+=2)grille(g,x+.73*j,40.5,.51,4.14,6.583,i===0||k===2)
-     for(let j=0;j<13;j++){
-       const a=j*Math.PI/12
-       const o=box(g,x+1.34*Math.cos(a),45.16+1.68*Math.sin(a),6.618,.21,.26,.117,cut)
-       o.rotation.z=a
+   edge(g,42.207,6.4,12.8)
+   arcade(g)
+   edge(g,49.428,6.4,12.8)
+   mosaic(g,12.8,6.432,50.296,17,3)
+   edge(g,53.19,6.4,12.8)
+   merlons(g,6.4,12.8,8,54.76,1.62)
+   // Lantern with two openings under an interlaced screen.
+   box(g,0,61.815,3.34,7,14.29,.32,clay)
+   frame(g,0,62.178,3.53,4.432,8.819,.143,.18,cut)
+   box(g,0,62.171,3.511,4.294,8.652,.083,0xa87550)
+   for(let s of [-1,1]){
+     light(g,s*1.029,57.915,3.572,.531,2.977)
+     scallop(g,s*1.029,60.241,3.689,1.039,7)
+     for(let i=0;i<2;i++)for(let j=0;j<16;j++){
+       mesh(g,star,mat('stone',ivory,1.27),s*(2.55+i*.565),58.03+j*.551,3.508)
      }
    }
-   edge(g,49.41,6.4,12.8)
-   box(g,0,51.67,6.414,12.8,2.71,.126,ivory)
-   for(let row=0;row<5;row++)for(let j=0;j<24;j++){
-     const x=(j-11.5)*12.8/24,y=50.61+row*.532
-     const t=box(g,x,y,6.49,.358,.358,.043,faience[Math.floor(rand()*4)])
-     t.rotation.z=Math.PI/4
-     if((row+j)%2)box(g,x,y,6.523,.135,.135,.027,ivory).rotation.z=Math.PI/4
-   }
-   edge(g,53.34,6.4,12.8)
-   merlons(g,6.4,12.8,10,54.76,1.62)
-   wall(g,7,11.56,54.67,3.5,clay,.32,.88)
-   frame(g,0,60.48,3.53,6.29,9.32,.137,.18,cut)
-   for(let i=-1;i<=1;i++)grille(g,i*1.84,56.13,.67,2.8,3.54,i===0)
-   fret(g,0,59.03,3.555,5.86,5.85,5,4)
-   edge(g,65.52,3.5,7)
-   merlons(g,3.5,7,8,66.06,1.09)
+   fret(g,0,61.632,3.575,4.128,4.742,4,3)
+   edge(g,66.665,3.5,7)
+   mosaic(g,7,3.539,67.411,9,1)
+   edge(g,68.389,3.5,7)
+   box(g,3.247,69.189,3.247,.506,.794,.506,cut)
  }
  box(root,0,54.73,0,12.65,.32,12.65,clay)
- box(root,0,66.14,0,6.92,.19,6.92,clay)
- const dome=new T.SphereGeometry(1,192,28,0,tau,0,Math.PI/2)
+ box(root,0,68.869,0,6.94,.193,6.94,clay)
+ const dome=new T.SphereGeometry(1,128,18,0,tau,0,Math.PI/2)
  const p=dome.attributes.position
  for(let i=0;i<p.count;i++){
-   const a=Math.atan2(p.getX(i),p.getZ(i)),r=2.85+.073*Math.cos(24*a)
-   p.setXYZ(i,r*p.getX(i),3.47*p.getY(i),r*p.getZ(i))
+   const a=Math.atan2(p.getX(i),p.getZ(i)),r=3.023+.099*Math.cos(16*a)
+   p.setXYZ(i,r*p.getX(i),1.846*p.getY(i),r*p.getZ(i))
  }
  dome.computeVertexNormals()
- mesh(root,dome,mat('stone',ivory,1.22),0,66.2,0)
- cylinder(root,0,73.16,0,.076,7.68,brass)
- for(const [y,r] of [[70.92,1.14],[73.025,.81],[74.61,.61],[75.75,.335]]){
-   mesh(root,new T.SphereGeometry(r,40,25),gold,0,y,0)
+ mesh(root,dome,mat('stone',ivory,1.22),0,68.917,0)
+ cylinder(root,0,73.558,0,.076,6.091,brass)
+ for(const [y,r] of [[71.941,.971],[73.837,.639],[75.219,.383],[76.084,.203]]){
+   mesh(root,new T.SphereGeometry(r,28,16),gold,0,y,0)
    for(let a of [-1,1])cylinder(root,0,y+a*r*.915,0,r*.46,.085,gold)
  }
+ cylinder(root,0,76.691,0,.168,.618,gold,14,0)
  return root
 }

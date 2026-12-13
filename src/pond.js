@@ -511,6 +511,7 @@ export function pond(scene,own,small,terrainHeight,rockMat) {
   const inverse=new T.Matrix4(), size=new T.Vector2(), viewProjection=new T.Matrix4()
   const source=scene.children.find(obj=>obj.isDirectionalLight)
   let sky=null,inited=false
+  const lastSun=new T.Vector3()
   const visible=[]
   // Time only moves the surface normals. When the view, model and light
   // stand still the reflection is valid across every animated frame.
@@ -521,7 +522,7 @@ export function pond(scene,own,small,terrainHeight,rockMat) {
     const children=scene.children
     let same=visible.length===children.length
     for(let i=0;i<children.length&&same;i++)same=visible[i]===(children[i].visible?children[i]:null)
-    if(same&&sky===scene.environment&&lastView.equals(camera.matrixWorld)&&
+    if(same&&(!source||lastSun.equals(source.position))&&sky===scene.environment&&lastView.equals(camera.matrixWorld)&&
       lastLens.equals(camera.projectionMatrix)&&w===target.width&&h===target.height)return
     const rows=reflectionRows(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),h)
     if(!rows)return
@@ -532,6 +533,7 @@ export function pond(scene,own,small,terrainHeight,rockMat) {
       inited=true
     }
     if(source){
+      lastSun.copy(source.position)
       u.key.value.copy(source.position).sub(source.target.position).normalize()
       u.sun.value.copy(source.color)
     }

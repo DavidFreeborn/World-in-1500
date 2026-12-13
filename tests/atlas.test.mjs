@@ -5,7 +5,7 @@ import {gunzipSync} from 'node:zlib'
 import {MeshoptDecoder} from 'meshoptimizer/decoder'
 import {geoEqualEarth} from 'd3-geo'
 import {BoxGeometry,Matrix4,Vector3} from 'three'
-import {navigation,stairEdge,wallClearance} from '../src/navigation.js'
+import {navigation,pagodaRadius,passageFloor,stairEdge,wallClearance} from '../src/navigation.js'
 import {terrain} from '../src/landscape.js'
 import {terrainMaterials} from '../src/data/land.js'
 import {sites,figureId} from '../src/sites.js'
@@ -13,6 +13,30 @@ import {centres} from '../src/polities.js'
 import {regionNote} from '../src/regionNotes.js'
 import {build as heketa} from '../src/models/tonga.js'
 import {levels} from '../src/data/courses.js'
+
+import {unpack} from '../src/decode.js'
+
+test('The pagoda camera clears every eave and bell',async()=>{
+  const parts=await unpack(readFileSync('public/models/kaifeng.bin'))
+  let gap=Infinity
+  for(const {pos} of parts)for(let i=0;i<pos.length;i+=3){
+    gap=Math.min(gap,pagodaRadius(pos[i+1])-Math.hypot(pos[i],pos[i+2]))
+  }
+  assert.ok(gap>.10,'minimum radial clearance '+gap)
+})
+
+test('A level approach follows the two gate stairs without jumping',()=>{
+  for(const [id,x,start,end,top] of [['trowulan',0,6,0,2.48],['nanmadol',1,40,18,2.05]]){
+    let previous=0
+    for(let z=start;z>=end;z-=.1){
+      const y=passageFloor(id,x,z)
+      assert.ok(y>=previous&&y-previous<.09)
+      previous=y
+    }
+    assert.ok(Math.abs(previous-top)<.0001)
+  }
+  for(let z=0;z<6;z+=.1)assert.equal(passageFloor('trowulan',0,z),passageFloor('trowulan',0,-z))
+})
 
 await MeshoptDecoder.ready
 const readJSON=path=>JSON.parse(readFileSync(path,'utf8'))
@@ -46,7 +70,7 @@ test('Each political centre has coordinates, a distinct seat and a documented so
   }
 })
 for(const folder of ['models','scale'])for(const {id,height} of [...sites,{id:'miyakami',height:14},...[...new Set(sites.map(figureId))].map(id=>({id,height:1.7}))]){
- if(folder==='scale'&&['miyakami','giza'].includes(id))continue
+ if(folder==='scale'&&id==='miyakami')continue
  test(folder+' '+id+' web mesh decodes in bounds and agrees with the orthographic drawing',()=>{
    const packed=gunzipSync(readFileSync('public/'+folder+'/'+id+'.bin'))
    const end=packed.indexOf(10),header=JSON.parse(packed.subarray(0,end))
@@ -56,14 +80,22 @@ for(const folder of ['models','scale'])for(const {id,height} of [...sites,{id:'m
    assert.ok(Math.abs(dimensions.front.height-H)<.001)
    assert.ok(Math.abs(height-H)<(height>2?.51:.00001))
    assert.ok(Math.abs(dimensions.front.width-header.size[0])<.001)
+   const stride=header.stride??16
+   assert.equal(stride,folder==='scale'?12:16)
+   const bounds=new Set()
    let o=end+1,triangles=0
    for(const part of header.parts){
      const [a,b]=part.bytes
-     const vertices=new Uint8Array(part.count*16)
+     const vertices=new Uint8Array(part.count*stride)
      const indices=new Uint32Array(part.triangles*3)
-     MeshoptDecoder.decodeVertexBuffer(vertices,part.count,16,packed.subarray(o,o+a))
+     MeshoptDecoder.decodeVertexBuffer(vertices,part.count,stride,packed.subarray(o,o+a))
      MeshoptDecoder.decodeIndexBuffer(new Uint8Array(indices.buffer),indices.length,4,packed.subarray(o+a,o+a+b))
      assert.ok(indices.every(n=>n<part.count))
+     const raw=new Uint16Array(vertices.buffer)
+     for(let i=0;i<raw.length;i+=stride/2)for(let j=0;j<3;j++){
+       const q=raw[i+j]
+       if(q===0||q===65535)bounds.add(j*65536+q)
+     }
      assert.ok(part.step>0)
      triangles+=part.triangles;o+=a+b
      if(!['plain','tile','bronze'].includes(part.kind)){
@@ -71,6 +103,7 @@ for(const folder of ['models','scale'])for(const {id,height} of [...sites,{id:'m
      }
    }
    assert.equal(o,packed.length)
+   assert.equal(bounds.size,6,id+" coordinate extrema")
    assert.ok(triangles>(folder==='scale'?2000:10000)&&triangles<610000)
    if(!id.startsWith('person-')){
      assert.equal(dimensions.base.height,5)

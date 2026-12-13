@@ -1,10 +1,10 @@
 import {lalibelaStone} from './models/lalibelaStone.js'
 import * as T from 'three'
 import {stones,shelf} from './ground.js'
-import {MeshoptDecoder as codec} from 'meshoptimizer/decoder'
+import {url,imageFor,readMesh,readImage,getFile,resident,cacheModel} from './assets.js'
 
 const normalPower={jerusalem:.62,coral:.94,marble:.22,stone:.67,wood:.44,plaster:.38,ashlar:.96,delhi:.78,gold:.55}
-const mapKind={tile:'stone',bronze:null,plain:null}
+const styleFor=id=>['chichen','giza','tonga','lalibela','lalibela-court'].includes(id)?id:'base'
 // Fade accumulated dirt up from the ground. Mineral patina is continuous across
 // blocks and uses object metres, independent of the stone or carving UVs.
 function weather(m,map,strength,frequency,id,kind,retention){
@@ -12,7 +12,7 @@ function weather(m,map,strength,frequency,id,kind,retention){
  const coat=id==='chichen'&&['ashlar','stone','plaster'].includes(kind)
  const ornament=kind==='plaster'
  const rock=kind==='ashlar'
- m.customProgramCacheKey=()=> 'weather'+id+kind+strength+'x'+frequency
+ m.customProgramCacheKey=()=> 'weather'+styleFor(id)+kind
  m.onBeforeCompile=s=>{
    s.uniforms.patina={value:map}
    s.uniforms.wear={value:strength}
@@ -109,51 +109,37 @@ function weather(m,map,strength,frequency,id,kind,retention){
      `)
  }
 }
-export const url=(file)=>import.meta.env.BASE_URL+file
-
-export function resources(signal,maxAnisotropy=4,textureLimit=Infinity,downloads){
- const retention={value:0}
+export {url}
+export function resources(signal,maxAnisotropy=4,textureLimit=Infinity,prepared){
+ const store=prepared?.store,retention={value:0}
  const live=new Set(),textures=new Map(),bitmaps=new Set()
  let dead=false
- function own(thing){
-   if(dead){thing.dispose();throw new DOMException('Disposed','AbortError')}
-   live.add(thing)
-   return thing
+ function own(x){
+   if(dead){x.dispose();throw new DOMException('Disposed','AbortError')}
+   live.add(x)
+   return x
  }
- async function bytes(file){
-   const response=await (downloads?.get(file)??fetch(url(file),{signal}))
-   downloads?.delete(file)
-   if(!response.ok)throw Error('Could not load '+file)
-   return response
- }
+ const bytes=file=>getFile(file,signal)
  function texture(name,normal=false){
    const key=name+(normal?'-n':'')
+   if(store?.images.has(key))return Promise.resolve(store.images.get(key))
    if(!textures.has(key))textures.set(key,(async()=>{
-     const response=await bytes('textures/'+key+'.webp')
-     const blob=await response.blob()
-     let bitmap=await createImageBitmap(blob,{imageOrientation:'flipY',colorSpaceConversion:'none'})
-     const factor=textureLimit/Math.max(bitmap.width,bitmap.height)
-     if(!dead&&factor<1){
-       const original=bitmap
-       try{
-         bitmap=await createImageBitmap(original,{resizeWidth:Math.max(1,Math.round(bitmap.width*factor)),
-           resizeHeight:Math.max(1,Math.round(bitmap.height*factor)),resizeQuality:'high',colorSpaceConversion:'none'})
-       }finally{original.close()}
-     }
+     const bitmap=await (prepared?.take('tex:'+key)??readImage(key,textureLimit,signal))
      if(dead){bitmap.close();throw new DOMException('Disposed','AbortError')}
-     bitmaps.add(bitmap)
-     const t=own(new T.Texture(bitmap))
+     const t=new T.Texture(bitmap)
+     if(store&&resident(key))store.images.set(key,t)
+     else{own(t);bitmaps.add(bitmap)}
      t.flipY=false
      t.colorSpace=normal||name==='patina'||name.endsWith('-land')?T.NoColorSpace:T.SRGBColorSpace
      t.wrapS=t.wrapT=T.RepeatWrapping
      t.anisotropy=Math.min(12,maxAnisotropy)
      t.needsUpdate=true
      return t
-   })())
+   })().catch(e=>{textures.delete(key);throw e}))
    return textures.get(key)
  }
  async function surface(kind,opts,vertexColors=true){
-   const k=Object.hasOwn(mapKind,kind)?mapKind[kind]:kind
+   const k=imageFor(kind)
    const [map,normalMap]=k?await Promise.all([texture(k),texture(k,true)]):[null,null]
    const n=normalPower[k]??.72
    return own(new T.MeshStandardMaterial({
@@ -161,48 +147,53 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity,downloads
      map,normalMap,normalScale:new T.Vector2(n,n),...opts
    }))
  }
+ async function finishBatch(id,part,small){
+   const {kind,opts}=part
+   if(small)return own(new T.MeshStandardMaterial({vertexColors:true,roughness:kind==='bronze'?.51:.87,
+      metalness:kind==='bronze'?.37:0,...opts}))
+   const k=imageFor(kind)
+   const reuse=store&&(!k||resident(k))
+   const wear={lalibela:.8,'lalibela-court':.8,jerusalem:.35,tonga:.82,chichen:.92,giza:.89,delhi:.85,pisa:.64,kyoto:.25,miyakami:.25,nanmadol:.82,tulum:.55,uxmal:.96,raqchi:.36,wudang:.21,aksum:.76}[id]??(id.startsWith('person-')?0:.58)
+   const key=kind+'@'+styleFor(id)+'@'+wear+JSON.stringify(opts)
+   if(reuse&&store.materials.has(key))return store.materials.get(key)
+   const material=await surface(kind,opts)
+   if(wear&&material.map&&kind!=='gold')weather(material,await texture('patina'),wear,id==='giza'?.55:1,id,kind,retention)
+   if(reuse&&!dead){
+      if(store.materials.has(key))return store.materials.get(key)
+      live.delete(material)
+      store.materials.set(key,material)
+   }
+   return material
+ }
+ function geometry({pos,normal,uv,rgb,index,kind,opts}){
+   const g=own(new T.BufferGeometry())
+   g.setAttribute('position',new T.BufferAttribute(pos,3))
+   if(uv)g.setAttribute('uv',new T.BufferAttribute(uv,2))
+   g.setAttribute('color',new T.BufferAttribute(rgb,3,true))
+   g.setAttribute('normal',new T.BufferAttribute(normal,3,true))
+   g.setIndex(new T.BufferAttribute(index,1))
+   return {kind,opts,geometry:g}
+ }
  async function model(id,scale=false){
-   const response=await bytes((scale&&id!=='giza'?'scale/':'models/')+id+'.bin')
-   const stream=response.body.pipeThrough(new DecompressionStream('gzip'))
-   const raw=new Uint8Array(await new Response(stream).arrayBuffer())
-   const end=raw.indexOf(10)
-   const {parts,min,size}=JSON.parse(new TextDecoder().decode(raw.subarray(0,end)))
-   await codec.ready
-   let offset=end+1
+   let items
+   if(store?.models.has(id)){
+     const record=store.models.get(id)
+     store.models.delete(id);store.models.set(id,record)
+     items=record.items
+   }else{
+     const parts=await (prepared?.take(id)??readMesh((scale?'scale/':'models/')+id+'.bin',signal))
+     signal.throwIfAborted()
+     items=parts.map(geometry)
+     if(store&&cacheModel(store,id,items))items.forEach(x=>live.delete(x.geometry))
+   }
    const group=new T.Group()
    group.name=id
-   const items=parts.map(async({kind,step,opts,count,triangles,bytes:[a,b]})=>{
-     const start=offset;offset+=a+b
-     const material=await surface(kind,opts)
-     const wear={lalibela:.8,'lalibela-court':.8,jerusalem:.35,tonga:.82,chichen:.92,giza:.89,delhi:.85,pisa:.64,kyoto:.25,miyakami:.25,nanmadol:.82,tulum:.55,uxmal:.96,raqchi:.36,wudang:.21,aksum:.76}[id]??(id.startsWith('person-')?0:.58)
-     if(wear&&material.map&&kind!=='gold')weather(material,await texture('patina'),wear,id==='giza'?.55:1,id,kind,retention)
-     const data=new Uint8Array(count*16), indices=new Uint32Array(triangles*3)
-     codec.decodeVertexBuffer(data,count,16,raw.subarray(start,start+a))
-     codec.decodeIndexBuffer(new Uint8Array(indices.buffer),indices.length,4,raw.subarray(start+a,start+a+b))
-     const pos=new Float32Array(count*3),uv=new Float32Array(count*2)
-     const normal=new Int8Array(count*3),rgb=new Uint8Array(count*3)
-     const u16=new Uint16Array(data.buffer),i16=new Int16Array(data.buffer),i8=new Int8Array(data.buffer)
-     const lut=new Uint8Array(256)
-     for(let i=0;i<256;i++)lut[i]=Math.round(255*(i/255)**2.2)
-     for(let i=0;i<count;i++){
-       for(let c=0;c<3;c++){
-         pos[i*3+c]=min[c]+u16[8*i+c]*size[c]/65535
-         normal[i*3+c]=i8[i*16+10+c]
-         rgb[i*3+c]=lut[data[i*16+13+c]]
-       }
-       uv[2*i]=i16[8*i+3]/step;uv[2*i+1]=i16[8*i+4]/step
-     }
-     const geom=own(new T.BufferGeometry())
-     geom.setAttribute('position',new T.BufferAttribute(pos,3))
-     geom.setAttribute('uv',new T.BufferAttribute(uv,2))
-     geom.setAttribute('color',new T.BufferAttribute(rgb,3,true))
-     geom.setAttribute('normal',new T.BufferAttribute(normal,3,true))
-     geom.setIndex(new T.BufferAttribute(indices,1))
-     const obj=new T.Mesh(geom,material)
+   group.add(...await Promise.all(items.map(async item=>{
+     const material=await finishBatch(id,item,scale&&!item.geometry.attributes.uv)
+     const obj=new T.Mesh(item.geometry,material)
      obj.castShadow=true;obj.receiveShadow=true
      return obj
-   })
-   group.add(...await Promise.all(items))
+   })))
    return group
  }
  return {own,texture,surface,model,bytes,retention,dispose(){

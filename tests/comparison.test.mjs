@@ -1,55 +1,112 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {layout,comparisonGuide} from '../src/compareGuide.js'
+import {entry,layout,frame,ticks,labels} from '../src/compareGuide.js'
 import {sites} from '../src/sites.js'
 
-function buildings(){
-  let left=0
-  return [...sites].sort((a,b)=>b.height-a.height).map(site=>{
-    const {front,plan}=JSON.parse(readFileSync(new URL('../public/plates/'+site.id+'.json',import.meta.url)))
-    const radius=Math.hypot(plan.width,plan.height)/2
-    const item={site,height:front.height,radius,rings:[radius],x:left+radius}
-    left+=2*radius+25
-    return item
-  })
-}
+const catalogue=[...sites].sort((a,b)=>b.height-a.height)
+const plates=new Map(catalogue.map(site=>[site.id,JSON.parse(readFileSync(new URL('../public/plates/'+site.id+'.json',import.meta.url)))]))
+const items=(list=catalogue)=>list.map(s=>entry(s,plates.get(s.id)))
+const modes=['front','plan','3d']
+const sizes=[[900,161],[300,122],[370,157],[568,295],[300,376],[390,530],[945,389],[1320,645],[1920,540]]
 
-function marks(w,view,mode,zoom=1,pan=0){
-  const layer={},ruler={style:{}}
-  const draw=comparisonGuide({clientWidth:w,querySelector:s=>s==='.comparison-marks'?layer:ruler})
-  const centre=view.height/2,ppm=view.ppm*zoom
-  const rows=view.rows.map(r=>({...r,x:view.mid-(r.centre||0)*ppm,y:centre+pan+(r.base-centre)*zoom}))
-  draw(view,rows,ppm,mode,false)
-  return layer.innerHTML
-}
-
-test('Fitted comparisons retain every monument in short and portrait plots',()=>{
-  const items=buildings()
-  for(const [w,h] of [[900,161],[300,122],[370,157],[568,295],[300,376],[390,530],[1320,645]]){
-    for(const mode of ['front','plan','3d']){
-      const view=layout(w,h,items,mode)
-      assert.ok(view.ppm>0)
-      assert.deepEqual(view.rows.flatMap(r=>r.entries.map(m=>m.site.id)),items.map(m=>m.site.id))
-      assert.ok(!marks(w,view,mode).includes('compare-number'))
-      let last=0
-      for(const r of view.rows){
-        assert.ok(r.base-r.top*view.ppm>=last-.01)
-        assert.ok(r.span*view.ppm<=view.width+.001)
-        last=r.base+r.bottom*view.ppm
-        assert.ok(last<=h)
-      }
+test('Fit all puts every rotated envelope on the same unbroken baseline',()=>{
+  for(const [w,h] of sizes)for(const mode of modes){
+    const view=layout(w,h,items(),mode)
+    const pose=frame(view,view.fit)
+    assert.equal(view.items.length,catalogue.length)
+    assert.ok(Number.isFinite(pose.ppm)&&pose.ppm>0)
+    assert.ok(pose.scroll<.001)
+    let last=view.left-.001
+    for(const [i,m] of view.items.entries()){
+      assert.equal(m.site.id,catalogue[i].id)
+      assert.ok(m.radius>=Math.hypot(m.plate.plan.width,m.plate.plan.height)/2-.0001)
+      const centre=pose.x+m.x*pose.ppm
+      assert.ok(centre-m.radius*pose.ppm>=last)
+      last=centre+m.radius*pose.ppm
+      assert.ok(last<=view.left+view.width+.001)
+      assert.ok(pose.y-m.top*pose.ppm>=view.pad-.001)
+      assert.ok(pose.y+m.bottom*pose.ppm<=view.pad+pose.height+.001)
     }
   }
 })
 
-test('Panning a magnified multi-row chart generates only visible grid lines',()=>{
-  const w=390,view=layout(w,530,buildings(),'front')
-  assert.ok(view.rows.length>=2)
-  for(const pan of [-18000,18000]){
-    const html=marks(w,view,'front',100,pan)
-    const ticks=[...html.matchAll(/<div style="top:([^p]+)px/g)]
-    assert.ok(ticks.length<=view.height/30+2)
-    assert.ok(ticks.every(([,top])=>+top>=10&&+top<=view.height))
+test('A desktop overview gives every model its name and height in height order',()=>{
+  for(const [w,h] of [[945,389],[1320,453],[1700,460]])for(const mode of modes){
+    const view=layout(w,h,items(),mode)
+    assert.ok(view.long)
+    const pose=frame(view,view.fit)
+    const names=labels(view,pose)
+    assert.deepEqual(names.map(n=>n.name),catalogue.map(s=>s.name))
+    assert.deepEqual(names.map(n=>n.site.height),catalogue.map(s=>s.height))
+    assert.ok(names.every((n,i)=>i===0||n.centre-names[i-1].centre>=23.9))
+  }
+})
+
+test('Paging the enlarged row reaches every caption, including the end stops',()=>{
+  for(const [w,h] of [[300,330],[370,290],[568,295],[800,192],[1320,490]])for(const mode of modes){
+    const view=layout(w,h,items(),mode)
+    const first=frame(view,view.ppm,-Infinity)
+    const last=frame(view,view.ppm,Infinity)
+    assert.equal(first.offset,0)
+    assert.equal(last.offset,last.scroll)
+    assert.ok(view.ppm>view.fit)
+    const seen=new Set()
+    for(let d=0;d<last.scroll+view.width;d+=view.width*.835){
+      const pose=frame(view,view.ppm,d)
+      const names=labels(view,pose)
+      for(const [i,label] of names.entries()){
+        seen.add(label.site.id)
+        const before=names[i-1]
+        if(before)assert.ok(label.centre-label.width/2>=before.centre+before.width/2-.01)
+      }
+    }
+    assert.deepEqual([...seen],catalogue.map(s=>s.id),mode+' at '+w+'px')
+  }
+})
+
+test('At high zoom the smallest monuments stay close enough to compare',()=>{
+  const view=layout(370,335,items(),'3d')
+  const pose=frame(view,10,Infinity)
+  const names=labels(view,pose)
+  assert.deepEqual(names.slice(-2).map(n=>n.site.id),['wudang','tonga'])
+  for(const m of view.items.slice(-2)){
+    assert.ok(m.slot*pose.ppm>=2*m.radius*pose.ppm)
+    assert.ok(m.slot*pose.ppm<view.width/2)
+  }
+})
+
+test('Turning or overlaying a subset preserves its common scale',()=>{
+  const subset=catalogue.filter(s=>['chichen','pisa','andria'].includes(s.id))
+  for(const [w,h] of sizes)for(const mode of modes){
+    const row=items(subset)
+    const view=layout(w,h,row,mode)
+    const original=frame(view,view.ppm)
+    const centres=row.map(m=>m.x)
+    row[0].angle=Math.PI/4
+    const after=layout(w,h,row,mode)
+    assert.deepEqual(row.map(m=>m.x),centres)
+    assert.equal(after.ppm,original.ppm)
+    const over=frame(after,after.ppm,120,0,true)
+    assert.equal(over.ppm,original.ppm)
+    assert.equal(over.scroll,0)
+    assert.equal(over.x,view.mid)
+    assert.equal(labels(after,over).length,0)
+  }
+})
+
+test('The metre scale displays only visible ticks at every pan and zoom',()=>{
+  for(const [w,h] of sizes)for(const mode of modes){
+    const view=layout(w,h,items(),mode)
+    for(const zoom of [view.fit,view.ppm,view.maxZoom])for(const pan of [-18000,0,18000]){
+      const pose=frame(view,zoom,0,pan)
+      const marks=ticks(view,pose,mode)
+      assert.ok(marks.length<=pose.height/30+2)
+      for(const mark of marks){
+        assert.ok(mark.y>=view.pad-.01&&mark.y<=view.pad+pose.height+.01)
+        const unit=mode==='plan'?zoom:zoom*Math.cos(view.tilt)
+        assert.ok(Math.abs(mark.y-(pose.y-mark.value*unit))<.01)
+      }
+    }
   }
 })

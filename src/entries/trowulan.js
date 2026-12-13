@@ -3,7 +3,7 @@ export const site={
  height:16.5,width:11.5,breadth:'across both wings',horizon:93,sky:'clouds',bounds:[5.75,5.25],
  light:[-.72,.84,.72],figure:[1.02,0,5.94,-.42],figureType:'tonga',
  aerial:[[-17,30,23],[0,5.5,0]],home:[[-8.6,8.8,30.7],[0,7.75,0]],span:20.5,shadow:34,
- detail:'Guardian mask',close:[[2.15,6.72,6.6],[0,6.85,1.84]],near:[[-.68,1.64,11],[0,4.22,1.93]],
+ detail:'Guardian mask',close:[[2.15,6.72,6.6],[0,6.85,1.84]],near:[[-.29,1.64,11],[0,3.95,1.93]],
  tag:'Majapahit',period:'13th or 14th century',
  intro:'A carved face looks down from above the doorway at Bajang Ratu. Beyond the dark stone lintel a narrow passage leads to a second flight of steps.',
  caveat:'Restorers completed work here in 1992. The surviving wings give little indication of how far the walls continued in 1500.'
