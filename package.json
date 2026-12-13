@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build --base ./",
+    "build": "vite build --base ./ && node tools/delivery.mjs",
     "map": "node tools/map.mjs",
     "models": "node tools/bake.mjs && node tools/miniatures.mjs",
     "miniatures": "node tools/miniatures.mjs",

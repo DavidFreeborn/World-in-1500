@@ -54,6 +54,11 @@ function pump(){
    slot.worker.postMessage({key:job.key,bytes:job.bytes})
  }
 }
+// Overlap fetching the first decoder module with the first model.
+export function primeDecoder(){
+ if(disabled||pool.length)return
+ try{finish(start())}catch{disabled=true}
+}
 export function decode(bytes,signal){
  return new Promise((resolve,reject)=>{
    queue.push({key:next++,bytes,signal,resolve,reject})

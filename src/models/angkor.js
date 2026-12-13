@@ -2,6 +2,7 @@
 // along the approach. See Glaize pp. 62–65 and Nafilyan's sections.
 import {atelier,PI,sin,cos,abs,mix,round} from './carving.js'
 
+import {random} from './masonry.js'
 import {relief} from './stonework.js'
 import {lotusStudy,towerRadii} from './lotus.js'
 import {figurePlan} from './figurePlan.js'
@@ -616,6 +617,17 @@ export function build({mat}){
   }
   // Slab paving. Broad colour changes are deliberately quiet against
   // the much more closely divided sandstone courses of the walls.
+  // Weathering crosses joints. Sample the same field at shared corners
+  // and use a separate seed so the layouts beyond this terrace stay put.
+  const wear=random(9501)
+  const soil=Float32Array.from({length:128*128},()=>wear()-.5)
+  function stain(x,z,span){
+    const a=Math.floor(x/span),b=Math.floor(z/span)
+    const curve=t=>t*t*(3-2*t)
+    const k=curve(x/span-a),l=curve(z/span-b)
+    const at=(i,j)=>soil[(i&127)+((j&127)<<7)]
+    return mix(mix(at(a,b),at(a+1,b),k),mix(at(a,b+1),at(a+1,b+1),k),l)
+  }
   function court(w,d,y,z,skip){
     let a=-d*.5
     while(a<d*.5-.002){
@@ -627,10 +639,25 @@ export function build({mat}){
         if(u>w*.5-.654)u=w*.5
         const X=(x+u)*.5,Z=z+(a+b)*.5
         if(!skip(X,Z)){
-          const edge=.012+.012*rnd(),p=(q,t)=>[q,y+.032+rnd()*.007,t+z]
-          const tone=.851+.119*rnd()+.085*sin(.118*X-.161*Z)+.07*sin(.184*X+.123*Z)
+          const edge=.006+.012*rnd(),p=(q,t)=>{
+            const T=t+z,shift=(wear()-.5)*edge
+            const shade=.989+.244*stain(q,T,12.7)+.174*stain(q,T,4.51)+.117*stain(q,T,1.89)
+            return [q+shift,y+.032+rnd()*.007,T+shift,shade*(.949+.087*wear())]
+          }
+          const tone=.851+.139*rnd()
           const m=sandstone([0xa59780,0xa1957b,0x9d957e,0xaa9980][Math.floor(rnd()*4)],tone)
-          face(m,p(x+edge,b-edge),p(u-edge,b-edge),p(u-edge,a+edge),p(x+edge,a+edge),rnd()*4,rnd()*4)
+          const corners=[p(x+edge,b-edge),p(u-edge,b-edge),p(u-edge,a+edge),p(x+edge,a+edge)]
+          const turn=Math.floor(4*wear())
+          const [A,B,C,D]=corners.slice(turn).concat(corners.slice(0,turn))
+          const U=rnd()*4,V=rnd()*4
+          if(wear()<.106){
+            // A short broken arris and the triangular return to the bed.
+            const sx=.04+wear()*.104,sy=.047+wear()*.15
+            const E=A.map((q,i)=>mix(q,D[i],sx)),F=A.map((q,i)=>mix(q,B[i],sy))
+            face(m,F,B,C,E,U,V)
+            face(m,E,C,D,null,U+.18,V+.32)
+            face(m,E,[A[0],y+.004,A[2],.72],F,null,U,V)
+          }else face(m,A,B,C,D,U,V)
         }
         x=u
       }

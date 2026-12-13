@@ -1,3 +1,4 @@
+import {foliateBell} from './foliate-bell.js'
 import * as T from 'three'
 import {quarry} from './masonry.js'
 import {workshop,tau} from './workshop.js'
@@ -120,34 +121,15 @@ export function build({mat}){
  function shaft(g,x,y,z,r,h,c){
    const material=typeof c==='number'?rock(c):c
    function turned(list){
-     mesh(g,new T.LatheGeometry(list.map(([w,H])=>new T.Vector2(w*r,H)),24),material,x,y,z)
+     mesh(g,new T.LatheGeometry(list.map(([w,H])=>new T.Vector2(w*r,H)),22),material,x,y,z)
    }
    box(g,x,y+.019,z,3.169*r,.038,3.169*r,material)
    turned([[1.55,.036],[1.589,.049],[1.526,.074],[1.418,.087],[1.273,.093],[1.156,.115],
      [1.185,.128],[1.322,.131],[1.329,.146],[1.218,.158],[1.053,.171],[.982,h-2.41*r],
      [1.089,h-2.326*r],[1.096,h-2.217*r],[.993,h-2.143*r],[.971,h-2.101*r]])
-   // Flute the surface of the bell itself. Each rib curls under the
-   // abacus and merges back into the neck without a detached leaf.
-   const positions=[],uv=[],indices=[],n=72
-   const rings=[[-2.149,.994,0],[-1.979,1.016,.043],[-1.794,1.037,.078],
-     [-1.525,1.08,.126],[-1.27,1.136,.168],[-1.03,1.195,.19],
-     [-.851,1.264,.196],[-.743,1.331,.153],[-.683,1.362,.089],
-     [-.628,1.371,.014],[-.583,1.409,0],[-.523,1.419,0],[-.436,1.356,0]]
-   for(let j=0;j<rings.length;j++)for(let i=0;i<=n;i++){
-     const [v,radius,depth]=rings[j],a=tau*i/n,b=a*9
-     const d=r*(radius+depth*(.52+.378*Math.cos(b)+.141*Math.cos(3*b)))
-     const h0=r*(v-.619*depth*(1-Math.cos(b)))
-     const k=positions.length/3
-     positions.push(d*Math.sin(a),h0,d*Math.cos(a))
-     uv.push(a*r*1.21,h0)
-     if(j&&i)indices.push(k-n-2,k-n-1,k,k-n-2,k,k-1)
-   }
-   const bell=new T.BufferGeometry()
-   bell.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-   bell.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-   bell.setIndex(indices)
-   bell.computeVertexNormals()
-   mesh(g,bell,material,x,y+h,z)
+   // Plain shafts beneath carved vine-leaf capitals. The bell rises
+   // through the neck moulding to the underside of the square abacus.
+   mesh(g,foliateBell(r,1.708*r),material,x,y+h-2.151*r,z)
    box(g,x,y+h-.391*r,z,2.842*r,.172*r,2.842*r,material)
    box(g,x,y+h-.272*r,z,2.78*r,.094*r,2.78*r,material)
    box(g,x,y+h-.112*r,z,3.096*r,.225*r,3.096*r,material)

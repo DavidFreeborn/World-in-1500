@@ -6,6 +6,8 @@ The 4.4 × 3.15 m dimensions set the corner column centres. The 5.54 m height ru
 
 Look at the two central door leaves. A small eye on each circular plate holds a metal ring. On the lower panels, a narrow groove runs down each petal of the flowers in low relief. The depth of the relief, the shape of the eyes and the arrangement of the flowers are conjectural.
 
+[Zhang Jianwei, figure 10](https://www.sohu.com/a/820325405_121124715), describes the unusual pose of the immortal. He holds a tablet and sits sideways on the phoenix. The figures at opposite ends turn towards one another, as do the birds. A [description of the roof in Beijing Daily](https://peking.bjd.com.cn/content/s68fc428de4b0221b9beea70b.html) records dragons, phoenixes, lions and horses among the ridge animals. The model follows this evidence for the rider, the procession on the hips and the opposing heads on the main ridge. The order, spacing, individual poses and relief of the end tiles are interpretations.
+
 ## Sources
 
 - [Academy of Chinese Studies](https://chiculture.org.hk/sc/china-five-thousand-years/3544)

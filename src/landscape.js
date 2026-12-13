@@ -175,7 +175,7 @@ export async function landscape(scene,site,res,small){
  const state={contactWeight:floor?.material.userData.contactWeight,water:null,setting:null,
    terrainHeight(x,z){
      if(site.id==='nanmadol'||site.id==='trowulan')return passageFloor(site.id,x,z)
-     if(pit&&Math.abs(x)<1.01&&z>10.35&&z<38)return Math.max(0,12.02*(z-18.1)/19.9)
+     if(pit&&Math.abs(x)<1.01&&z>10.35&&z<38)return passageFloor(site.id,x,z)
      if(pit&&Math.max(Math.abs(x),Math.abs(z))<11.9)return 0
      return (enabled||jp)&&env?env.terrainHeight(x,z):pit?12:0
    },

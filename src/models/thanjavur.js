@@ -220,6 +220,14 @@ export function build({mat}){
     box(umber,x,y+.034*h,z+.119*h,.805*h,.017*h,.411*h)
     box(buff,x,y+.049*h,z+.119*h,.81*h,.016*h,.411*h,.848*h,.432*h)
     box(light,x,y+.062*h,z+.119*h,.853*h,.017*h,.434*h,.834*h,.425*h)
+    // A continuous cushion under the carving with one cadenced row
+    // of overlapping lotus lobes. The base and lip meet the seat.
+    grid(buff,58,5,(u,v)=>{
+      const a=2*PI*14*u,F=Math.sin(PI*v)
+      const e=Math.max(0,1-4*(u-.5)**2)
+      const rise=.018*F*(.871-.36*Math.cos(a))+.004*e
+      return [x+h*.793*(u-.5),y+h*(.016+.048*v),z+h*(.325+rise),.884+6*rise]
+    },.81*h,.078*h)
     if(pose===4){
       for(let i=-2;i<=2;i++)leaf(buff,x,y+.099*h,z,.251*h,.577*h,.103*h,.448*i)
     }else{
@@ -238,6 +246,16 @@ export function build({mat}){
       box(buff,x+.493*k*opening,y+.49*a,f+.043*w,.028*w,.831*a,.018*w)
     }
     box(umber,x,y+.923*a,f+.017*w,opening,.057*a,.067*w)
+    // Return each jamb to the back of the aperture. A hollow moulding
+    // runs above the figure behind the massive overhanging cornice.
+    for(const k of signs){
+      box(rose,x+.471*k*opening,y+.491*a,f+.014*w,.013*w,.818*a,.034*w)
+      box(light,x+.466*k*opening,y+.491*a,f+.016*w,.006*w,.816*a,.038*w)
+    }
+    grid(buff,1,6,(u,v,i,j)=>{
+      const [b,d]=[[.864,.001],[.872,.023],[.879,.029],[.889,.031],[.897,.033],[.903,.041],[.923,.046]][j]
+      return [x+opening*(u-.5),y+b*a,f+w*d]
+    },opening,a*.081)
     for(const k of signs){
       const u=x+k*(opening*.5+w*.067)
       pillar(u,y,f,a,w*.063)

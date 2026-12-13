@@ -6,7 +6,7 @@ export const site={
  passage:[[.12,1.68,16.23],[0,1.68,8]],detail:'Carved window',close:[[3.35,9.88,9.56],[.12,9.52,6]],near:[[9.74,1.65,10.2],[0,1.88,6.28]],
  tag:'Ethiopian Empire',period:'Probably 13th century',
  intro:'Stand at the rim of the courtyard and you look straight across the roof of the Church of St George. Masons cut a trench around a block of volcanic rock, then hollowed it out.',
- caveat:'The model follows a modern survey of the church. The shape of the cliff and the amount of weathering in 1500 are estimates.'
+ caveat:'The model follows a modern survey of the church. The shape of the cliff, the steps down to the passage and the weathering in 1500 are estimates.'
 }
 const link=(url,label)=>'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+label+'</a>'
 export const notes=[

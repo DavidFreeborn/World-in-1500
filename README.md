@@ -21,7 +21,7 @@ At [Monks Mound](https://davidfreeborn.github.io/World-in-1500/#cahokia), **Aeri
 
 At [Hagia Sophia](https://davidfreeborn.github.io/World-in-1500/#istanbul), change **Year** to compare the first dome of 537 with its taller replacement in 562 and the Ottoman mosque of 1500. The camera stays in place as you change the building. The [research note](research/istanbul.md) explains where the evidence leaves room for more than one interpretation.
 
-Choose **West pools** at [Angkor Wat](https://davidfreeborn.github.io/World-in-1500/#angkor) for a view across the water. **Sculpture** takes you to a seated figure at Thanjavur or Borobudur and to a portal at Strasbourg. The [architectural review](research/architectural-review.md) pairs 28 details with the same views from the previous edition. The [earlier comparisons](research/details.md) show the development of the figures and carvings.
+Choose **West pools** at [Angkor Wat](https://davidfreeborn.github.io/World-in-1500/#angkor) for a view across the water. **Sculpture** takes you to a seated figure at Thanjavur or Borobudur and to a portal at Strasbourg. There are also close views of sculpture at Bajang Ratu, Wudang, Kaifeng, Sanchi, Uxmal and Tulum. The [latest illustrated review](research/detail-audit.md) pairs 46 views of 17 monuments with the same angles from the previous edition. The [architectural review](research/architectural-review.md) and [earlier comparisons](research/details.md) show how the reconstructions have changed.
 
 ## Comparing sizes
 
@@ -99,9 +99,14 @@ node tools/epochs.mjs
 node tools/closeups.mjs
 node tools/speed.mjs
 node tools/travel.mjs
+node tools/equivalence.mjs
+node tools/progressive.mjs
+node tools/motion.mjs
 ```
 
 The reuse check interrupts pending downloads, revisits sites, changes the screen width and tests decoding without workers. The shader check holds graphics programs open during a change of scene. It requires Chrome with KHR_parallel_shader_compile. The chronology and epoch checks switch between historical reconstructions at Cahokia and Hagia Sophia. The handoff check pauses seven downloads to compare the still with the first live view. The orbit check tests the camera at Pisa and Delhi. The [speed check](research/performance.md) times a complete visit to each monument and a return to two of them. It serves the built atlas from the local machine and writes timings and transfer sizes to `qa/speed.json`. Internet downloads can take longer.
+
+The equivalence check compares decoded vertex and triangle data in the source and the build. The progressive loading check turns the model while the full download is paused and checks the final camera angle. The [motion test](research/performance.md) measures the time to the first turn and the time to full detail separately.
 
 The build writes `dist/` with relative URLs. Serve that directory over HTTP. GitHub Pages serves the root of the `gh-pages` branch. The `main` branch contains the source.
 

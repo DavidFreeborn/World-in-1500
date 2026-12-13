@@ -11,9 +11,19 @@
 
 In [*Russian Archaeology* 3 (2025), pp. 247–51](https://journals.rcsi.science/0869-6063/article/view/355435), Vladimir Sedov compares two chronicle accounts of roofing the church in 1479. Both name craftsmen from Novgorod and describe a covering of German iron over wood. One account refers specifically to the domes. Whether the work extended to the whole roof is less certain.
 
-[Restorers](https://www.sedmitza.ru/text/559104.html) found pale iron sheets directly on the masonry beneath the later domes. They also found stone sockets for the crosses and iron loops for the stays. The discovery prompted debate over whether the early covering followed the masonry closely or stood on a timber frame. The model allows for timber beneath rounded caps that taper towards the crosses. Their precise curves remain conjectural.
+[Restorers](https://www.sedmitza.ru/text/559104.html) found pale iron sheets directly on the masonry beneath the later domes. They also found stone sockets for the crosses and iron loops for the stays. The restoration account dates the profile then visible to the sixteenth century. The team kept it because replacing it with a supposed fifteenth-century outline would have involved guesswork. Scholars disagree about whether the earliest covering lay directly on the brick vaults or on a timber frame.
+
+The reconstruction shows rounded caps following the curve of a vault, with room for boarding. It places the anchors about 2.1 m down the curve from the crown, following the reported distance of about three arshins. The rise, cross proportions, sheet joints, finish and number of stays remain estimates. A measured profile for 1500 has yet to be established.
 
 [Ivan Snegirev](https://azbyka.ru/otechnik/Ivan_Snegirev/pamjatniki-moskovskoj-drevnosti/2) records German iron over the altar roof in connection with a fire in 1493 and gilded copper over the domes in 1550. A [study of historical gilding techniques, p. 6 of the PDF](https://grad.samgtu.ru/2542-0151/article/download/458868/722198#page=6) dates gilding to 1479, with further gilding in 1547. The model gives more weight to the chronicle and the surviving iron. It shows pale metal on all five domes and darker iron on the lower roofs. Neither the colour of the sheets in 1500 nor the spacing of their folded edges is known.
+
+## Paint and stone in 1500
+
+The [Kremlin Museums](https://kreml.ru/ru/museums/uspenskii-sobor/stenopis/stenopis-1) record a commission in 1481 for Dionisy and his fellow painters to make the icon screen. Sections of the earliest [altar frescoes](https://kreml.ru/ru/museums/uspenskii-sobor/stenopis/altarnye-pomeshheniia) survive. Scholars have dated them as early as 1480 and as late as 1515. The museum favours a date soon after 1481. The earliest campaign that covered the whole interior took place in 1513–15.
+
+The exterior requires separate evidence. [*Sorok sorokov*, vol. 1, pp. 31–32](https://djvu.online/file/FeRAFpui3GtDq) dates the frescoes on the west and south portals to the sixteenth century. I found no firm date that would place those scenes over the doors by 1500. The model leaves the stone visible there.
+
+[V. D. Chernyy’s account of the exterior finishes, pp. 33–34](https://articult.rsuh.ru/upload/articult/journal_content/036/ARTICULT-36_%284-2019%2CP.29-40%29-Chernyy.pdf#page=5) informed the warmer limestone walls and paler limewashed brick drums. Traces of pink on the arches leave the date and extent of any painted scheme in doubt. The [restoration history](https://www.sedmitza.ru/text/559104.html) also records disagreement over the original finish of the stonework. The contrast between the walls and drums is an interpretation.
 
 ## Doors and other details
 

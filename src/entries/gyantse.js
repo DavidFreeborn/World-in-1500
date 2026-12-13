@@ -11,6 +11,6 @@ export const site={
 const source=(href,title)=>`<a href="${href}" target="_blank" rel="noopener noreferrer">${title}</a>`
 export const notes=[
  `Kumbum means “a hundred thousand images”. At Gyantse, Prince Rabten Kunzang Phak sponsored a stupa that visitors could enter and climb. ${source('https://rubinmuseum.org/projecthimalayanart/essays/gyantse-kumbum/','Shengnan Dong')} counts 73 chapels. Inside, murals surround large statues of painted clay.`,
- `Each terrace turns through twenty corners. Above the terraces, the round storey houses four major temples. The painted eyes recall stupas in Nepal’s Kathmandu Valley. The timber brackets beneath the eaves draw on a Chinese building tradition.`,
+ `Each terrace turns through twenty corners. Above the terraces, the round storey houses four major temples. A ${source('https://silkroadgallery.co.uk/products/kumbum-chorten-gyantse-photos-of-tibet','courtyard photograph')} shows the painted surround rising above the door. Its pattern in 1500 is uncertain. The painted eyes recall stupas in Nepal’s Kathmandu Valley. The timber brackets beneath the eaves draw on a Chinese building tradition.`,
  `The model uses the height of 35 m given in Gyurme Dorje’s <i>Tibet Handbook</i> (1999, p. 260). ${source('https://www.tibetol.cn/2013/06/25/78bccc94ba8e11eeb3d00c42a1e8003a.html','Tibet Online')} gives 32 m and a drum 20 m across. The lower terraces follow the first-storey plan published by the Rubin Museum.`
 ]

@@ -14,6 +14,8 @@ An [oblique view of the southern gateway’s eastern pillar](https://commons.wik
 
 [Marshall, p. 35](https://wiswo.org/books/_resources/book-reference-pdfs/Marshall-1983-The%20Monuments%20of%20S%C4%81%C3%B1ch%C4%AB-Vol1.pdf#page=69), describes individual slabs spanning the lower path from the terrace wall to the railing. Inscriptions suggest that separate donors gave many of them. He found a long stretch of pavement intact in the north-east and only patches elsewhere. The model completes the circuit. The spacing of the joints and the amount of wear are estimates. The two flights meet on a single landing beside the upper path.
 
+[Anandajoti Bhikkhu’s photograph of the south gate](https://commons.wikimedia.org/wiki/File:018_Lions_uphold_the_Pillar_(33428081050).jpg) provides a second view of the mouths. The openings narrow at the corners, where the paired lips meet the cheeks. The shallow projections of the tongues, the spacing of the upper teeth and the amount of wear along each rim are estimates.
+
 ## Sources
 
 - [Archaeological Survey of India](https://asi.nic.in/pages/WorldHeritageBuddhistMonumentsatSanchi)

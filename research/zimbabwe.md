@@ -16,7 +16,7 @@ The tower stands inside the Great Enclosure at [Great Zimbabwe](https://www.metm
 | 25 ft | 32 ft |
 | 27 ft 6 in | 30 ft 2 in |
 
-An earlier height of 32 ft, about 9.75 m, informs the reconstruction of the damaged upper courses. The closing circumference of 26.4 ft is an extrapolation. The number of courses, dimensions of individual stones, slight bulge and summit paving are illustrative. The extent of the reported toothed ornament is uncertain. The reconstruction leaves it out, along with excavation cuts.
+An earlier height of 32 ft, about 9.75 m, informs the reconstruction of the damaged upper courses. The closing circumference of 26.4 ft is an extrapolation. The number of courses, dimensions of individual stones, slight bulge and summit paving are illustrative. [Hall, chapter XII, pp. 242–243](https://www.gutenberg.org/files/62501/62501-h/62501-h.htm#Page_243) records masonry inside the tower, including beneath the damaged summit. A door, chamber, internal stair or superstructure would be speculative. The early holes were excavation cuts. Hall describes ten surviving dentelle blocks, including two loose ones, and reports two courses of wedge-shaped stones projecting 2 inches beneath heavier ties. The model shows these teeth from the southeast around the east face. The endpoint towards the north, their exact spacing and the fit of the uppermost stones are uncertain.
 
 ## Limits of the record
 

@@ -73,9 +73,11 @@ export function finish(renderer,own,small){
      }`
  }))
  quad.add(new T.Mesh(own(new T.PlaneGeometry(2,2)),m))
+ let direct=false
+ draw.setArea=area=>{direct=area>2250000}
  function draw(scene,camera){
    renderer.getDrawingBufferSize(size)
-   if(size.x*size.y>2250000)return basic(scene,camera)
+   if(direct)return basic(scene,camera)
    target.setSize(size.x,size.y)
    u.inverseSize.value.set(1/size.x,1/size.y)
    u.planes.value.set(camera.near,1-camera.near/camera.far)
@@ -94,7 +96,7 @@ export function finish(renderer,own,small){
     renderer.getDrawingBufferSize(size)
     // Compile against the target used by the first draw. Compiling for the
     // canvas here would build a second set of shaders with tone mapping.
-    if(size.x*size.y<=2250000)renderer.setRenderTarget(target)
+    if(!direct)renderer.setRenderTarget(target)
     try{return renderer.compileAsync(scene,camera,lights)}
     finally{renderer.setRenderTarget(null)}
  }

@@ -8,13 +8,24 @@ function boxes(g){
  let list=pages.get(g)
  if(list)return list
  list=[]
- const ix=g.index.array,p=g.attributes.position
- const point=new Vector3()
- for(let start=0;start<ix.length;start+=stride){
-   const box=new Box3()
-   const end=Math.min(start+stride,ix.length)
-   for(let i=start;i<end;i++)box.expandByPoint(point.fromBufferAttribute(p,ix[i]))
-   list.push(box)
+ const ix=g.index.array,p=g.attributes.position.array
+ // Two levels limit the number of bounds touched by each wheel event.
+ // Build once, directly from the unpacked three-component positions.
+ for(let first=0;first<ix.length;first+=32*stride){
+   const range={box:new Box3(),parts:[],first}
+   const limit=Math.min(first+32*stride,ix.length)
+   for(let start=first;start<limit;start+=stride){
+     const box=new Box3(),{min,max}=box
+     const end=Math.min(start+stride,limit)
+     for(let i=start;i<end;i++){
+       const j=3*ix[i],x=p[j],y=p[j+1],z=p[j+2]
+       min.x=Math.min(x,min.x);min.y=Math.min(y,min.y);min.z=Math.min(z,min.z)
+       max.x=Math.max(x,max.x);max.y=Math.max(y,max.y);max.z=Math.max(z,max.z)
+     }
+     range.box.union(box)
+     range.parts.push(box)
+   }
+   list.push(range)
  }
  pages.set(g,list)
  return list
@@ -34,17 +45,20 @@ export function sightline(){
      if(g.boundingSphere&&!ray.intersectsSphere(g.boundingSphere))return
      const metres=scaled?d.copy(ray.direction).applyMatrix3(linear.setFromMatrix4(transform)).length():1
      const ix=g.index.array,p=g.attributes.position
-     const ranges=boxes(g)
-     for(let page=0;page<ranges.length;page++){
-       const box=ranges[page]
-       if(!ray.intersectBox(box,hit))continue
-       if(hit.distanceToSquared(ray.origin)*metres*metres>best*best&&!box.containsPoint(ray.origin))continue
-       const start=page*stride,end=Math.min(start+stride,ix.length)
-       for(let i=start;i<end;i+=3){
-         a.fromBufferAttribute(p,ix[i])
-         b.fromBufferAttribute(p,ix[i+1])
-         c.fromBufferAttribute(p,ix[i+2])
-         if(ray.intersectTriangle(a,b,c,false,hit))best=Math.min(best,ray.origin.distanceTo(hit)*metres)
+     for(const {box:bounds,parts:ranges,first} of boxes(g)){
+       if(!ray.intersectBox(bounds,hit))continue
+       if(hit.distanceToSquared(ray.origin)*metres*metres>best*best&&!bounds.containsPoint(ray.origin))continue
+       for(let page=0;page<ranges.length;page++){
+         const box=ranges[page]
+         if(!ray.intersectBox(box,hit))continue
+         if(hit.distanceToSquared(ray.origin)*metres*metres>best*best&&!box.containsPoint(ray.origin))continue
+         const start=first+page*stride,end=Math.min(start+stride,ix.length)
+         for(let i=start;i<end;i+=3){
+           a.fromBufferAttribute(p,ix[i])
+           b.fromBufferAttribute(p,ix[i+1])
+           c.fromBufferAttribute(p,ix[i+2])
+           if(ray.intersectTriangle(a,b,c,false,hit))best=Math.min(best,ray.origin.distanceTo(hit)*metres)
+         }
        }
      }
    }

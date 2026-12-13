@@ -13,3 +13,7 @@ The [east entrance](https://www.andriarte.it/CastelDelMonte/portale-frontone.htm
 At the windows, separate shafts support the inner and outer arches. Each shaft opens into a fluted capital beneath a square slab. The profiles of these supports and the depth of the narrow openings in the tower walls are estimates.
 
 The [architectural account](https://www.casteldelmonte.net/full-width/architettura/) dates the present staircase to 1928. A simpler flight here indicates the rise to the east portal. Its arrangement, the roof finish and the condition of the stonework in 1500 are uncertain.
+
+## Window sculpture
+
+The [east bifora](https://www.andriarte.it/CastelDelMonte/biforaEST.html) and [north trifora](https://www.andriarte.it/CastelDelMonte/triforaNord.html) distinguish the outer colonnettes in breccia from the slender marble members within. The east description specifies vine-leaf capitals on the outer pair. Shafts stay smooth. The model extends a version of that foliage to related capitals. Individual leaf patterns and lost members are conjectural.

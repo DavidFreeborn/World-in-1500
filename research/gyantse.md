@@ -15,3 +15,7 @@ The four sides of the square chamber beneath the spire each bear a pair of eyes.
 ## Limits
 
 The accounts use different conventions to count storeys and chapels. Dong describes four terraces, the drum, two levels around the central pillar and a chapel inside the spire. The model follows her sequence. The timber framing, door leaves, outer windows, plaster, brackets, metal bands and paving suggest the materials and distribution of details. Their number and exact colours are estimates. Repainting and repairs separate the photographed exterior from its appearance in 1500. The interior stairs, murals and statues are omitted.
+
+## Doorway in the drum
+
+A [view of the Kumbum from the courtyard](https://silkroadgallery.co.uk/products/kumbum-chorten-gyantse-photos-of-tibet) shows the coloured surround rising above the doorway within the white drum, below its own cornice. Scaffolding interrupts the view. [The opening beneath the eyes](https://www.traveladventures.org/continents/asia/pelkor-chode-monastery13.html) belongs to the smaller square stage above the drum. The model gives the drum a timber frame, patterned border and projecting lintel on each of its four main axes. The profile, colours and motifs are proposed details.

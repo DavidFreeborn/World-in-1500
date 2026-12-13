@@ -9,3 +9,7 @@ The [east face of the tower](https://commons.wikimedia.org/wiki/File:Koutoubia_m
 The model repeats the upper arcade on each face. It simplifies the carved capitals, the interlaced screen on the lantern and the pale star pattern at its corners. The positions of individual stones, glaze colours and details of the finial draw on later evidence. The building has undergone repairs. No precise record establishes the surface or the shape of every ornament in 1500.
 
 [The Minbar from the Kutubiyya Mosque](https://resources.metmuseum.org/resources/metpublications/pdf/The_Minbar_from_the_Kutubiyya_Mosque.pdf#page=39) describes the large green and white tiles fixed with nails. The model gives these pieces separate edges, with shallow chips in the glaze. The fastenings, differences in colour and wear are illustrative.
+
+## Openings and gallery
+
+The [Museum With No Frontiers description](https://islamicart.museumwnf.org/database_item.php?id=monument%3BISL%3Bma%3BMon01%3B4%3Bfr) and [close photograph of the minaret](https://commons.wikimedia.org/wiki/File:Koutoubia_minaret_detail_DSCF6414.jpg) guide the contrast between the narrower horseshoe lights and the gallery’s interlaced lobes. The model uses slender shafts, leaf capitals, paired scrolls and stepped imposts. The carving, grille divisions and the precise distribution of openings and blind arches are interpretive.

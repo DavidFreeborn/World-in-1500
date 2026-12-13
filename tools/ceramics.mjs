@@ -63,15 +63,21 @@ function niche(u,v,dust,salt){
  const z=votive(u,1-v),hm=votive(u-.006,1-v)+votive(u+.006,1-v)+votive(u,1-v-.003)+votive(u,1-v+.003)
  const wear=(z-.25*hm)
  const x=abs(u-.5),y=1-v
- const green=hypot(x*.436,(y-.587)*.49)<.146&&z<.032
- const ochre=green?[94,99,68]:[155,100,52]
  const t=.028+y*.799,X=x*.436
- const skin=((t>.53&&t<.638&&z>.046)||(X<.024&&t>.39&&t<.452&&z>.082))
- const lids=t-.587-3*(X-.018)**2-.055*(X-.018)
- const lips=t-.551-9*X*X
- const lines=skin?(.32*bell(lids/.0017)+.2*bell((lids-.012)/.002))*bell((X-.02)/.013)+.33*bell(lips/.002)*bell(X/.012):0
- const s=.746+.298*smooth(z/.047)+.145*dust+.06*salt+.132*smooth((wear+.002)*217)+(skin?.119:0)-lines
- return [ochre.map((c,i)=>c*s+z*[269,306,199][i]),.108*z+.32*wear+.00023*dust+.000088*salt]
+ const halo=hypot(X,t-.587)
+ const green=hypot(X,(t-.44)*.54)<.175&&z<.032
+ const hand=X<.028&&t>.384-.18*X&&t<.452&&z>.079
+ const skin=((t>.527&&t<.639&&z>.044)||hand)
+ const hair=t>.606&&t<.691&&z>.038&&(!skin||t>.628+.011*bell(X/.033))
+ const amber=green?(abs(halo-.106)<.009?[157,115,62]:[68,97,76]):
+   skin?[172,116,63]:hair?[116,72,43]:[144,87,44]
+ const lids=t-.586-6*(X-.018)**2-.079*(X-.018)
+ const lips=t-.55-11*X*X+.0016*cos(340*X)
+ const lines=skin?(.42*bell(lids/.0016)+.31*bell((lids-.012+17*(X-.019)**2)/.002))*bell((X-.02)/.013)+.38*bell(lips/.0014)*bell(X/.013):0
+ // Dark glaze collects under the raised outlines. Retain the crisp
+ // fine ridges of the die in the normal map after filtering the mesh.
+ const s=.789+.26*smooth(z/.045)+.131*dust+.056*salt+.165*smooth((wear+.002)*198)-lines
+ return [amber.map((c,i)=>c*s+z*[145,183,121][i]),.15*z+.445*wear+.00014*dust+.00008*salt]
 }
 const chalk=[209,204,173],teal=[55,138,143],blue=[39,68,101],ink=[32,49,74],saffron=[182,132,71]
 function tessera(u,v,dust,salt,cols,rows,rgb,joint=1){

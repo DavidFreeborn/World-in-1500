@@ -88,9 +88,9 @@ export function build({mat}){
       box(vermilion,k*(a+.114),h*.451,.067,.093,h*.909,.104)
       box(teal,k*(a+.193),h*.451,.063,.045,h*.921,.133)
       box(black,k*(a+.111),.118,.088,.256,.236,.156)
-      for(let j=0;j<7;j++)fret(ochre,k*(a+.108),(.179+.103*j)*h,.127,.034)
+      for(let j=0;j<7;j++)fret(ochre,k*(a+.108),(.179+.103*j)*h,.117,.034)
       const x=k*w*.146,y=h*.445
-      pull(gilt,patina,x,y,.115,.06,principal?1:0)
+      pull(gilt,patina,x,y,principal?.113:.096,.06,principal?1:0)
       if(principal){
         for(const Y of [.139,.451,.771]){
           for(let i=0;i<4;i++){
@@ -106,7 +106,7 @@ export function build({mat}){
     box(teal,0,h*.943,.107,w+.581,.128,.231)
     box(ochre,0,h*.971,.13,w+.705,.036,.307)
     box(pine,0,h*1.024,.148,w+.817,.12,.386)
-    for(let j=-4;j<=4;j++)fret(ochre,(w+.476)*j/9,h*.943,.227,.052)
+    for(let j=-4;j<=4;j++)fret(ochre,(w+.476)*j/9,h*.943,.221,.052)
     if(principal){
       for(const k of signs){
         const x=k*(a+.368)
@@ -118,7 +118,7 @@ export function build({mat}){
       for(let i=-5;i<=5;i++){
         const x=i*(w+1.17)/11
         box(i%2?lapis:teal,x,h*1.055,.262,.142,.144,.577)
-        fret(gilt,x,h*1.054,.56,.065)
+        fret(gilt,x,h*1.054,.549,.065)
       }
       box(vermilion,0,h*1.106,.288,w+1.633,.103,.816)
       box(ochre,0,h*1.137,.31,w+1.72,.06,.837)
@@ -215,35 +215,54 @@ export function build({mat}){
   const drum=y
   lathe(cream,0,0,[[10.03,y],[10.12,y+.186,ash],[10.171,y+.303,red],[10.06,y+.47,white],[9.968,y+4.146,red],[9.985,y+4.417,black],[10.071,y+4.686,teal],[10.28,y+4.87,clay],[10.62,y+5.26,ochre],[10.69,y+5.336,red],[10.746,y+5.495,white],[10.61,y+5.668,cream],[10.04,y+5.91],[0,y+5.91]],156)
   around(4,()=>{
-    local(0,0,drum,10.068,()=>{
-      box(white,0,1.912,-.301,4.413,3.824,.644)
-      box(earth,0,3.285,-.204,6.672,.19,1.41)
-      box(teal,0,3.178,-.188,5.691,.121,1.301)
-      gate(2.51,3.065,true)
+    // Set the flat threshold beyond the fullest roll of the drum
+    // (10.171 m) and return both jambs into the curved plaster surface.
+    local(0,0,drum,10.194,()=>{
+      box(white,0,1.51,-.302,3.833,3.02,.642,3.408,.642)
+      gate(2.154,2.606,true)
+      box(earth,0,3.034,.058,4.226,.074,1.462)
+      box(ochre,0,3.089,.068,4.317,.041,1.476)
+      box(teal,0,3.119,.058,4.305,.022,1.461)
+      // A compact stepped surround under the projecting timber eaves.
+      // Arched borders join at the centre, with matching strip lengths
+      // and a single timber bed carrying the polychrome ornament.
+      const base=3.118,top=4.19
+      const lintel=[[0,top],[.217,4.079],[.581,3.995],[.867,3.949],
+        [.988,3.849],[1.044,3.738],[1.084,3.612],[1.17,3.481],
+        [1.292,3.387],[1.452,3.343],[1.597,3.298],[1.816,base]]
+      const band=[[.0,.129,teal],[.055,.149,gilt],[.081,.158,lapis],
+        [.131,.156,ochre],[.171,.198,vermilion],[.212,.193,teal],[.26,.127]]
       for(const k of signs){
-        const P=(t,d)=>[k*(2.474*(1-t)**.733+d*(.91-.731*t)),3.26+t*1.565-.218*sin(t*PI*2),.191+.303*d]
-        for(let j=0;j<28;j++){
-          const a=j/28,b=(j+1)/28
-          const i=k>0?a:b,l=k>0?b:a
-          const rear=t=>[P(t,1)[0],P(t,1)[1],-.767]
-          face(earth,P(i,0),P(l,0),[0,3.257,.192])
-          face(red,P(l,1),P(i,1),rear(i),rear(l))
-          for(const [p,q,m] of [[0,.331,vermilion],[.331,.456,gilt],[.456,.81,teal],[.81,1,ochre]]){
-            face(m,P(i,p),P(i,q),P(l,q),P(l,p))
-          }
-          if(j%2===0)orb(gilt,...P(a,.667),.069,.078,.061,7,4)
+        const P=(j,i)=>{
+          const [x,y]=lintel[j],[d,z]=band[i]
+          return [k*x*(1-d*.97),base+(y-base)*(1-d),z]
         }
-        for(let j=0;j<8;j++){
-          const t=j/8,x=k*(2.18*(1-t)**.86)
-          flower(j%2?teal:gilt,x,3.513+1.067*t,.229,.167,7)
+        for(let j=0;j<lintel.length-1;j++){
+          const l=k>0?j+1:j,r=k>0?j:j+1
+          const L=P(l,0),R=P(r,0),C=P(l,6),D=P(r,6)
+          const back=([x,y])=>[x,y,-.655]
+          // L is the outboard point on the right. Faces share
+          // the same coordinates at the ridge and at the eaves.
+          face(earth,C,D,[D[0],base,.127],[C[0],base,.127])
+          face(clay,R,L,back(L),back(R))
+          for(let i=0;i<6;i++)face(band[i][2],P(l,i),P(r,i),P(r,i+1),P(l,i+1))
         }
-        for(let j=0;j<6;j++)fret(gilt,k*1.238,3.37+.116*j,.413,.165-.013*j)
+        for(const [x,y,r] of [[.543,3.409,.149],[.382,3.665,.061],
+          [.746,3.241,.063],[.318,3.228,.055]]){
+          orb(lapis,x*k,y,.126,r*1.17,r*1.17,.032,12,5)
+          flower(gilt,x*k,y,.151,r,8)
+        }
+        for(let i=2;i<=8;i++){
+          const [x,y,z]=P(i,3)
+          orb(gilt,x,y,z,.028,.035,.032,8,4)
+        }
       }
-      flower(gilt,0,3.987,.231,.376,12)
+      orb(teal,0,3.495,.121,.334,.335,.048,24,7)
+      rosette(ochre,gilt,0,3.495,.16,.295,12)
     })
     for(const k of signs)local(k*.542,0,drum,0,()=>{
-      const z=10.015
-      box(soot,0,2.273,z,1.024,1.244,.059)
+      const z=10.028
+      box(soot,0,2.273,z-.051,1.024,1.244,.161)
       for(let u=-2;u<=2;u++)box(earth,u*.181,2.266,z+.064,.052,1.198,.067)
       for(const s of signs)box(teal,0,2.273+s*.607,z+.095,1.155,.087,.182)
     })
@@ -257,9 +276,9 @@ export function build({mat}){
     box(earth,0,4.874,.314,.197,.243,.824,.341,.982)
     box(lapis,0,5.043,.424,.312,.126,.803)
     box(teal,0,5.196,.514,.293,.157,.718)
-    fret(ochre,0,5.192,.882,.112)
-    fret(ochre,0,4.65,.569,.083)
-    if(i%3===0)flower(gilt,0,4.876,.817,.098,6)
+    fret(ochre,0,5.192,.871,.112)
+    fret(ochre,0,4.65,.564,.083)
+    if(i%3===0)flower(gilt,0,4.876,.765,.098,6)
   }))
   y+=5.91
   // Divide one flat plaster face into adjoining regions of colour. Every

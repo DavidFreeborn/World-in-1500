@@ -28,26 +28,36 @@ export function build({mat}){
    const top=y+weights[i]*height/total,r=radius(y),rt=radius(top)
    const ring=new T.Mesh(new T.CylinderGeometry(rt-.102,r-.102,top-y+.001,96),core)
    ring.position.y=(top+y)*.5;root.add(ring)
-   // Keep the final plain courses. The summit was already disturbed when surveyed.
-   const count=Math.round(tau*r/(.276+rand()*.06))
+   // Two rows of eastern dentelles under the broader tie stones. The
+   // northern limit of the pattern and lost courses are conjectural.
+   const teeth=i===n-3||i===n-2
+   const count=Math.round(tau*r/(i===n-1?.456:.276+rand()*.06))
    const start=rand()*tau
    let a=start
    for(let j=0;j<count;j++){
      const b=start+tau*(j+1+(j===count-1?0:(rand()-.5)*.36))/count
      // A continuous uneven bed shared with the next course. Clip
      // corners independently rather than crowning every block.
-     const depth=(rand()-.5)*.036
+     const azimuth=((a+b)/2)%tau
+     const wedge=teeth&&azimuth>Math.PI*.231&&azimuth<Math.PI*.552
+     const depth=(rand()-.5)*(wedge?.009:.036)
      const bed=(t,row)=>row===0||row===n?0:
         .009*Math.sin(12*t+row*1.39)+.0045*Math.sin(29*t-row*3.4)+.003*Math.sin(41*t+row)
      const lean=(rand()-.5)*.025
      const project=(u,v,h)=>{
        const t=a+(b-a)*u
        const y0=y+bed(t,i)+.0012,y1=top+bed(t,i+1)-.0012
-       return point(t,r+(rt-r)*v+depth+h+(u-.5)*lean,y0+(y1-y0)*v)
+       // Each tooth is the exposed arris of a block set on the diagonal.
+       const tooth=wedge?.051-.194*Math.abs(u-.5):0
+       return point(t,r+(rt-r)*v+depth+h+(u-.5)*lean+tooth,y0+(y1-y0)*v)
      }
      const edge=[],lip=[],back=[]
      const W=(b-a)*r,H=top-y
      for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
+       if(wedge&&u!==v){
+         const w=v?.997:.003
+         lip.push(project(.5,w,.002));edge.push(project(.5,w,-.004));back.push(project(.5,w,-.17))
+       }
        const loss=.003+rand()**3*.019
        const s=1-2*u,t=1-2*v
        for(const [dx,dy] of (u===v?[[.001,loss],[loss,.001]]:[[loss,.001],[.001,loss]])){
@@ -60,22 +70,40 @@ export function build({mat}){
      }
      q.tint(shade[Math.floor(rand()*shade.length)],.919+rand()*.16,rand()*3,rand()*3)
      const mid=project(.43+rand()*.14,.42+rand()*.16,.002+rand()*.004)
-     for(let k=0;k<8;k++){
-       const next=(k+1)%8
+     for(let k=0;k<edge.length;k++){
+       const next=(k+1)%edge.length
        q.face(back[k],back[next],edge[next],edge[k],.75)
        q.face(edge[k],edge[next],lip[next],lip[k],.91)
      }
-     q.slab(lip,mid,(a+b)*.5)
+     if(wedge){
+       for(let k=0;k<lip.length;k++)q.face(lip[k],lip[(k+1)%lip.length],mid)
+     }else q.slab(lip,mid,(a+b)*.5)
      a=b
    }
    y=top
  }
- q.finish()
- for(let i=0;i<64;i++){
-   const a=tau*rand(),r=1.03*Math.sqrt(rand())
-   const slab=new T.Mesh(new T.DodecahedronGeometry(.12+rand()*.13),mat('stone',shade[i%8],1.35))
-   slab.scale.y=.13+rand()*.23
-   slab.rotation.y=a;slab.position.set(r*Math.cos(a),height,r*Math.sin(a));root.add(slab)
+ // Continuous dry-laid hearting under a broken crown. Keys into
+ // the outer course instead of scattering loose stones over a flat disc.
+ for(let j=0;j<5;j++){
+   const ri=j*.222,ro=(j+1)*.222,N=4+4*j,start=tau*rand()
+   let a=start
+   for(let k=0;k<N;k++){
+     const b=start+tau*(k+1+(k===N-1?0:(rand()-.5)*.27))/N
+     const h=height+.003+rand()*.029,pa=a+.004,pb=b-.004
+     const rim=[[pa,ri+.004],[pa,ro-.003],[pb,ro-.003],[pb,ri+.004]]
+     q.tint(shade[Math.floor(rand()*shade.length)],.922+rand()*.127,rand()*3,rand()*3)
+     const lower=rim.map(([t,r])=>point(t,r,height-.022))
+     const edge=rim.map(([t,r])=>point(t,r,h-.011))
+     const face=rim.map(([t,r],i)=>point(t+(i<2?.01:-.01),r+(i===0||i===3?.01:-.01),h+rand()*.006))
+     for(let i=0;i<4;i++){
+       const n=(i+1)%4
+       q.face(lower[i],lower[n],edge[n],edge[i],.78)
+       q.face(edge[i],edge[n],face[n],face[i],.91)
+     }
+     q.face(...face)
+     a=b
+   }
  }
+ q.finish()
  return root
 }

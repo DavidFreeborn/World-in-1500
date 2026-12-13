@@ -15,7 +15,7 @@ try{
    p.on('pageerror',e=>errors.push(e.message))
    p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,650))})
    await p.goto(url)
-   for(const id of ['thanjavur','borobudur','strasbourg','angkor']){
+   for(const id of ['trowulan','uxmal','wudang','sanchi','tulum','kaifeng','thanjavur','borobudur','strasbourg','angkor']){
      await p.evaluate(id=>location.hash=id,id)
      await p.waitForSelector('.stage[data-site="'+id+'"][aria-busy=false]')
      const pose=id==='angkor'?'approach':'carving'

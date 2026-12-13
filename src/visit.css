@@ -7,7 +7,9 @@
 .stage .poster,.stage.unavailable .poster{object-fit:cover;opacity:1;z-index:1}
 .stage[aria-busy=true] canvas,.stage.unavailable canvas{opacity:0}
 .stage[aria-busy=false]:not(.unavailable) .poster{opacity:0;transition:opacity .14s}
-.stage .loading{z-index:2}
+.stage .loading{z-index:2;pointer-events:none}
+.stage[aria-busy=true][data-orbit] canvas{opacity:1}
+.stage[aria-busy=true][data-orbit] .poster{opacity:0}
 .view-frame .jumps{display:flex;align-items:stretch;gap:2px;max-width:100%}
 .view-frame .jumps button{border:1px solid transparent;color:var(--accent);padding-inline:9px}
 .view-frame .jumps button:hover{border-color:var(--rule)}

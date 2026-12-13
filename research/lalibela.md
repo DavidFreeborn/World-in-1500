@@ -18,7 +18,7 @@ Follow the outer rib of an upper window up to the point where the two sides meet
 
 ## Reaching the courtyard
 
-A [photogrammetric study](https://www.isprs.org/proceedings/xxxiv/5-C7/pdf/2001-07-tb02.pdf) identifies the trench and tunnel. A [World Monuments Fund and Columbia University field study](https://www.wmf.org/sites/default/files/article/pdfs/columbia_university_field_training_collaborative-_publication_optimized.pdf#page=101) places the approach on the west. The cut in the model gives a continuous route from the rock surface to the court. Its length, grade, width and covering are illustrative. Álvares describes eight steps *up* into a room used for almsgiving. We cannot locate those steps securely in the model, so they do not appear as a staircase down the face of the cliff.
+A [photogrammetric study](https://www.isprs.org/proceedings/xxxiv/5-C7/pdf/2001-07-tb02.pdf) identifies the trench and tunnel. A [World Monuments Fund and Columbia University field study](https://www.wmf.org/sites/default/files/article/pdfs/columbia_university_field_training_collaborative-_publication_optimized.pdf#page=101) places the approach on the west. The cut in the model gives a continuous route from the rock surface to the court. Its length, grade, width, tread count, worn centre line and covering are illustrative. Álvares describes eight steps *up* into a room used for almsgiving. We cannot locate those steps securely in the model, so they do not appear as a staircase down the face of the cliff.
 
 ## Human scale
 

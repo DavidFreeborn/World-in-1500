@@ -447,7 +447,7 @@ function court(mat){
     const soil=noise(x*.394,z*.483),gravel=noise(3.1*x,3.8*z)
     const damp=smooth(clamp((max(abs(x),abs(z))-10.77)/1.53))
     return [x,.014*soil+.008*gravel,z,(1+.236*soil+.133*gravel)*(1-.427*damp)]
-  },earth)
+  },earth,1,(i,j)=>i>48&&i<=56&&j<=10)
   // Entrances and tomb recesses in the walls. The passage under the
   // western rim opens into a trench. No underground rooms are reconstructed.
   const cavities=[
@@ -495,50 +495,119 @@ function court(mat){
       const s=mix(edge,-edge,u),y=mix(-.06,lip(s),v)
       return bank(s,y,v)
     },cliff,k%2?0:2,k===0?(i,j)=>i>126&&i<=150&&j<=34:null)
-    W.grid(276,18,(u,v)=>{
-      const s=mix(edge,-edge,u)
-      const a=bank(s,lip(s),1)
-      const t=v**1.8
-      const b=world(20*s/edge,12.05,20,1)
+    // Give all banks the same rim profile. The last row on the west
+    // bank is also the first row of the approach, including the lip.
+    const mouth=18.58,half=12*edge/138,rock=(x,z)=>{
+      const d=max(abs(x),abs(z))
+      const close=smooth(clamp((d-12.93)/2.814))
+      const outside=smooth(clamp((d-16.74)/1.82))
+      const ridge=smooth(clamp((z-16.51)/1.77))*smooth(clamp((2.75-abs(x))/1.09))
+      const bank=mix(top(x,z),12.067+.074*noise(.64*x,.63*z)+.022*noise(3*x,3*z),close)
+      return mix(mix(bank,11.978,outside),12.035+.042*noise(x*1.8,z*2),ridge)
+    }
+    const drift=(x,z)=>.853+.22*noise(.415*x,.396*z)+.097*noise(x*3.76,z*3.22)
+    const width=1.289
+    const endX=s=>abs(s)<half?s*width/half:Math.sign(s)*mix(width,mouth,(abs(s)-half)/(edge-half))
+    W.grid(276,23,(u,v)=>{
+      const s=mix(edge,-edge,u),a=bank(s,lip(s),1)
+      const t=v**1.55
+      const b=world(k===0?endX(s):mouth*s/edge,12,mouth)
       const [x,,z]=interp(a,b,t)
-      const dist=max(abs(x),abs(z))
-      const h=smooth(clamp((dist-12.94)/2.751))
-      return [x,mix(top(x,z),12.05,h)+mix(a[1]-top(a[0],a[2]),0,smooth(clamp(v*3))),z,
-        .913+.221*noise(.415*x,.396*z)+.131*noise(x*3.76,z*3.22)]
-    },rim,k===0?(i,j)=>i>130&&i<=146&&j>=16:null)
-  }
-  // The west approach is documented. The length, grade and section
-  // of the trench and its covered passage in 1500 are estimates.
-  const floor=z=>12.02*clamp((z-18.1)/19.9),extent=38.15
-  for(const sign of signs){
-    W.grid(182,63,(u,v)=>{
-      const z=mix(12.08,extent,sign===1?u:1-u)
-      const y=mix(floor(z)-.092,z<17.9?2.52:12.079,v)
-      const x=1.023+.06*noise(4*z,5*y)+.081*noise(z,.51*y)+.09*v
-      return [sign*x,y,z,.52+.48*v+.122*noise(z,y)]
-    },cliff,0)
-    W.grid(110,7,(u,v)=>{
-      const z=mix(17.78,extent,sign===1?u:1-u)
-      return [sign*mix(.994,2.28,v),12.102-.13*v+.026*noise(z*4,v*3),z]
+      return [x,rock(x,z)+mix(a[1]-top(a[0],a[2]),0,smooth(clamp(v*3))),z,drift(x,z)]
     },rim)
+    if(k!==0)continue
+
+    // Start the tunnel at the exposed edges of the actual cut, so
+    // irregularities in the cliff can never leave daylight around it.
+    function opening(t,v){
+      const s=t*half,f=v*34/152
+      return bank(s,mix(-.06,lip(s),f),f)
+    }
+    const light=z=>.626+.198*smooth(clamp((abs(z-15.58)-1.3)/2))
+    function tunnel(t,v){
+      const [x,y,z]=opening(t,1)
+      const b=mix(z,mouth,v)
+      const blend=smooth(clamp(v*6))
+      const Y=mix(y,2.193+.29*(1-t**4)+.037*noise(t*4,b*2.8)+.057*noise(t,b),blend)
+      return [mix(x,t*1.044,blend),Y,b,light(b)]
+    }
+    W.grid(24,46,(u,v)=>tunnel(2*u-1,v),cliff)
+    for(const sign of signs){
+      W.grid(46,34,(u,v)=>{
+        const a=sign===1?u:1-u,b=opening(sign,v)
+        const top=tunnel(sign,a)
+        const y=mix(-.06,top[1],v),z=mix(b[2],mouth,a)
+        const x=sign*(1.044+sin(v*PI)*(.065*noise(4*z,2*y)+.085*noise(z,.51*y))*smooth(clamp((1-a)*6)))
+        return [mix(b[0],x,smooth(clamp(a*6))),mix(b[1],y,smooth(clamp(a*6))),z,light(z)]
+      },cliff,0)
+    }
+
+    // Hewn face above the tunnel mouth. Return the same transverse
+    // section down both long faces of the trench.
+    function brow(t,v){
+      const [x,y,z]=tunnel(t,1)
+      const X=mix(x,t*width,v**3)
+      const Y=mix(y,rock(t*width,mouth),v)
+      const d=sin(v*PI)
+      return [X,Y,z+d*(.086*noise(X*2,Y*3)+.149*noise(X,Y*.7)-.122*v),.673+.328*v+.114*noise(X*3,Y)]
+    }
+    W.grid(24,64,(u,v)=>brow(2*u-1,v),cliff,2)
+    const upper=38.27,run=upper-mouth
+    const widthAt=z=>width+.046*noise(z*.63,.14)*smooth(clamp((z-mouth)*1.84))
+    const crest=(s,z)=>mix(rock(s*widthAt(z),z),12.069,smooth(clamp((z-36)/1.89)))
+    for(const sign of signs){
+      // Side of the unroofed stair. Its lower corners pass below the
+      // treads. Match both tunnel grids at their first station.
+      W.grid(142,98,(u,v)=>{
+        const a=sign>0?u:1-u,z=mouth+run*a
+        const j=v*98
+        const start=j<34?[sign*1.044,mix(-.06,tunnel(sign,1)[1],j/34),mouth]:brow(sign,(j-34)/64)
+        const f=j<=34?j/34*.186:.186+.814*(j-34)/64
+        const base=max(-.06,12*a-.47)
+        const y=mix(base,crest(sign,z),f)
+        const bump=.095*noise(z*.67,y*.6)+.043*noise(z*4,y*1.9)+.041*noise(z*1.8,y*4)
+        const x=widthAt(z)-.224*(1-f**3)+bump*(1-f**8)
+        const p=interp(start,[sign*x,y,z],smooth(clamp(a*18)))
+        p[2]=z+(start[2]-mouth)*(1-smooth(clamp(a*18)))
+        return [...p,.687+.295*f+.136*noise(z*.82,y*1.42)]
+      },cliff,0)
+      W.grid(142,12,(u,v)=>{
+        const z=mouth+run*(sign>0?u:1-u)
+        const x=sign*mix(widthAt(z),2.93,v)
+        const h=mix(crest(sign,z),11.976,smooth(clamp((v-.17)/.77)))
+        const y=mix(rock(x,mouth),h+sin(v*PI)*.057*noise(2.78*x,1.51*z),smooth(clamp((z-mouth)*2)))
+        return [x,y,z,drift(x,z)]
+      },rim)
+    }
+    // A shallow channel in the treads marks wear underfoot. Keep the
+    // risers and treads on separate UV planes, joined through a worn lip.
+    const count=61
+    const toe=(i,t)=>{
+      const foot=smooth(clamp((1-abs(t))/.72))
+      const z=18.79+i*(19.025/(count-1))
+      return [1.485*t,12*i/count+.033+.012*noise(i*1.74,t*4)-.027*foot,
+        z+.039*foot+.021*noise(i*.934,t*3)]
+    }
+    const step=(i,t,d)=>{
+      const [x,y,z]=toe(i,t)
+      const rise=12/count
+      return [x,y+d[0]*rise,z+d[1],d[2]]
+    }
+    const sections=[[0,0,.868],[.69,.011,.842],[.903,.031,.985],[1,.072,1.093]]
+    for(let i=0;i<count;i++){
+      const section=(u,j)=>step(i,1-2*u,sections[j])
+      W.grid(22,3,(u,v)=>section(u,round(v*3)),cliff,2)
+      W.grid(22,3,(u,v)=>{
+        const p=section(u,3),q=i===count-1?[p[0],11.973,upper]:step(i+1,1-2*u,sections[0])
+        const [x,y,z]=interp(p,q,v)
+        return [x,y+.009*sin(PI*v)*noise(x*6,z*5),z,.933+.086*noise(x*2,z)+.071*noise(x*4,z*3)]
+      },rim)
+    }
+    W.grid(22,59,(u,v)=>{
+      const t=1-2*u,[x,y,z]=toe(0,t)
+      const Z=mix(12.13,z,v)
+      return [x,mix(-.057+.012*noise(x*5,Z*4),y,smooth(clamp(v*13))),Z,light(Z)]
+    },earth)
   }
-  W.grid(22,196,(u,v)=>{
-    const z=mix(extent,11.84,v)
-    return [mix(-1.18,1.18,u),floor(z)+.033+.027*noise(z*6,u*2),z,.81+.14*noise(z,u)]
-  },earth)
-  // Join the irregular courtyard cut to the tunnel lining. The reveal
-  // overlaps both surfaces so no ray can escape between the two grids.
-  W.grid(36,13,(u,v)=>{
-    const x=mix(1.53,-1.53,u)
-    const y=mix(2.1+.15*sin(u*PI),3.45,v)
-    return [x,y,12.27+.61*v+.038*noise(x*8,y*4),.67+.17*v]
-  },cliff,2)
-  for(const sign of signs)W.grid(11,24,(u,v)=>{
-    const x=sign*mix(.957,1.5,sign<0?1-u:u)
-    return [x,mix(-.064,2.91,v),12.19+.52*(abs(x)-.957)+.033*noise(x*8,v*10),.57+.31*v]
-  },cliff,2)
-  W.grid(24,47,(u,v)=>[mix(-1.24,1.24,u),2.18+.18*sin(u*PI)+.06*noise(u*3,v*9),mix(12.12,18.13,v),.63],cliff)
-  W.grid(19,68,(u,v)=>[mix(-1.45,1.45,u),mix(2.21,12.13,v),18.02+.046*noise(u*4,v*7),.73+.2*v],cliff,2)
-  W.grid(29,10,(u,v)=>[mix(-2.16,2.16,u),12.123-.05*v,mix(18.11,16.68,v)],rim)
   return W.finish()
 }

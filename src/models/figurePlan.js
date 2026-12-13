@@ -27,8 +27,9 @@ export function figurePlan(shop,id){
     return paint(hex)
   }
   // At plate scale each figure occupies only a few pixels.
-  function figure(type,pose,x,y,z,h,hex){
+  function figure(type,pose,x,y,z,h,hex,roll=0){
     const m=place(type,pose,x,y,z,h,hex)
+    if(roll)instances.at(-1).push(+roll.toFixed(6))
     const seated=type==='buddha'||type==='chola'
     const crossed=type==='chola'
     const tall=type==='guardian'
@@ -42,6 +43,10 @@ export function figurePlan(shop,id){
       [face,neck+face*.882],[face*.897,neck+face*1.712],[face*.571,.955],[.008,1]]
     shop.grid(m,7,profile.length-1,(u,_,i,j)=>{
       const [r,t]=profile[j]
+      if(roll){
+        const q=r*sin(tau*u)
+        return [x+h*(q*cos(roll)-t*sin(roll)),y+h*(q*sin(roll)+t*cos(roll)),z+h*(a+r*.788*cos(tau*u))]
+      }
       return [x+h*r*sin(tau*u),y+h*t,z+h*(a+r*.788*cos(tau*u))]
     },h,h)
     if(seated)for(const k of [-1,1]){

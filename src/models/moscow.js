@@ -6,10 +6,10 @@ import {atelier,PI,sin,cos,abs,max,min,mix,tau,sqrt} from './carving.js'
 export function build({mat}){
  const {material,grid,face,box,rect,lathe,local,around,orb,rod,rnd,finish}=atelier(mat,1479)
  const {pull}=fittings(grid,orb)
- const stone=material('stone',2.32),metal=material('bronze',1.89,{metalness:.27,roughness:.69}),gilt=material('bronze',1.6,{metalness:.45,roughness:.59})
- const glass=material('plain',1)(0x222929),trim=stone(0xf2e9d6),wall=stone(0xe7e1d5)
+ const stone=material('stone',2.32),metal=material('bronze',1.24,{metalness:.488,roughness:.552}),gilt=material('bronze',1.6,{metalness:.45,roughness:.59})
+ const glass=material('plain',1)(0x222929),trim=stone(0xf0e2c8),wall=stone(0xe6d4b8),lime=stone(0xf5eee1)
  const base=stone(0xc2b69e),ochre=stone(0xd4bd97),dark=stone(0x766451)
- const lead=metal(0x707271),iron=metal(0x443e36),bronze=metal(0x796345),gold=gilt(0xc5a264)
+ const lead=metal(0x626865),iron=metal(0x443e36),bronze=metal(0x796345),gold=gilt(0xc5a264)
  const pitch=8.5,h=21.25
  // A band follows a continuous path up both jambs and over the round arch.
  function arch(m,x,y,z,r,d,b,t,n=20){
@@ -106,14 +106,14 @@ export function build({mat}){
    const n=7,step=(w-1.83)/n
    for(let j=0;j<=n;j++){
      const x=(j-n/2)*step
-     lathe(trim,x,.168,[[0,7.36],[.05,7.39],[.168,7.68],[.173,7.81],[.101,7.87],[.135,7.95],[.09,8.02],[.09,10.75],[.14,10.8],[.127,10.91],[.206,11.035],[.206,11.09],[0,11.09]],8)
+     box(wall,x,9.376,.073,.12,3.367,.161)
+     lathe(trim,x,.168,[[0,7.36],[.05,7.39],[.168,7.68],[.173,7.81],[.101,7.87],[.135,7.95],[.09,8.02],[.09,10.75],[.14,10.8],[.127,10.91],[.206,11.035],[.206,11.09],[0,11.09]],14)
      if(j===n)continue
      const X=x+step/2
-     arch(base,X,11.08,.14,step*.395,.074,11.08,.143,12)
-     arch(trim,X,11.08,.283,step*.395+.074,.094,11.08,-.106,12)
-     arch(wall,X,11.08,.177,step*.395+.168,.081,11.08,-.155,12)
+     arch(base,X,11.08,.14,step*.327,.046,11.08,.143,12)
+     arch(trim,X,11.08,.283,step*.327+.046,.071,11.08,-.106,12)
+     arch(wall,X,11.08,.177,step*.327+.117,step*.173-.117,11.08,-.155,12)
      if(j===3)slit(X,8.09,10.72,.047,.206)
-     else if(bayDoor)rect(stone(0xc7a775),X,9.48,.019,.651,3.1)
    }
    for(let j=-13;j<=13;j++)box(ochre,j*.239,12.02,.155,.127,.165,.124)
  }
@@ -128,7 +128,7 @@ export function build({mat}){
          for(let a=-4.25;a<4.24;){
            const b=min(a+.68+rnd()*.62,4.25)
            // Distinct stone courses with shallow raked joints.
-           const col=stone(j<4?0xc4bba7:0xe6dfce,.946+rnd()*.096)
+           const col=stone(j<4?0xc4bba7:0xe8d7b8,.954+rnd()*.091)
            const z=.008+.009*rnd(),p=a+.005,q=b-.005
            face(col,[p,y+.006,z,.83],[q,y+.006,z,.83],[q,y+h/47-.005,z],[p,y+h/47-.005,z],a,y)
            a=b
@@ -142,7 +142,7 @@ export function build({mat}){
        // Semicircular zakomary, one to each vault.
        arch(wall,0,h,.012,0,4.25,h,0,112)
        let R=3.32,D=.022
-       for(const [m,d,t] of [[base,.04,.131],[trim,.115,.04],[wall,.254,.01],[ochre,.014,.123],[trim,.184,.03],[base,.055,.107],[trim,.167,.052],[lead,.1,.103],[lead,.114,-.743]]){
+       for(const [m,d,t] of [[base,.04,.131],[trim,.115,.04],[wall,.254,.01],[ochre,.014,.123],[trim,.184,.03],[base,.055,.107],[trim,.167,.052],[lead,.067,.103],[lead,.034,-.743]]){
          arch(m,0,h,D,R,d,h,t,112);R+=d;D+=t
        }
        for(let j=0;j<45;j++){
@@ -165,38 +165,65 @@ export function build({mat}){
  // One groin per bay. Cut the four adjoining roof webs on their shared
  // diagonal valleys instead of pushing whole barrels through one another.
  // Parameterising the fall by angle keeps the final courses smooth.
- function vault(){
-   const A=pitch/2,R=4.324
-   const sheet=metal(0x818582)
-   // Both halves of a valley have the same boundary samples. The rolls
-   // and the return at each edge are part of the iron surface itself.
-   // Densify the final arc near the eaves, where its slope is steepest.
-   const rows=[[0,0,.82]]
-   for(let k=1;k<=7;k++){
-     const v=k*A/7
-     const a=Math.asin(rows.at(-1)[0]/R),b=Math.asin((v-.033)/R)
-     const m=Math.ceil((b-a)/.047)
-     for(let j=1;j<m;j++)rows.push([R*sin(mix(a,b,j/m)),0,.976+.033*cos(3.87*k)])
-     rows.push([v-.033,0,.91],[v-.014,.009,.92],[v-.008,.022,1.033])
-     if(k===7)rows.push([A,.024,1.021])
-     else rows.push([v+.006,.021,1.02],[v+.011,.008,.91],[v+.028,0,.949])
+ const skins=[0x858c8c,0x7e898a,0x848582,0x7f8782,0x848684,0x868581]
+ function vault(outer){
+   const A=pitch/2,R=4.324,n=42
+   // Each triangular web has narrow upstands at its diagonal seams.
+   // Keep their lips on the same curve on both sides of each joint.
+   const fold=[[0,0,.52],[.022,.004,.595],[.04,.025,.96],[.059,.028,1.05],[.071,.012,.87],[.101,0,.918]]
+   const f=fold.length-1
+   const at=(x,z,dh,col)=>{
+     const angle=Math.asin(x/R),L=R+dh
+     return [L*sin(angle),h+L*cos(angle),z,col]
    }
-   const fold=[[0,.002,.72],[.026,.001,.73],[.039,.014,.85],[.052,.022,.984],[.071,.006,.93],[.1,0,.93]]
-   const n=76,f=fold.length-1
    for(let i=0;i<4;i++)local(i*PI/2,0,0,0,()=>{
-     grid(sheet,n+2*f,rows.length-1,(u,v,j,k)=>{
-       const [z,d,colour]=rows[k],edge=min(j,n+2*f-j)
-       const w=min(1,z/.34),s=z-.1*w
-       const X=R*sin(Math.asin(s/R)*(1-2*(j-f)/n))
-       const [dx,dy,tint]=fold[min(edge,f)]
-       const x=edge<=f?(j<f+1?1:-1)*(z-dx*w):X
-       const Y=h+sqrt(R*R-x*x)
-       const t=edge<=f?tint:colour*(1+.033*sin(8.5*x+.14*z)+.02*cos(3.22*x-.17*z))
-       return [x,Y+dy*w+d*min(1,max(0,(z-abs(x)-.045)/.081)),z,t]
-     },2*R*Math.asin(A/R),A)
+     // Short sheets turn down towards the eave. The steeper courses
+     // are subdivided more finely, to follow the circular stone cornice.
+     for(let row=0;row<7;row++){
+       const z0=A*row/7,z1=A*(row+1)/7
+       const p=rnd()*tau,q=rnd()*tau
+       const sheet=metal(skins[Math.floor(rnd()*skins.length)],.924+.153*rnd())
+       const rows=[[z0,0,.712],[z0+.008,.022,.888],[z0+.021,.024,1.187],[z0+.034,.003,.81]]
+       const a=Math.asin((z0+.034)/R),b=Math.asin((z1-.013)/R),N=Math.ceil((b-a)/.052)
+       for(let j=1;j<N;j++)rows.push([R*sin(mix(a,b,j/N)),0,1.012])
+       rows.push([z1-.013,0,.875],[z1,0,.739])
+       const web=(u,v,j,k)=>{
+         const [z,d,tint]=rows[k],edge=min(j,n+2*f-j)
+         const w=min(1,z/.364),s=z-.101*w
+         const [dx,dy,shade]=fold[min(edge,f)]
+         const x=edge<=f?(j<=f?1:-1)*(z-dx*w):R*sin(Math.asin(s/R)*(1-2*(j-f)/n))
+         const clear=min(1,max(0,(z-abs(x)-.095)/.178))
+         const phase=sin(4.519*x-.42*z+p)+.387*cos(7.231*x-.617*z+q)
+         const ripple=.006*phase+.0027*sin(17.21*x+p)+.0028*cos(19.91*z+q)
+         const seam=sin(PI*(z-z0)/(z1-z0))
+         const light=edge<=f?shade:tint*(1+.074*phase+.044*sin(12.73*x-.333*z+q))
+         return at(x,z,dy*w+clear*(d+ripple*seam),light)
+       }
+       grid(sheet,n+2*f,rows.length-1,web,2*R*Math.asin(z1/R),z1-z0,rnd(),rnd())
+       // Fold the projecting edge down over the end wall. Its upper
+       // boundary reuses every vertex of the neighbouring roof strip.
+       if(row===6&&outer[i]){
+         grid(lead,n+2*f,1,(u,v,j)=>{
+           const [x,Y,z]=web(u,1,j,rows.length-1)
+           return [x*(1-.035*v),mix(Y,h+(Y-h)*.965,v),z+.023*v,.924-.13*v]
+         },2*R*Math.asin(z1/R),.14)
+       }
+       // Short transverse lap joints. Stagger the laps across successive
+       // sheets and stop them just inside the doubled edge of the valley.
+       for(let j=-5;j<=5;j++){
+         const a=(j+.35+.48*(row%2)+.064*rnd())*.267
+         const x=R*sin(a),start=max(z0+.034,abs(x)+.108),end=z1-.009
+         if(start>end-.149)continue
+         const ridge=[[-.019,.014,.779],[-.008,.024,1.127],[.005,.026,1.198],[.014,.011,.691]]
+         grid(sheet,3,3,(u,v,g)=>{
+           const [dx,d,c]=ridge[g]
+           return at(x-dx,mix(start,end,v),d,c)
+         },.048,end-start)
+       }
+     }
    })
  }
- for(let i=0;i<4;i++)for(let j=0;j<3;j++)local(0,(i-1.5)*pitch,0,(j-1)*pitch,vault)
+ for(let i=0;i<4;i++)for(let j=0;j<3;j++)local(0,(i-1.5)*pitch,0,(j-1)*pitch,()=>vault([j===2,i===3,j===0,i===0]))
  box(base,0,h/2,0,34,h,25.5)
  for(let i=0;i<4;i++)local(i*PI/2,[0,17,0,-17][i],0,[12.75,0,-12.75,0][i],()=>front(i%2?3:4,i))
  local(PI/2,17,0,0,()=>{
@@ -215,19 +242,19 @@ export function build({mat}){
  })
  function crown(x,z,R,y,major){
    local(0,x,0,z,()=>{
-     const n=major?12:8,H=major?7.09:5.72
+     const n=major?12:8,H=major?5.453:4.227
      // Web flashing wraps the cylinder where the vaulted roof runs into
      // the drum. The bedding rings rise from that line to the window belt.
-     lathe(wall,0,0,[[R+.386,21.1,lead],[R+.386,25.469,lead],[R+.442,25.539,lead],[R+.447,25.672,lead],[R+.318,25.783],[R+.304,25.871],[R+.286,25.91],[R+.274,25.94],[R+.242,25.948],[R+.204,25.997],[R+.071,26.021],[R+.069,26.087],[R,26.123],[R,y-1.011],[R+.062,y-.943],[R+.062,y-.891],[R+.111,y-.86],[R+.111,y-.549],[R+.172,y-.546],[R+.196,y-.5],[R+.216,y-.452],[R+.219,y-.332],[R+.302,y-.302],[R+.326,y-.222],[R+.334,y-.111],[R+.415,y-.03],[R+.415,y+.052],[R,y+.052]],192)
+     lathe(lime,0,0,[[R+.386,21.1,lead],[R+.386,25.469,lead],[R+.442,25.539,lead],[R+.447,25.672,lead],[R+.318,25.783],[R+.304,25.871],[R+.286,25.91],[R+.274,25.94],[R+.242,25.948],[R+.204,25.997],[R+.071,26.021],[R+.069,26.087],[R,26.123],[R,y-1.011],[R+.062,y-.943],[R+.062,y-.891],[R+.111,y-.86],[R+.111,y-.549],[R+.172,y-.546],[R+.196,y-.5],[R+.216,y-.452],[R+.219,y-.332],[R+.302,y-.302],[R+.326,y-.222],[R+.334,y-.111],[R+.415,y-.03],[R+.415,y+.052],[R,y+.052]],192)
      const courses=major?17:11,D=(y-27.15)/courses
      for(let i=1;i<=courses;i++){
        const Y=26.128+i*D
        lathe(stone(0xc7baa1),0,0,[[R+.004,Y-.008],[R+.006,Y],[R+.004,Y+.005]],128)
-       around(n*2,()=>rect(base,0,Y-D*.5,R+.006,.011,D),i*.167)
+       around(n*2,()=>box(base,0,Y-D*.5,R-.002,.009,D,.015),i*.167)
      }
      around(n*6,()=>{
        box(trim,0,y-.693,R+.143,.199,.231,.119)
-       box(ochre,0,y-.792,R+.175,.211,.076,.096,.192,.082)
+       box(ochre,0,y-.792,R+.153,.211,.076,.139,.192,.132)
      })
      around(n,()=>{
        // Splayed limestone reveal recessed into an outer dressed frame.
@@ -235,7 +262,7 @@ export function build({mat}){
        rect(glass,0,(b+t)/2,Z,r*2,t-b)
        arch(glass,0,t,Z,0,r,t,0,26)
        let w=r,z=Z
-       for(const [m,d,e] of [[bronze,.032,.016],[dark,.023,.051],[base,.119,.117],[trim,.055,.04],[wall,.091,-.018],[base,.018,-.066],[trim,.087,-.023],[wall,.045,-.174]]){
+       for(const [m,d,e] of [[bronze,.032,.016],[dark,.023,.051],[base,.119,.117],[trim,.055,.04],[wall,.091,-.018],[base,.018,-.066],[trim,.087,-.023],[lime,.045,-.244]]){
          arch(m,0,t,z,w,d,b,e,26);w+=d;z+=e
        }
        box(trim,0,b-.054,Z+.119,1.568,.133,.361)
@@ -250,37 +277,64 @@ export function build({mat}){
          rod(base,[.507*cos(a),t+.507*sin(a),Z+.229],[.619*cos(a),t+.619*sin(a),Z+.206],.008,.01,4,true)
        }
      },PI/n)
-     // A rounded iron covering with a modest rise to the cross socket.
-     // Fold the sheet edges into the meridian, so no cap can lift clear.
-     const meridian=[[1.065,0],[1.071,.018],[1.06,.033],[1.028,.053],[1.008,.159],[.941,.322],[.828,.461],[.668,.591],[.479,.695],[.279,.778],[.137,.862],[.076,.943],[.068,1]]
-     const interpolate=(a,b,c,d,t)=>b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
-     function point(a,t,delta=0){
-       const q=t*(meridian.length-1),k=min(meridian.length-2,Math.floor(q))
-       const at=j=>interpolate(meridian[max(0,k-1)][j],meridian[k][j],meridian[k+1][j],meridian[min(k+2,meridian.length-1)][j],q-k)
-       const radius=R*at(0)+delta
-       return [radius*sin(a),y+at(1)*H,radius*cos(a)]
+     // Approximate the masonry vault by a near-hemispherical cap under
+     // the cross socket. The slight rise at the crown allows for boarding.
+     // The later high pointed profile is deliberately not used here.
+     const Y=y+H,sheets=major?48:40
+     function point(a,t,d=0,colour=1){
+       const b=t*1.5
+       const r=(R*1.058+d)*cos(b)+.042*(1-t)**7
+       return [r*sin(a),y+(H*.972+d)*sin(b)+.132+.029*t**8,r*cos(a),colour]
      }
-     const sheets=major?48:40
-     const section=[[0,.021,1.02],[.013,.007,.9],[.048,0,.955],[.47,0,1],[.95,0,.95],[.986,.009,.893]]
-     const cap=metal(0xa7a7a1)
-     grid(cap,sheets*section.length,66,(u,v,i,j)=>{
-       const [offset,d,tint]=section[i%section.length]
-       const k=Math.floor(i/section.length),a=(k+offset)*tau/sheets
-       const f=.982+.027*cos(k*2.37)+.031*sin(k*7.46+v*5)
-       return [...point(a,v,(d-.003*(j%9===0?1:0))*min(1,2.6*(1.03-v))),tint*f*(j%9===0?.929:1)]
-     },tau*R,H*1.221)
-     lathe(lead,0,0,[[R+.16,y-.046],[R*1.073,y-.038],[R*1.077,y-.01],[R*1.077,y+.06],[R*1.063,y+.092]],176)
-     const Y=y+H
-     lathe(bronze,0,0,[[.41,Y-.21],[.4,Y+.088],[.29,Y+.146],[.238,Y+.348],[.112,Y+.596]],18)
-     orb(gold,0,Y+.662,0,.297,.355,.297,20,10)
-     box(gold,0,Y+1.99,0,.125,2.832,.123)
-     box(gold,0,Y+2.55,0,1.79,.121,.115)
-     box(gold,0,Y+3.095,0,.862,.102,.1)
-     rod(gold,[-.53,Y+1.95,0],[.53,Y+1.543,0],.056,.056,4,true)
+     // A returned standing seam divides two adjoining gores. Transverse
+     // laps are staggered along successive strips. Their front and return
+     // faces belong to the same grid and meet along the same coordinates.
+     const edge=[[0,.027,1.048],[.014,.026,1.132],[.023,.006,.688],[.066,.002,.94],[.303,0,1.013],
+       [.528,0,1],[.769,0,1.015],[.948,.004,.898],[.984,.009,.693],[1,.027,1.048]]
+     const caps=[0xa6aaac,0x9da6a9,0xa9aeae,0x9fa4a4,0xabb0ac,0xa0a9ac,0x9fa8a9,0xa5a9ae]
+     for(let i=0;i<sheets;i++){
+       const phase=rnd()*tau,wear=.933+rnd()*.125
+       const divisions=[0]
+       const L=major?7:6
+       for(let j=1;j<L;j++)divisions.push((j+(i%2?.145:-.135)+.11*rnd())/L)
+       divisions.push(1)
+       for(let j=0;j<L;j++){
+         const b=divisions[j],e=divisions[j+1]
+         const strip=metal(caps[Math.floor(caps.length*rnd())],wear*(.961+.098*rnd()))
+         const cross=[[b,0,.71],[b+.0018,.006,.826],[b+.0035,.011,1.104],[b+.0064,.004,.937]]
+         const K=Math.ceil((e-b)*35)
+         for(let k=1;k<K;k++)cross.push([mix(b+.0064,e,k/K),0,1])
+         cross.push([e,0,.867])
+         grid(strip,edge.length-1,cross.length-1,(u,v,g,q)=>{
+           const [du,d,brightness]=edge[g],[t,step,tint]=cross[q]
+           const a=(i+du)*tau/sheets
+           const crest=g===0||g===edge.length-1
+           const crown=1-.475*t**3
+           // Slight sag of a worked sheet within the stiffened edges.
+           const ripple=sin(PI*du)*sin(PI*(t-b)/(e-b))*(.68*sin(12.13*t+phase)+.34*sin(7.76*du+.31*t+phase))
+           const depth=crown*(d+(crest?0:step+.019*ripple))
+           const value=brightness*(crest?1:tint)*(1+.067*ripple+.041*sin(7.14*du+phase+5.16*t))
+           return point(a,t,depth,value)
+         },tau*R/sheets*(.252+.748*cos(1.5*b)),H*1.5*(e-b),rnd()*3,rnd()*3)
+       }
+     }
+     lathe(lead,0,0,[[R+.155,y-.09],[R*1.076,y-.051],[R*1.082,y+.019],[R*1.079,y+.096],[R*1.054,y+.178],[R*1.011,y+.211]],144)
+     // Collar seated over the stone socket, with a forged cross. The
+     // 45-metre datum is to the summit of the cross on the main drum.
+     const scale=major?(45-Y)/3.405:1.221
+     const yp=t=>Y+t*scale
+     lathe(bronze,0,0,[[0,Y-.12],[.563,Y-.154],[.548,Y-.012],[.43,Y+.042],[.428,Y+.079],[.332,Y+.144],[.244,yp(.313)],[.29,yp(.336)],[.267,yp(.412)],[.138,yp(.655)]],32)
+     orb(gold,0,yp(.669),0,.299,.355,.299,25,14)
+     box(gold,0,yp(1.99),0,.144,2.83*scale,.118)
+     box(gold,0,yp(2.55),0,1.433*scale,.147,.124)
+     box(gold,0,yp(3.095),0,.792*scale,.118,.12)
+     rod(gold,[-.49*scale,yp(1.95),0],[.49*scale,yp(1.543),0],.066,.066,4,true)
+     lathe(gold,0,0,[[.067,yp(1.301)],[.122,yp(1.321)],[.123,yp(1.362)],[.094,yp(1.387)]],16)
      around(4,()=>{
-       const end=point(0,.437,.011)
-       grid(bronze,6,31,(u,v)=>[.015*sin(tau*u),mix(Y+1.46,end[1],v)-.31*sin(PI*v),v*end[2]+.015*cos(tau*u)],.092,H)
-       orb(gold,0,end[1],end[2],.065,.063,.049,8,5)
+       // The documented anchors are about three arshins from the top.
+       const t=1-2.126/(1.5*H),end=point(0,t,.037)
+       grid(bronze,7,18,(u,v)=>[.017*sin(tau*u),mix(yp(1.343),end[1],v)-.094*sin(PI*v),v*end[2]+.017*cos(tau*u)],.101,3.62)
+       orb(bronze,0,end[1],end[2],.108,.104,.119,12,6)
      },PI/4)
    })
  }

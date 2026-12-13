@@ -68,10 +68,37 @@ export function build({mat}){
   // including the corners of the teeth and the bends of the foliage.
   function mask(x,y,z,s,portal=false){
     local(0,x,y,z,()=>{
-      const N=portal?38:16,R=portal?20:9
+      const N=portal?28:15,R=portal?14:8
       const p=(a,b,c)=>[s*a,s*b,s*c]
       const dome=(m,x,y,z,w,h,d,n=N,j=R)=>orb(m,...p(x,y,z),s*w,s*h,s*d,n,j)
-      const petal=(m,x,y,z,w,h,d,a,b=0)=>leaf(m,...p(x,y,z),s*w,s*h,s*d,a,portal?10:5,portal?10:5,s*b)
+      // Bed the edge of every petal and scroll in the same brick.
+      // The steep return is part of the carving, visible in profile.
+      function petal(m,x,y,z,w,h,d,a,b=0){
+        const c=cos(a),sn=sin(a)
+        grid(m,portal?8:6,portal?8:5,(u,v,i,j)=>{
+          const k=Math.abs(2*u-1),t=sin(PI*v)**.688
+          const X=(2*u-1)*w*.5*t*(1.34-.67*v)+b*v*v,Y=h*v
+          const fillet=.82*(1-k**.67)+.32*sin(PI*k)-.127*sin(3*PI*k)
+          const Z=u===0||u===1||v===0||v===1?-.024:z+d*t*fillet
+          return [...p(x+c*X+sn*Y,y+c*Y-sn*X,Z),.623+.46*t+.177*fillet]
+        },w*s,h*s)
+      }
+      function cut(m,pts,d,n){
+        const count=pts.length
+        let l=0
+        const section=pts.map(([x,y,z,w],i)=>{
+          const a=pts[Math.max(0,i-1)],b=pts[Math.min(count-1,i+1)]
+          const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1
+          if(i)l+=Math.hypot(x-a[0],y-a[1],z-a[2])
+          return [x,y,z,w*dy/len,-w*dx/len,w*d]
+        })
+        grid(m,n,count+1,(u,v,i,j)=>{
+          const [x,y,z,X,Y,H]=section[Math.max(0,Math.min(j-1,count-1))]
+          const rim=i===0||i===n||j===0||j>count
+          const t=2*u-1,k=sin(PI*u),q=t*(1.39-.39*t*t)
+          return [x+X*q,y+Y*q,rim?-.025*s:z+H*(k-.18*sin(3*PI*u)),rim?.61:.686+.357*k]
+        },pts[0][3]*2,l)
+      }
       // The width and thickness roll continuously around the catmull
       // spline. Every carved edge returns behind the adjoining brick.
       function roll(m,pts,d=.89,n=portal?8:4){
@@ -85,7 +112,7 @@ export function build({mat}){
           }
         }
         nodes.push(pts.at(-1).map(v=>s*v))
-        ribbon(m,nodes,d,n)
+        cut(m,nodes,d,n)
       }
       function curl(m,x,y,z,r,k,start=0){
         const pts=[]
@@ -93,7 +120,7 @@ export function build({mat}){
           const t=i/25,angle=start+2.43*PI*t,a=r*(1.061-.992*t)**.81
           pts.push([x+k*a*cos(angle),y+a*sin(angle),z+r*.128*sin(PI*t),r*(.204-.124*t)])
         }
-        ribbon(m,pts.map(q=>q.map(v=>v*s)),1.376,portal?8:4)
+        cut(m,pts.map(q=>q.map(v=>v*s)),1.376,portal?8:4)
       }
       function tooth(x,y,z,w,h,k,fang=false){
         // Rounded corners on the block teeth, a turned tip on a fang.
@@ -108,18 +135,20 @@ export function build({mat}){
       dome(rust,0,-.004,-.017,.489,.258,.169)
       if(portal)for(const k of [-1,1])dome(rust,.89*k,.004,-.021,.594,.21,.081)
       dome(edge,0,.112,.031,.362,.213,.133)
-      dome(deep,0,-.143,.124,.296,.088,.051)
+      dome(deep,0,-.126,.104,.293,.105,.083)
       for(const k of [-1,1]){
         const strip=(m,rows,q)=>roll(m,rows.map(([a,b,c,w])=>[a*k,b,c,w]),q)
         // The eyes sit behind a continuous overhanging ridge.
+        dome(rust,.339*k,.011,.003,.156,.144,.127)
+        if(!portal)dome(edge,.525*k,.021,-.031,.221,.17,.086)
         dome(earth,.163*k,.023,.148,.143,.114,.069)
         dome(carve,.161*k,.022,.179,.101,.092,.068)
         dome(rust,.151*k,.018,.234,.046,.048,.018)
         dome(edge,.151*k,.018,.244,.024,.029,.013)
-        if(portal){
-          for(let j=0;j<2;j++)grid(j?edge:carve,32,7,(u,v)=>{
+        {
+          for(let j=0;j<2;j++)grid(j?edge:carve,portal?32:22,portal?7:5,(u,v)=>{
             const w=(j?.067:.082)+.007*cos(v*PI*2)
-            return p(.161*k+w*cos(u*PI*2),.026+w*.879*sin(u*PI*2),.219+j*.012+.008*sin(v*PI*2))
+            return p(.161*k+w*cos(u*PI*2),.026+w*.879*sin(u*PI*2),.21+j*.02+.012*sin(v*PI*2))
           },.532*s,.051*s)
         }
         strip(carve,[[.022,-.002,.183,.014],[.052,.083,.201,.032],[.161,.119,.199,.041],
@@ -139,9 +168,9 @@ export function build({mat}){
         strip(edge,[[0,-.222,.115,.031],[.139,-.22,.118,.035],[.231,-.199,.116,.037],[.293,-.121,.116,.026],[.328,-.091,.114,.008]])
         for(let i=0;i<3;i++){
           tooth(k*(.031+i*.055),-.101,.195,.026,.044+.005*i,k)
-          if(portal)tooth(k*(.027+i*.048),-.177,.161,.022,.041,k)
+          tooth(k*(.027+i*.048),-.177,.161,.022,.041,k)
         }
-        tooth(k*.202,-.091,.205,.035,.119,k,true)
+        tooth(k*.202,-.091,.185,.035,.119,k,true)
         // Crown and lateral locks return over the raised brow.
         for(let i=0;i<6;i++){
           const t=i/5
@@ -153,7 +182,7 @@ export function build({mat}){
         if(portal){
           for(let i=0;i<8;i++){
             const t=i/7
-            dome(carve,k*(.041+.249*t),.162+.064*sin(PI*t),.169-.043*t,.014,.016,.013,9,5)
+            dome(carve,k*(.041+.249*t),.162+.064*sin(PI*t),.146-.043*t,.014,.016,.037,8,4)
           }
           // Crowned serpent forms, one to each side, amid the long
           // coils of foliage carved across the face of the lintel.
@@ -172,11 +201,11 @@ export function build({mat}){
             curl(i%2?carve:edge,a*k,b,.087,.087,k*(i%2?-1:1),-.35)
             for(let j=0;j<9;j++){
               const t=.596+j*.337
-              dome(edge,(a+.095*cos(t))*k,b+.081*sin(t),.104,.009,.01,.013,9,5)
+              dome(edge,(a+.095*cos(t))*k,b+.081*sin(t),.048,.009,.01,.069,8,4)
             }
             for(const j of [-1,1])curl(carve,(a+.104)*k,b+j*.082,.081,.049,j*k,-.23)
-            for(let j=0;j<4;j++){
-              const q=j/3
+            for(let j=0;j<3;j++){
+              const q=j/2
               petal(j%2?edge:carve,(a-.049)*k,b+.069,.037,.093,.147,.058,k*(-1.02+1.957*q),.021*k)
               petal(j%2?carve:edge,(a+.021)*k,b-.061,.029,.081,.132,.051,k*(2.12+1.927*q),-.032*k)
             }
@@ -192,6 +221,16 @@ export function build({mat}){
         }
       }
       dome(edge,0,.021,.183,.066,.13,.067)
+      for(const k of [-1,1]){
+        for(let j=0;j<4;j++){
+          const v=j*.013
+          roll(carve,[[.212,-.044-v,.177,.004],[.243,-.018-v,.181,.007],[.278,-.009-v,.174,.01],[.326,-.046-v,.148,.006]].map(([a,b,c,d])=>[k*a,b,c,d]))
+        }
+        for(let j=0;j<3;j++){
+          const v=j*.009
+          roll(edge,[[.026,.196+v,.154,.004],[.129,.225+v,.137,.009],[.214,.238+v,.113,.007],[.296,.216+v,.076,.003]].map(([a,b,c,d])=>[k*a,b,c,d]))
+        }
+      }
       dome(carve,0,-.032,.218,.058,.049,.064)
       for(let j=-2;j<=2;j++)petal(edge,0,.119,.17,.098,.207,.058,.484*j)
       dome(rust,0,.149,.206,.046,.061,.029)
@@ -277,7 +316,7 @@ export function build({mat}){
     around(4,side=>{
       const l=(side%2?d:w),z=(side%2?w:d)*.5
       if(i<6){
-        if((i+side)%3===0)mask(0,y+.332*h,z+.04,h*.656)
+        if((i+side)%3===0)mask(0,y+.332*h,z-.006,h*.656)
         else if((i+side)%3===1){
           for(let j=-1;j<=1;j++){
             const x=l*.137*j

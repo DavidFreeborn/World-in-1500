@@ -10,6 +10,7 @@ export function pagodaRadius(y){
 // through either gate rises smoothly and keeps the same eye height.
 export function passageFloor(id,x,z){
  const k=MathUtils.clamp
+ if(id==='lalibela')return 12*k((z-18.79)/19.025,0,1)
  if(id==='trowulan'&&Math.abs(x)<.71)return 2.48*k((5.25-Math.abs(z))/(12*.277),0,1)
  if(id==='nanmadol'){
    if(x>-.6&&x<2.76&&z>36.06)return 1.12*k((39.21-z)/3.15,0,1)
@@ -153,18 +154,24 @@ export function wallClearance(p,old,id,walk=false){
      }
    }
  }else if(id==='lalibela'){
-   if(p.z>10.36&&p.z<38.1&&Math.abs(p.x)<1.03&&p.y<12.8){
+   // Leave room to turn to either side between the foot of the church
+   // steps (z=11.09) and the rock passage. Only constrain x once inside.
+   if(walk&&p.z>=38.2)return
+   if(p.z>11.72&&p.z<38.2&&Math.abs(p.x)<1.01&&p.y<(p.z>18.58?14.3:12.25)){
      p.x=MathUtils.clamp(p.x,-.71,.71)
-     if(p.z<18.16&&p.z>12.02&&p.y>1.96){
+     if(p.z<18.69&&p.z>12.02&&p.y>1.96){
        if(old&&old.y<2.12)p.y=1.94
-       else p.z=old&&old.z>15?18.21:11.98
+       else p.z=old&&old.z>15?18.75:11.98
      }
      return
    }
    if(walk){
       p.x=MathUtils.clamp(p.x,-10.95,10.95)
-      p.z=MathUtils.clamp(p.z,-10.95,10.95)
-   }else p.y=Math.max(p.y,14.1*MathUtils.smoothstep(Math.max(Math.abs(p.x),Math.abs(p.z)),10.22,11.86))
+      p.z=MathUtils.clamp(p.z,-10.95,Math.abs(p.x)<4?11.72:10.95)
+   }else{
+      const west=p.z>0&&Math.abs(p.x)<5
+      p.y=Math.max(p.y,14.1*MathUtils.smoothstep(Math.max(Math.abs(p.x),Math.abs(p.z)),west?11.72:10.22,west?12.09:11.86))
+   }
    if(p.y<13.3){
      const side=p.y<2.5?3.52:2.6,end=p.y<2.5?7.25:6.4
      stop(0,0,side,end);stop(0,0,end,side)

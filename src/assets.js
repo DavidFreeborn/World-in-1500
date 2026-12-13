@@ -1,4 +1,4 @@
-import {decode} from './decoder.js'
+import {decode,primeDecoder} from './decoder.js'
 import {figureId} from './sites.js'
 
 export const url=file=>import.meta.env.BASE_URL+file
@@ -21,7 +21,7 @@ export const bedFor=id=>['kyoto','lalibela','nanmadol'].includes(id)?null:
  ['cahokia','tonga','pisa','zimbabwe','borobudur'].includes(id)?'grass_ground':
  ['gao','giza','aksum','trowulan','raqchi','sanchi','angkor','chichen'].includes(id)?'gravelly_sand':'rough_plaster_03'
 export const contactFor=id=>!['kyoto','lalibela','cahokia'].includes(id)?id+'-contact':null
-const materials=typeof __MATERIALS__==='undefined'?{}:__MATERIALS__
+export const materials=typeof __MATERIALS__==='undefined'?{}:__MATERIALS__
 
 // Only the most common finishes remain resident. Large site-specific scans,
 // secondary scenes and their relief are released as soon as the visitor leaves.
@@ -74,13 +74,13 @@ export function cacheModel(store,name,items){
  return true
 }
 
-export async function getFile(file,signal){
- const response=await fetch(url(file),{signal})
+export async function getFile(file,signal,priority='auto'){
+ const response=await fetch(url(file),{signal,priority})
  if(!response.ok)throw Error('Could not load '+file)
  return response
 }
-export async function readMesh(file,signal){
- const bytes=await (await getFile(file,signal)).arrayBuffer()
+export async function readMesh(file,signal,priority){
+ const bytes=await (await getFile(file,signal,priority)).arrayBuffer()
  signal.throwIfAborted()
  return decode(bytes,signal)
 }
@@ -127,6 +127,7 @@ export function warm(site){
 }
 export function prepare(site,signal){
  const store=storeForViewer()
+ primeDecoder()
  let request
  if(pending?.id===site.id&&pending.request.small===store.small){
    const saved=pending
@@ -134,10 +135,11 @@ export function prepare(site,signal){
    pending=null
    signal.addEventListener('abort',()=>saved.controller.abort(),{once:true})
    request=saved.request
+   if(!store.models.has(site.id))request.orbit()
    store.reserved=null
  }else{
    cancelWarm()
-   request=fetchSet(site,signal,store)
+   request=fetchSet(site,signal,store,true)
  }
  store.pinned=new Set(request.ids)
  signal.addEventListener('abort',()=>{
@@ -146,7 +148,7 @@ export function prepare(site,signal){
  },{once:true})
  return {store,take:request.take,draft:request.draft}
 }
-function fetchSet(site,signal,store){
+function fetchSet(site,signal,store,active=false){
  const jobs=new Map(),images=new Set(['patina','micro',site.sky,'sunset'])
  const bed=bedFor(site.id),contact=contactFor(site.id)
  if(bed){images.add(bed);images.add(bed+'-n')}
@@ -159,6 +161,14 @@ function fetchSet(site,signal,store){
    jobs.set(key,task)
    task.catch(()=>{}) // an early exit may precede the viewer's await
  }
+ // Only the foreground visit may request the small rotatable mesh.
+ // Skip this extra transfer on metered links and on cache hits.
+ function orbit(){
+   if(store.models.has(site.id)||navigator.connection?.saveData||
+      /2g/.test(navigator.connection?.effectiveType)||site.id==='cahokia')return
+   always('orbit',readMesh('scale/'+site.id+'.bin',signal,'high'))
+ }
+ if(active)orbit()
  for(const id of ids){
    if(!store.models.has(id))always(id,readMesh('models/'+id+'.bin',signal))
    for(const k of materials[id]||[]){
@@ -178,5 +188,5 @@ function fetchSet(site,signal,store){
    jobs.delete(key)
    return job
  }
- return {ids,small:store.small,take}
+ return {ids,small:store.small,take,orbit}
 }

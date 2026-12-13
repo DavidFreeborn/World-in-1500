@@ -1,6 +1,7 @@
 // West is +z, north is -x. Dimensions in metres. All reliefs share
 // the same centre lines, from the glass to the outer stone screen.
 import {atelier,PI,sin,cos,abs,max,min,mix,tau,sqrt} from './carving.js'
+import {westRose} from './strasbourgRose.js'
 import {figurePlan} from './figurePlan.js'
 export function build({mat}){
  const shop=atelier(mat,1439),{figure}=figurePlan(shop,'strasbourg')
@@ -64,10 +65,10 @@ export function build({mat}){
  // Return the recess through the stone at the narrow cusps of each foil.
  function parapet(y,z,half,rise,count,large){
    const step=2*half/count
-   const n=large?64:40
-   const section=large?[[1,.128],[.879,.135],[.789,.168],[.738,.181],[.693,.164],
-     [.642,.125],[.596,.145],[.553,.153],[.519,.123],[.498,.067],[.498,-.114],[.553,-.154],[1,-.154]]:
-     [[1,.118],[.865,.132],[.791,.165],[.71,.148],[.661,.101],[.58,.136],[.537,.114],[.503,-.117],[1,-.117]]
+   const n=large?40:32
+   const section=large?[[1,.128],[.789,.168],[.738,.181],[.693,.164],
+     [.642,.125],[.553,.153],[.519,.123],[.498,.067],[.498,-.114],[.553,-.154],[1,-.154]]:
+     [[1,.118],[.791,.165],[.71,.148],[.661,.101],[.58,.136],[.537,.114],[.503,-.117],[1,-.117]]
    for(let j=0;j<count;j++){
      const x=-half+(j+.5)*step
      const centre=y+rise*.5
@@ -176,45 +177,159 @@ export function build({mat}){
      })
    })
  }
- function roseWindow(x,y,z,R,N,big=false){
+ function roseWindow(x,y,z,R,N){
    const p=(a,r,d)=>[x+R*r*cos(a),y+R*r*sin(a),z+d*R]
+   const step=tau/N,v=sin(step/2)
+   const rad=.969/(1+v),tip=rad*v
+   grid(black,N*5,1,(u,v)=>p(tau*u,1-v,0),tau*R,R)
    for(let i=0;i<N;i++){
-     const a=tau*i/N,step=tau/N
-     for(let j=0;j<5;j++){
-       const r=j*.2,t=(j+1)*.2
-       const tint=pane([0x172235,0x472736,0x20374a,0x724735,0x2b2732][j],.794+rnd()*.33)
-       face(tint,p(a,r,0),p(a,t,0),p(a+step,t,0),p(a+step,r,0))
+     const a=step*i
+     for(let j=0;j<8;j++)for(let k=0;k<4;k++){
+       const r=.011+j*.125,t=(j+1)*.125
+       const tint=pane([0x383242,0x444553,0x41535e,0x58535b,0x3d3d47][(i+j)%5],.79+rnd()*.48)
+       const A=a+step*(k+.041)/4,B=A+step*.231
+       face(tint,p(A,r,.004),p(A,t,.004),p(B,t,.004),p(B,r,.004))
      }
-     beam(pale,p(a,.139,.089),p(a,.823,.089),R*.013,R*.021)
+     rod(pale,p(a,.134,.078),p(a,rad*cos(step/2)+.027,.078),R*.019,R*.032,9)
      const u=a+step*.5
-     const [X,Y,Z]=p(u,.759,.091)
-     circle(pale,X,Y,Z,R*.141,R*.016,big?17:10)
-     if(big){
-       for(const v of [-1,0,1]){
-         const f=u+v*tau/3
-         circle(edge,X+R*.074*cos(f),Y+R*.074*sin(f),Z,R*.059,R*.008,11)
-       }
-       for(const k of signs)beam(grey,p(a,.351,.051),p(a+k*step*.397,.71,.051),R*.008)
-       circle(edge,...p(a,.912,.083),R*.058,R*.011,10)
-       orb(rose,...p(a,.618,.092),R*.031,R*.031,R*.037,6,3)
+     const [X,Y,Z]=p(u,rad,.079)
+     circle(pale,X,Y,Z,R*tip,R*.021,32)
+     for(const v of [-1,0,1]){
+       const f=u+v*tau/3,dist=R*tip*.534
+       circle(edge,X+dist*cos(f),Y+dist*sin(f),Z,R*tip*.428,R*.012,18)
      }
    }
-   const n=big?80:28
-   for(const [r,t,d,m] of [[.142,.03,.092,pale],[.19,.013,.081,rose],[.97,.023,.064,grey],[1,.036,.087,pale],[1.072,.028,.062,edge],[1.125,.059,.031,rose]])circle(m,x,y,z+R*d,R*r,R*t,n)
-   flower(edge,x,y,z+.074*R,R*.142,8)
+   for(const [r,t,d,m] of [[.14,.031,.084,pale],[.175,.016,.076,rose],[.97,.024,.064,grey],[1,.034,.087,pale],[1.052,.027,.061,edge],[1.117,.057,.032,rose]])circle(m,x,y,z+R*d,R*r,R*t,52)
+   flower(edge,x,y,z+.074*R,R*.135,8)
+ }
+ // Crocket bending up from a common stem. The blades are pinched at
+ // their insertion and turn back over the hood at their tips.
+ function crocket(m,x,y,z,s,r){
+   grid(m,5,4,(u,v)=>{
+     const a=v*tau,L=r*(.19+.337*sin(PI*u)**2)*(1-.93*u**9)
+     return [x+s*r*(2.46*u-.997*u**5)+L*cos(a),y+r*(1.81*u+.46*u**3),z+L*sin(a)+r*.443*sin(PI*u),.72+.298*u]
+   },3.3*r,2.5*r)
  }
  function gable(x,b,z,r,H,rich=false){
-   const t=rich?.146:.101
+   const t=min(r*.101,H*.104,rich?.146:.101)
    for(const s of signs){
-     beam(pale,[x+s*r,b,z],[x,b+H,z],t)
-     beam(edge,[x+s*(r-.32),b,z-.082],[x,b+H-.71,z-.082],t*.528)
-     const n=rich?15:7
+     rod(pale,[x+s*r,b,z],[x,b+H,z],t,t,8)
+     const dx=min(.234,r*.28)
+     rod(edge,[x+s*(r-dx),b,z-.42*t],[x,b+H*(1-dx/r),z-.42*t],t*.528,t*.52,7)
+     const n=rich?26:H>3?10:4
      for(let i=1;i<n;i++){
        const X=x+s*r*(1-i/n),Y=b+H*i/n
-       beam(red(),[X,Y,z],[X+s*t*2.327,Y+t*2.18,z],t*.697,t*1.049)
+       if(rich||H>3)crocket(red(),X,Y,z,s,t)
+       else beam(red(),[X,Y,z],[X+s*t*1.431,Y+t*1.86,z],t*.614,t*.37)
      }
    }
-   pinnacle(x,b+H-.24,z,.259,1.388)
+   pinnacle(x,b+H-t*1.34,z,min(.259,t*2.1),min(H*.453,1.388))
+ }
+ // Each stone has an independent basis. The axis of a figure follows
+ // the tangent of its own archivolt and turns under a ribbed bracket.
+ function archivolt(k,i,s,R,T,D,large){
+   const count=(large?[5,5,6,6,7]:[4,5,5,6])[i]
+   const da=(PI/3)/(count||15)
+   const radius=R+.275,top=T+.332
+   for(let j=0;j<(count||15);j++){
+     const a=da*(j+.51)
+     const roll=Math.atan2(k*radius*sin(a),top*cos(a)/sqrt(3))
+     const h=min(.984,da*1.43*Math.hypot(radius*sin(a),top*cos(a)/sqrt(3)))
+     const X=k*radius*(2*cos(a)-1),Y=s+top*2*sin(a)/sqrt(3)
+     const at=(u,v,z)=>[X+u*cos(roll)-v*sin(roll),Y+v*cos(roll)+u*sin(roll),D+z]
+     if(!count){
+       for(const q of [-1,1]){
+         grid(q===k?pale:rose,6,5,(u,v)=>{
+           const b=tau*v,L=.011+.077*sin(PI*u)
+           return at(q*(.047+.094*sin(PI*u))+.674*L*cos(b),h*(u-.5),.449+.069*sin(PI*u)+L*sin(b))
+         },h,.39)
+       }
+       continue
+     }
+     figure('saint',(i+j)%6,...at(0,-h*.5,.538),h,(i+j)%2?0xd39d7c:0xd6a083,roll)
+     const levels=[[.002,-.739],[.116,-.654],[.114,-.639],[.168,-.615],[.188,-.545],[.198,-.502],[0,-.493]]
+     grid(red(),8,levels.length-1,(u,v,_,j)=>{
+       const [r,y]=levels[j],a=tau*u
+       return at(r*sin(a),y*h,.526+r*1.37*cos(a))
+     },1.1,h*.25)
+     for(const q of signs)rod(pale,at(q*.164,h*.509,.416),at(0,h*.636,.607),.034,.05,5)
+   }
+ }
+ // Above the principal door the pinnacles pass in FRONT of the rose.
+ // Their bases meet the two sloping sides of the open stone gable.
+ function crest(Y,U,L){
+   for(let j=-3;j<=3;j++){
+     const x=j*1.144,B=Y+L*(1-abs(x)/U)-.085
+     const h=[7.074,7.746,7.11,6.038][abs(j)],r=[.244,.168,.126,.097][abs(j)]
+     const p=[[1,-.022],[1,.049],[.77,.064],[.77,.416],[1.15,.435],[1.085,.451],[.893,.473],[.308,.931],[.58,.95],[.14,1]].map(([w,t])=>[w*r,B+h*t])
+     lathe(pale,x,3.012,p,8)
+     for(const q of signs){
+       rod(edge,[x+q*.637*r,B,3.09],[x+q*.637*r,B+h*.449,3.09],r*.239,r*.229,7)
+       for(let i=0;i<14;i++)crocket(pale,x+q*r*(.795-i*.042),B+h*(.479+i*.032),3.012,q,.097-.003*i)
+     }
+   }
+ }
+ // The central gable has two superposed throne groups. On this
+ // projecting screen every canopy also forms the step of the next tier.
+ function thrones(){
+   const z=3.036
+   for(const upper of [false,true]){
+     const b=upper?18.884:14.241,H=upper?2.838:3.313,Z=z+.048
+     const w=upper?.757:.942
+     const step=b+H+.165
+     box(rose,0,b+H*.517,z-.424,1.173,H*1.101,.227)
+     box(grey,0,b+.513,z-.031,1.133,1.105,.84)
+     box(pale,0,b+.997,z,1.203,.101,.933)
+     box(rose,0,b-.095,z-.071,2*w+.79,.243,1.642)
+     box(pale,0,b-.201,z-.072,2*w+.617,.104,1.42)
+     // Robes spill over the knees and gather against the step.
+     figure('saint',upper?1:0,0,b,Z,H,0xc99c83)
+     grid(rock(0xcd987b),48,21,(u,t)=>{
+       const a=u*tau,fold=.049*cos(12*a+2.36*t+.32*sin(6*a)+.93*sin(PI*t))
+       const lap=.918+.035*sin(PI*t)+.125*cos(PI*t)-.049*t*t+.123*t**5
+       const r=sin(PI*t)**3
+       const x=(lap*.503+fold)*sin(a)
+       const f=cos(a)
+       const y=b+H*.41*t-.021+.024*cos(8*a)*(1-t)**3
+       const d=.147+.193*t-.068*r+(.436+fold)*f+.116*t*t*cos(2*a)*sin(a*2)**2-.077*sin(PI*t)*sin(a*4+t*3)
+       return [x,y,Z+d,.94+fold*3]
+     },3.31,.423*H)
+     grid(rock(0xcd987b),48,7,(u,v)=>{
+       const a=tau*u,k=cos(PI*v*.5)
+       return [k*(.436+.049*cos(12*a+2.36+.32*sin(6*a)))*sin(a),b+H*.41-.021+sin(PI*v*.5)*(.134+.045*cos(4*a)*k),
+         Z+.34+k*((.436+.049*cos(12*a+2.36+.32*sin(6*a)))*cos(a)+.116*cos(2*a)*sin(a*2)**2)]
+     },3.112,.513)
+     if(upper)figure('saint',4,.138,b+H*.418,Z+.509,1.031,0xd7aa8e)
+     for(const k of signs){
+       const x=k*(w+.137)
+       lathe(pale,k*.567,Z+.183,[[.11,b],[.11,b+.045],[.077,b+.117],[.077,b+H*.389],[.117,b+H*.414]],10)
+       const tip=b+H*.68+.451
+       lathe(rose,x,Z-.312,[[.095,b-.055],[.116,b+.064],[.069,b+.122],[.069,tip-.091],[.087,tip-.032],[.067,tip]],10)
+       rod(rose,[x,tip-.026,Z-.312],[x,tip+.011,Z-.035],.076,.071,10)
+       lancet(x,b,b+H*.68,Z-.047,.287,.445,.071,false)
+       figure('saint',k<0?2:4,x,b+.043,Z,1.326,0xc38d76)
+       box(pale,x,b+.014,Z,.492,.086,.472)
+       const X=k*(upper?1.518:2.271),B=upper?18.99:14.312
+       box(pale,X,B-.098,z,.637,.215,.567)
+       figure('saint',k<0?5:3,X,B,z,upper?1.09:1.436,0xd79f7e)
+       rod(rose,[X+k*.074,B,z],[X+k*.347,B-.1,z],.099,.104,9)
+       const base=upper?18.731:14.079
+       if(k>0){
+         box(rose,0,base,z,upper?4.157:7.329,.151,.593)
+         box(pale,0,base-.082,z,upper?4.093:7.267,.082,.732)
+       }
+       for(let j=0;j<(upper?1:2);j++){
+         const B=base+.281,X=k*(upper?1.487:1.563)+k*j*.483
+         lancet(X,B-.284,B+.614,z-.15,.207,.287,.061,false)
+       }
+     }
+     lathe(pale,0,z,[[0,step+.041],[.69,step+.087],[.719,step+.227],[.491,step+.366],[.116,step+.948]],8)
+     if(upper)box(pale,0,23.164,z-.197,1.536,2.673,.513,.034,.156)
+     local(0,0,step,z,()=>around(7,()=>{
+       lancet(0,-.133,.018,.605,.193,.153,.056,false)
+       pinnacle(0,.12,.575,.062,.318)
+     }))
+   }
  }
  function gate(x,large){
    const r=large?2.977:2.001,s=large?6.621:5.821,H=r*1.547
@@ -235,7 +350,8 @@ export function build({mat}){
        const n=9-j*2
        for(let i=0;i<n;i++)effigy((i-(n-1)/2)*2*R/n,y+.08,.225,H*.207)
      }
-     effigy(0,s+H*.729,.232,H*.241)
+     box(pale,0,s+H*.731-.083,.198,r*.909,.19,.43)
+     effigy(0,s+H*.731,.245,H*.233)
      box(pale,0,(s+.78)/2,.261,.451,s-.78,.644)
      effigy(0,2.343,.705,2.223)
      pinnacle(0,4.61,.596,.561,s-4.51,true)
@@ -251,25 +367,25 @@ export function build({mat}){
            effigy(X,2.067,D+.689,2.081)
            pinnacle(X,4.231,D+.709,.32,1.352,true)
          }
-         for(let j=0;j<8;j++){
-           const t=(j+.36)/8
-           const X=k*(R+.06)*(sqrt(4-3*t*t)-1)
-           if(i%2===0)effigy(X,s+t*T,D+.277,.506)
-           else flower(edge,X,s+t*T,D+.33,.196,5)
-         }
+         archivolt(k,i,s,R,T,D,large)
        }
      }
      const Y=s+.823,U=r+3.007,L=large?17.141:12.366
      gable(0,Y,3.015,U,L,true)
+     if(large)crest(Y,U,L)
      for(const k of signs){
-       for(let i=1;i<=6;i++){
+       for(let i=large?4:1;i<=6;i++){
          const B=k*i*U/7
          const bottom=s+(H+3.1)*sqrt(max(0,(4-(1+abs(B)/(r+2.77))**2)/3))
-         const top=Y+L*(1-i/7)-.38
-         if(top>bottom)box(pale,B,(top+bottom)/2,3.041,.137,top-bottom,.256)
+         const top=Y+L*(1-i/7)+.093
+         if(top>bottom+.15){
+           const low=bottom-.142
+           box(pale,B,(top+low)/2,3.001,.144,top-low,.265)
+           rod(rose,[B,low+.093,2.636],[B,low+.093,3.016],.113,.115,9)
+         }
        }
      }
-     if(large)roseWindow(0,18.137,2.473,1.864,9)
+     if(large)thrones()
      for(const k of signs){
        for(let j=0;j<5;j++){
          const X=k*(r+2.947+.231*j)
@@ -289,17 +405,10 @@ export function build({mat}){
    }
    gate(0,true)
    for(const k of signs)gate(k*16.361,false)
-   roseWindow(0,30.175,49.12,6.8,16,true)
-   // Recessed quatrefoils in the spandrels of the west rose.
+   westRose(shop,rock,pane,0,30.175,49.12,6.8)
    for(const k of signs){
-     for(const j of signs){
-       const X=6.756*k,Y=30.175+6.741*j
-       circle(pale,X,Y,49.784,1.263,.11,20)
-       for(let i=0;i<4;i++)circle(edge,X+.614*cos(PI*i/2),Y+.614*sin(PI*i/2),49.82,.521,.083,11)
-       flower(rose,X,Y,49.65,.702,4)
-     }
-     box(pale,k*8.217,30.13,49.575,.337,17.45,.762)
-     box(pale,0,30.135+k*8.347,49.628,16.914,.392,.651)
+     box(pale,k*8.217,30.13,49.65,.337,17.45,1.344)
+     box(pale,0,30.135+k*8.347,49.65,16.914,.392,1.344)
      const X=k*16.36
      tracery(X,16.643,31.152,49.081,4.16,6.68,4)
      for(let j=-2;j<=2;j++){
@@ -445,25 +554,51 @@ export function build({mat}){
        for(let j=0;j<13;j++)box(j%2?grey:shade,k*2.391,69.17+j*1.113,D+.031,.915,.038,.092)
      }
      parapet(68.626,D,1.998,.965,6,false)
-     // Deep clustered piers support the upper octagon, with crockets
-     // outlining the ogee canopies below the projecting gallery.
+     // The mullions stop at their springers. Above the springers the
+     // three pointed heads and the four-lobed eye carry the openwork.
+     const base=69.677,spring=82.849,gap=1.243,depth=D+.149
+     for(const q of signs){
+       const x=q*gap*.5
+       lathe(red(),x,depth,[[.18,69.616],[.173,69.824],[.126,69.934],[.088,70.066],[.088,spring-.157],[.134,spring-.091],[.139,spring+.044]],12)
+     }
      for(let j=-1;j<=1;j++){
-       const x=j*1.236
-       box(rose,x+.604,76.241,D-.147,.15,13.27,.33)
-       lancet(x,69.731,82.813,D+.055,.513,2.354,.138,false)
+       const x=j*gap,H=j?2.673:2.351
+       // Rib and outer fillet have a common arris and solid soffit.
+       arch(pale,x,base,spring,depth-.109,.527,H,.092,.193,15)
+       arch(rose,x,base,spring,depth+.084,.619,H+.111,.07,-.205,15)
+       arch(grey,x,base,spring,depth-.121,.689,H+.196,-.162,.012,15)
+       for(const q of signs){
+         const p=t=>[x+q*(.55-.272*t*t),spring+H*(.038+.286*t+.106*sin(PI*t)),depth+.022]
+         const A=p(0),B=p(.56),C=p(1)
+         rod(pale,A,B,.057,.07,7)
+         rod(pale,B,C,.07,.049,7)
+         if(q===1){
+           arch(pale,x,C[1],C[1],C[2]-.023,.254,H*.401,.062,.077,9)
+           arch(rose,x,C[1],C[1],C[2]+.054,.316,H*.401+.075,-.062,-.073,9)
+         }
+       }
      }
-     circle(pale,0,86.52,D+.231,1.119,.137,24)
-     for(let i=0;i<4;i++)circle(edge,.514*cos(PI*i/2),86.52+.514*sin(PI*i/2),D+.237,.469,.089,16)
+     circle(pale,0,86.524,depth,1.148,.143,52)
+     circle(edge,0,86.524,depth+.109,1.036,.047,48)
+     grid(pale,80,6,(u,v)=>{
+       const a=tau*u,t=v*tau,b=(4*u-Math.round(4*u))*PI/2
+       const r=.548*(cos(b)+sqrt(max(0,.5-sin(b)**2)))+.087*cos(t)
+       return [r*cos(a),86.524+r*sin(a),depth+.092*sin(t)]
+     },6.5,.53)
+     for(const q of signs){
+       rod(pale,[q*1.239,85.57,depth],[q*.884,85.712,depth],.067,.08,9)
+       arch(pale,q*.684,87.265,87.265,depth-.194,.424,.679,.071,.152,10)
+     }
      gable(0,83.747,D+.55,2.631,6.919)
-     // A radial rib and smaller hanging lobes on the intrados.
-     grid(pale,34,7,(u,v)=>{
-       const a=u*PI*.5,b=tau*v
-       return [.171*cos(b),85.813+5.112*sin(a)+.182*sin(b),5.721*cos(a)+.182*sin(b)]
-     },8.723,1.172)
-     for(let j=0;j<6;j++){
-       const a=(j+.51)*PI/12
-       orb(rose,0,85.692+5.097*sin(a),5.702*cos(a),.219,.298,.212,10,5)
-     }
+     // A single rib rises from each inner pier to the crown. Turn its
+     // cross section with the vault instead of flattening the soffit.
+     local(A,0,0,0,()=>{
+       grid(pale,24,7,(u,v)=>{
+         const a=u*PI*.5,b=tau*v
+         return [.191*cos(b),85.817+(5.273+.183*sin(b))*sin(a),(5.71+.183*sin(b))*cos(a)]
+       },8.723,1.172)
+       lathe(rose,0,5.692,[[.18,68.426],[.18,85.473],[.327,85.689],[.335,85.847]],9)
+     })
      // Balustrade of the short storey between the tower and the spire.
      parapet(92.632,7.409,2.841,1.188,7,true)
      for(let k=-1;k<=1;k++)tracery(k*1.505,94.017,97.465,6.199,.509,1.367,2)

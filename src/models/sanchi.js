@@ -347,13 +347,16 @@ export function build({mat}){
       },.87,rings.at(-1)[0]-rings[0][0])
     }
     const head=[
-      [1.17,.008,.329,.023],[1.188,.103,.345,.132],
-      [1.211,.132,.391,.158],[1.235,.143,.407,.17],
-      [1.26,.146,.406,.178],[1.277,.148,.397,.177],
-      [1.283,.145,.365,.123],[1.299,.144,.344,.102],
-      [1.323,.145,.341,.105],[1.334,.146,.362,.124],
-      [1.341,.149,.382,.176],[1.352,.153,.401,.199],
-      [1.37,.155,.416,.212],[1.396,.158,.414,.214],
+      [1.218,.007,.302,.022],[1.231,.095,.337,.115],
+      [1.245,.116,.368,.155],[1.26,.126,.387,.166],
+      [1.276,.132,.409,.176],[1.288,.133,.411,.179],
+      [1.295,.134,.411,.172],[1.301,.134,.399,.15],
+      [1.307,.136,.371,.119],[1.323,.139,.376,.118],
+      [1.33,.142,.405,.153],[1.334,.145,.411,.177],
+      [1.34,.149,.415,.194],[1.351,.152,.415,.197],
+      [1.363,.154,.416,.205],[1.375,.156,.414,.208],
+      [1.384,.157,.411,.207],[1.396,.16,.414,.203],
+      [1.408,.165,.402,.191],
       [1.418,.168,.394,.189],[1.435,.168,.391,.165],
       [1.455,.167,.377,.16],[1.47,.169,.368,.157],
       [1.49,.174,.37,.174],[1.512,.164,.376,.184],
@@ -367,21 +370,30 @@ export function build({mat}){
         const shell=(p,size)=>Math.exp(-(((p-y)/size)**2))
         const snout=shell(1.384,.049)*w
         const eyelid=shell(1.462,.021)*Math.exp(-(((side-.523)/.235)**2))*w
-        const jaw=shell(1.285,.061)*Math.exp(-(((side-.722)/.24)**2))*w
-        const chips=.0024*sin(69*x+27*y+seed)+.0023*sin(145*z-64*y+seed)
-        const opening=i>5&&i<10
+        // The sides stay continuous. Only the centre of the mouth
+        // recedes. Its upper and lower edges turn toward one another
+        // at the corners under the incised folds of the muzzle.
+        const corner=Math.exp(-(((side-.72)/.184)**2))*w
+        const chips=.0018*sin(69*x+27*y+seed)+.0014*sin(145*z-64*y+seed)
         const bridge=.045*shell(1.465,.061)*w**16
-        const cheek=.058*snout*(1-w**31)*w**2
-        const notch=.021*shell(1.33,.042)*w**25
-        const flare=.021*shell(1.327,.04)*side**4
-        const under=(i>=5&&i<=10?.056*side**5:0)+.011*shell(1.256,.044)*w
-        return [x*(1+.071*snout)+Math.sign(x)*flare,
-          y+chips*.63+.029*jaw+.042*shell(1.263,.041)+.032*shell(1.34,.042)*side**4+notch*.58-.017*snout,
-          z+bridge-.009*eyelid+cheek+chips+under,
-          opening?.238:.984+chips*12-.252*eyelid]
+        const cheek=.038*snout*(1-w**31)*w**2
+        const notch=.021*shell(1.34,.042)*w**25
+        const flare=.017*shell(1.327,.04)*side**4
+        const crease=Math.max(0,cos((side+6*(y-1.396))*51))**2
+        const under=clamp((i-5)/3)*clamp((12-i)/3)
+        const striation=.009*crease*shell(1.37,.03)*w
+        return [x*(1+.061*snout)+Math.sign(x)*flare,
+          y+chips*.63+.031*corner*shell(1.31,.051)+notch*.64+.007*side**3*shell(1.288,.027),
+          z+bridge-.009*eyelid+cheek+chips+.077*under*(w-w**4)-striation,
+          .976+chips*12-.25*eyelid-.773*under*w-11*striation]
       })
+      // A shallow tongue and low undercut teeth rise from the mouth.
+      shape(pink,[[1.285,.012,.542,.013],[1.295,.072,.545,.035],[1.305,.057,.551,.024],[1.308,.023,.541,.005]],28)
       for(const k of [-1,1]){
-        rod(pink,[k*.082,1.359,.539],[k*.08,1.315+.006*sin(seed*4+k),.543],.018,.008,14)
+        shape(buff,[[1.3,.001,.548,.001],[1.307,.009,.551,.008],[1.322,.012,.55,.012],[1.34,.016,.536,.014],[1.348,.018,.531,.02]],14,
+          ([x,y,z])=>[x+k*(.07+.176*(y-1.3)),y,z,.82])
+        for(let j=0;j<2;j++)shape(buff,[[1.324,.008,.559,.005],[1.33,.011,.568,.013],[1.35,.013,.571,.015]],12,
+          ([x,y,z])=>[x+k*(.012+j*.023),y,z,.74])
         const brow=t=>[k*(.009+.148*t),1.485+.031*sin(PI*t)-.033*t,.548-.164*t**2.91+.012*sin(t*PI)]
         tendril(buff,brow,22,.022)
         // Low relief of the almond socket, paired lids and round pupil.
@@ -404,12 +416,12 @@ export function build({mat}){
           return [k*(.136+.045*w*cos(a)+.019*w*sin(a)),1.52+.044*w*sin(a),
            .383+.048*sin(t*PI*.957)**.88+.013*cos(a)+.007*cos(t*16),.986-.42*t**3]
         },.276,.11)
-        // The parallel grooves under each nostril curve into the lip.
-        for(let i=0;i<5;i++)tendril(buff,t=>{
-          const q=.011*i+.046*t
-          return [k*(.006+q),1.397-.042*t-.002*i,.654+.022*sin(t*PI)-.018*t-.053*(q/.102)**2]
-        },8,.008)
-        tendril(pink,t=>[k*(.009+.04*t),1.405-.011*sin(PI*t),.66-.016*t],10,.009)
+        // Recessed rims of the nostrils merge into the nose bridge.
+        grid(pink,18,4,(u,v)=>{
+          const a=k*u*tau
+          return [k*(.025+.013*sin(a)*v),1.397+.006*cos(a)*v,
+            .647+.01*sin(PI*v)-.008*sin(a)*v,.516+.36*sin(PI*v)]
+        },.063,.023)
       }
       shape(buff,[[1.37,.01,.62,.015],[1.389,.034,.636,.017],[1.407,.043,.627,.033],[1.431,.03,.597,.028],[1.465,.023,.561,.021],[1.489,.027,.556,.023],[1.499,.032,.533,.02]],24)
     }
@@ -450,7 +462,7 @@ export function build({mat}){
           for(let i=-6;i<=6;i++){
             const a=(i+(j%2)*.5)*.243,h=.813+j*.061
             const shift=.183*sin(a*1.46)+.047
-            grid(buff,9,7,(u,v)=>{
+            grid(buff,8,6,(u,v)=>{
               const width=.149*(.312+.688*sin(v*2.43)**.423)
               const angle=a+(2*u-1)*width-shift*v
               const y=h+v*.097+.018*(1-sin(PI*u))*(1-v)-.082*cos(angle)

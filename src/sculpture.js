@@ -1,3 +1,4 @@
+import {outletGeometry} from './models/makara.js'
 // The plate batch also contains the full list of placements. It stays
 // visible at long distance and in the offline illustrations. Nearer
 // the camera, draw shared carved models at the size needed on screen.
@@ -16,11 +17,12 @@ export function sculpture(id,main){
   // A static shadow pass at the distant view must not leave a second
   // silhouette inside a recess when the full carving comes into view.
   proxy.castShadow=false
-  const items=plan.map(([type,variant,x,y,z,angle,height,width,hex])=>{
+  const items=plan.map(([type,variant,x,y,z,angle,height,width,hex,roll=0])=>{
     capacities.set(type,(capacities.get(type)||0)+1)
     const matrix=new Matrix4().makeRotationY(angle).setPosition(x,y,z)
+    if(roll)matrix.multiply(new Matrix4().makeRotationZ(roll))
     matrix.scale(new Vector3(width,height,width))
-    const center=new Vector3(0,.51,type==='lotus'?-.124:.112).applyMatrix4(matrix)
+    const center=type==='makara'?new Vector3(0,.135,.304).applyMatrix4(matrix):new Vector3(0,.51,type==='lotus'?-.124:.112).applyMatrix4(matrix)
     return {type,variant,matrix,height,hex,bounds:new Sphere(center,.72*Math.max(height,width)),level:0}
   })
   const layers=new Map(),frustum=new Frustum(),clip=new Matrix4(),tint=new Color()
@@ -28,7 +30,7 @@ export function sculpture(id,main){
     const pose=level===0&&type!=='lotus'&&type!=='tympanum'?0:variant
     const key=type+'/'+pose+'/'+level
     if(!layers.has(key)){
-      const geometry=type==='lotus'?lotusGeometry(pose,level):
+      const geometry=type==='makara'?outletGeometry(level):type==='lotus'?lotusGeometry(pose,level):
         type==='tympanum'?tympanumGeometry(pose,level):
         (type==='kudu'||type==='colonnette')?shrineGeometry(type,level):sculptureGeometry(type,pose,level)
       const mesh=new InstancedMesh(geometry,proxy.material,capacities.get(type))
@@ -48,8 +50,9 @@ export function sculpture(id,main){
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(clip)
     const factor=.5*camera.projectionMatrix.elements[5]
-    let needed=false
+    let needed=false,dirty=false
     for(const item of items){
+      const prior=item.level
       const distance=camera.position.distanceTo(item.bounds.center)
       const fraction=item.height*factor/Math.max(.001,distance)
       if(!frustum.intersectsSphere(item.bounds))item.level=-1
@@ -58,10 +61,12 @@ export function sculpture(id,main){
         item.level=fraction>(item.level===2?.152:.18)?2:fraction>(item.level>0?.04:.055)?1:0
         if(item.level>0)needed=true
       }
+      if(item.level!==prior)dirty=true
     }
     // Hide the distant shell from shadows, measurement and collision
     // together. Raycaster tests the layer even when a mesh is hidden.
     const changed=proxy.visible===needed
+    if(!changed&&(!needed||!dirty))return false
     proxy.visible=!needed
     proxy.layers.mask=needed?0:originalMask
     for(const mesh of layers.values())mesh.count=0

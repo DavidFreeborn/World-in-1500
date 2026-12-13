@@ -18,9 +18,6 @@ export function build({mat}){
   function panel(m,x,y,z,w,h,n=1,r=1){
     grid(m,1,1,(u,v)=>[x+w*(u-.5),y+h*(v-.5),z],n,r)
   }
-  function rosette(x,y,z,r){
-    panel(mosaic,x,y,z,2*r,2*r)
-  }
   // Diagonal bands in the facing brickwork of the octagon.
   function weave(x,w,y,h,z){
     const n=round(w/.135),l=round(h/.129)
@@ -39,7 +36,7 @@ export function build({mat}){
   const point=(x,w,rise)=>rise*sqrt(Math.max(0,(1-abs(x)/w)*(1+.429*abs(x)/w)))
   function window(x,y,z,w,h){
     const r=.82*w,spring=y+h-w*.908
-    rect(cobalt,x,y+h*.5,z,2.14*w,h+.16)
+    panel(mosaic,x,y+h*.5,z,2.14*w,h+.16,5,7)
     const at=(u,v,R,d)=>[x+u*R,mix(y,spring+point(u*R,R,R*1.087),v),z+d]
     for(const [i,m] of [jade,ivory,cobalt,screen,black].entries())grid(m,30,1,(a,b)=>at(2*a-1,b,r*(1.08-.057*i),.012*i+.005),w,h)
     // Intersect the diagonal members with the pointed boundary.
@@ -67,7 +64,6 @@ export function build({mat}){
       if(hi-lo<.023)continue
       rod(screen,[lo,h0+sign*lo,z+.059],[hi,h0+sign*hi,z+.059],sign>0?.017:.015,sign>0?.017:.015,4,true)
     }
-    for(let k=0;k<2;k++)rosette(x+(k-.5)*1.5*w,y+h-.159*w,z+.009,w*.136)
     box(lime,x,y+.018,z+.032,2.21*w,.143,.161)
   }
   const R=8.49,S=R*Math.tan(PI/8)
@@ -112,26 +108,64 @@ export function build({mat}){
       lathe(blue,k*x,portal,[[.131,1.51],[.121,1.711],[.091,12.937],[.127,12.997]],12)
     }
   }
-  grid(cobalt,56,1,(u,v)=>[(2*u-1)*w,mix(crown((2*u-1)*w),13.111,v),portal+.02],w*2,5.58)
-  grid(blue,56,4,(u,v)=>[(2*u-1)*w,crown((2*u-1)*w),mix(R,portal,v)],w*2,portal-R)
-  box(earth,0,12.734,(R+portal)*.5,2*w,1.149,portal-R)
-  for(const k of [-1,1]){
-    rosette(k*2.651,10.956,portal+.025,.671)
-    for(let i=0;i<4;i++){
-      const at=(u,t)=>{
-        const x=(2*u-1)*w
-        return [x,crown(x)+.116*(i+t),portal+.034]
-      }
-      if(k===1)grid([ivory,blue,sky,ivory][i],48,1,at,2*w,.114)
-    }
-    local(-k*PI/2,k*(w-.006),4.552,(portal+R)*.5,()=>{
-      panel(mosaic,0,0,0,portal-R,5.946,3,9)
-    })
+  // Unroll one half of the pointed vault by length. Without this step
+  // the pieces next to the spring would stretch into vertical stripes.
+  const half=[],N=72
+  let length=0
+  for(let i=0;i<=N;i++){
+    const x=w*cos(PI*.5*i/N),y=crown(x)
+    if(i)length+=Math.hypot(x-half[i-1][0],y-half[i-1][1])
+    half.push([x,y,length])
   }
+  const arch=Array.from({length:2*N+1},(_,i)=>{
+    const target=length*(1-abs(i/N-1))
+    let j=1
+    while(j<N&&half[j][2]<target)j++
+    const [a,b,l]=half[j-1],[p,q,t]=half[j],f=(target-l)/(t-l)
+    return [(i<N?-1:1)*mix(a,p,f),mix(b,q,f)]
+  })
+  const depth=portal+.02-R
+  // Borders turn down each jamb with no open strip along the corner.
+  // Each principal rosette sits on a continuous skin of cut faience.
+  const bands=[
+    [0,.045,cobalt,16,.088],[.045,.059,ivory,16,.027],
+    [.059,.166,patterned,49,1],[.166,.182,ivory,16,.03],
+    [.182,.199,jade,16,.04],[.199,.801,mosaic,9,1],
+    [.801,.818,jade,16,.04],[.818,.834,ivory,16,.03],
+    [.834,.941,patterned,49,1],[.941,.955,ivory,16,.027],[.955,1,cobalt,16,.09]
+  ]
+  for(const [a,b,m,n,r] of bands){
+    grid(m,2*N,1,(_,v,i)=>[...arch[i],R+mix(a,b,v)*depth],n,r)
+    for(const k of [-1,1]){
+      grid(m,1,1,(u,v)=>[k*(w-.004),mix(1.543,spring,v),R+mix(a,b,k<0?1-u:u)*depth],r,round(5.997*n/(2*length)))
+    }
+  }
+  // Cut the spandrels out of a planar field, preserving the grid of
+  // joints all the way to the pointed arch and the horizontal band.
+  const data=mosaic.data,begin=data.uv.length
+  grid(mosaic,2*N,1,(_,v,i)=>[arch[i][0],mix(arch[i][1],11.982,v),portal+.02],1,1)
+  for(let j=begin;j<data.uv.length;j+=2){
+    data.uv[j]=4.5+data.p[j*1.5]*4.5/w
+    data.uv[j+1]=(data.p[j*1.5+1]-11.982)*4.5/w
+  }
+  panel(cobalt,0,12.547,portal+.02,2*w,1.13,1,1)
+  // A narrow raised moulding with a continuous inner return. The
+  // diagonal strip responds to light along both slopes of the arch.
+  const order=[[0,0,cobalt],[0,.054,ivory],[.041,.076,sky],[.116,.077,blue],
+    [.143,.054,patterned],[.336,.054,jade],[.358,.073,ivory],[.397,.063,cobalt],[.433,0]]
+  for(let j=0;j<order.length-1;j++){
+    const [a,z,m]=order[j],[b,d]=order[j+1]
+    grid(m,2*N,1,(_,v,i)=>{
+      const [x,y]=arch[i],s=mix(a,b,v)
+      const c=spring+point(x,w+.032*s,rise+s)
+      return [x,y+c-crown(x),portal+.02+mix(z,d,v)]
+    },m===patterned?54:11,m===patterned?1:.1)
+  }
+  box(earth,0,12.734,(R+portal)*.5,2*w,1.149,portal-R)
   panel(mosaic,0,12.411,portal+.025,2*w,.878,8,1)
   for(const y of [11.98,12.857,13.029])box(y===12.857?sky:ivory,0,y,portal+.029,10.628,.073,.032)
   box(lime,0,13.36,8.41,10.873,.203,4.213)
-  rect(blue,0,6.385,R+.016,2*w,12.658)
+  panel(patterned,0,6.385,R+.016,2*w,12.658,17,31)
   for(const k of [-1,1])panel(mosaic,k*2.786,6.078,R+.027,1.194,9.121,2,15)
   window(0,4.747,R+.045,1.872,5.47)
   box(black,0,2.056,R+.024,3.078,4.111,.1)

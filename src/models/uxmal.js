@@ -129,11 +129,21 @@ export function build({mat}){
  }
  // A five-piece stack along each corner. The eye surrounds, squared
  // scrolls and lower jaw lie on a different plane from the hooked nose.
+ // Only sheltered cuts retain patches of wash in this reconstruction.
+ // Use metric coordinates for the losses, including on turned surfaces.
+ function vestiges(c,j,x,y,d){
+   const patch=Math.sin(13*x-14*y+5*d)+.73*Math.cos(x*27+y*33)+.36*Math.sin(91*x-69*y)
+   const red=Math.min(.937,Math.max(0,.842*patch-.591))
+   c[j]*=1-.251*red
+   c[j+1]*=1-.798*red
+   c[j+2]*=1-.841*red
+ }
  const art=atelier(mat,1712),stonework=art.material('stone',1.77)
  let direction=0
  function mask(x,y,z,k=1){
    art.local(direction*Math.PI/2,0,0,0,()=>art.local(0,x,y,z,()=>{
      const detail=direction===0&&(Math.abs(x)<16.84||Math.abs(x)>47.16),seed=age()*30,shade=stonework(stone())
+     const first=shade.data.p.length
      const depth=.107+.013*age()
      const {line,stamp,carve}=relief(art.grid,shade,0,0,0,.742*k,.701*k,
        detail?32:19,18,depth,seed)
@@ -156,6 +166,10 @@ export function build({mat}){
        const eyeX=s*.137
        slab(eyeX,-.062,.136,.292,.143,5)
        slab(eyeX,.122,.123,.085,.193,2.44)
+       if(detail){
+         stamp(eyeX,.144,.061,.042,[[1,.171],[.943,.208],[.668,.222],[.493,.207,.62],[.302,.201,.48],[0,.214,.86]],s*.061,2.417,1,14)
+         line([[s*.029,.138],[s*.079,.181],[s*.172,.182],[s*.215,.164]],.014,.193,.035)
+       }
        line([[s*.059,.176],[s*.081,.113],[s*.169,.099],[s*.213,.139],[s*.211,.179]],.021,.155,.056)
        line([[s*.041,.197],[s*.116,.235],[s*.222,.208],[s*.263,.163]],.055,.186,.071)
        slab(s*.169,.321,.167,.091,.208,5.5,.093*s)
@@ -176,18 +190,30 @@ export function build({mat}){
      }
      slab(0,.063,.079,.289,.202)
      if(detail)for(let j=-1;j<=1;j++)slab(j*.042,.395,.02,.061,.241)
-     // A broad, sharply turned J-shaped nose, sometimes broken short.
-     const broken=age()>.797
-     const n=detail?19:9,h=detail?19:8
+     // A squared tenon becomes two bevelled planes along either side
+     // of the hook. Some ends have lost just their tips, others break
+     // below the turn. The profile varies from stone to stone.
+     const broken=age(),tilt=age(),bend=age(),height=.117+.036*tilt
+     const n=detail?24:10,h=detail?21:9
      const power=(a,e)=>Math.sign(a)*Math.abs(a)**e
-     art.grid(stonework(age()>.34?0xcfc0a8:0xc1b395),n,h,(u,t)=>{
-       const a=-.036+t*Math.PI*(broken?.683:1.135),f=2*Math.PI*u
-       const wear=.0041*Math.sin(7*f+seed+59*t)+.0047*Math.cos(16*t-3*f)
-       const r=((.075-.014*t)*(1+.079*Math.cos(f*4+.76*a))+wear)*Math.min(1,12*(1-t))
-       const x=r*power(Math.cos(f),.59),q=r*power(Math.sin(f),.686)
-       const dz=.191+.153*(1-Math.cos(a)),dy=.029-.173*Math.sin(a)
-       return [x*k,dy*k+q*Math.sin(a),dz+q*Math.cos(a),.974+wear*9-.057*Math.sin(3*f)]
-     },.473,.591)
+     const arc=broken>.937?.491:broken>.726?.764:1.022+.221*bend
+     art.grid(stonework(age()>.56?0xcfc0a8:0xc1b395),n,h,(u,t,i,j)=>{
+       const a=-.192+t*Math.PI*arc,f=2*Math.PI*u
+       const wear=.0021*Math.sin(7*f+seed+59*t)+.0027*Math.cos(16*t-3*f)
+       const bare=broken>.726
+       const finish=bare?(j===h?0:1):Math.min(1,10*(1-t))**.53
+       const r=(.071+.016*Math.cos(a*1.71)+wear)*finish
+       const ridge=.0032*Math.sin(8*f)*Math.sin(4*f)
+       const x=(r+ridge*finish)*power(Math.cos(f),.416),q=r*power(Math.sin(f),.432)
+       const dz=.18+(.119+.026*bend)*(1-Math.cos(a)),dy=.038-height*Math.sin(a)
+       const chip=bare&&j===h-1?.011*Math.sin(f*3+seed):0
+       return [x*k,dy*k+(q+chip)*Math.sin(a),dz+(q+chip)*Math.cos(a),.984+wear*11+.077*Math.sin(a)-.058*Math.sin(4*f)]
+     },.461,.557)
+     const {p,colour}=shade.data
+     for(let j=first;j<p.length;j+=3){
+       const d=(direction%2?Math.abs(p[j]):Math.abs(p[j+2]))-z
+       if(d<.233)vestiges(colour,j,p[j]+p[j+2],p[j+1],d)
+     }
    }))
  }
  // The meanders alternate orientation on either side of the central line.
@@ -361,6 +387,7 @@ export function build({mat}){
      const {p,uv,colour}=reliefStone.data,u=p[j],v=p[j+1],d=p[j+2]-z
      uv[2*j/3]=u+.416*d;uv[2*j/3+1]=v+.327*d
      const wear=.236*Math.sin(12*u+3*v)+.131*Math.cos(48*u-34*v)+.134*Math.sin(121*u+63*v)
+     if(d<.58)vestiges(colour,j,u,v,d)
      p[j+2]+=.013*wear-.016*Math.max(0,wear-.117)
      for(const i of [0,1,2])colour[j+i]*=.984+.223*wear
    }

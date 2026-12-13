@@ -70,7 +70,7 @@ export function navigationKeys(canvas,rig,orbit,site,signal,nudge,shift,custom){
    if(e.metaKey||e.ctrlKey||e.altKey||e.defaultPrevented)return
    const a={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down','+':'in','=':'in','-':'out'}[e.key]
    if(e.key==='Home'){e.preventDefault();root.querySelector('#reset').click()}
-   if(a){e.preventDefault();nudge(a)}
+   if(a){e.preventDefault();nudge(a,e.repeat)}
  },{signal})
  return clear
 }

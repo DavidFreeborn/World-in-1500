@@ -1,10 +1,11 @@
+import {foliateBell} from './foliate-bell.js'
 import * as T from 'three'
 import {workshop,tau} from './workshop.js'
 
 // The two square stages, with a different sequence of blind and open
 // arches on each face. Local z points out from the plane of the masonry.
 export function build({mat}){
- const {root,box,cylinder,wall,group,arch,frame,panel,mesh,rand}=workshop(mat,1184)
+ const {root,rock,box,cylinder,wall,group,arch,frame,panel,mesh,rand}=workshop(mat,1184)
  const clay=0xcd976c,cut=0xe3b689,ivory=0xf5dbb2
  const gold=mat('bronze',0xeab14b,1,{roughness:.32,metalness:.72})
  const faience=[0x375d4b,0x436a53,0x40614b,0x396359].map(c=>mat('tile',c,.58,{roughness:.35}))
@@ -42,18 +43,57 @@ export function build({mat}){
      mesh(g,relief,render,x,base+.195,r-.388)
    }
  }
- function grille(g,x,y,r,h,z,open=true){
-   arch(g,x,y,z,r,h,.16,cut,open?0x382b21:0xab7149,.22)
-   if(open){
-     for(let i=-2;i<=2;i++)box(g,x+i*r*.32,y+(h-r)*.5,z+.048,.04,h-r,.05,0x4e3220)
-     for(let i=1;i<5;i++)box(g,x,y+i*(h-r)/5,z+.055,2*r,.034,.028,0x5a402e)
+ // The reveals share their springing line with the colonnettes. The
+ // horseshoe is narrower at the impost than at its widest point.
+ function opening(g,x,y,z,r,h,open,shaft){
+   const rz=shaft?Math.min(.096,r*.123):.047
+   const band=shaft?rz*2.124:.101,depth=shaft?rz*2.23:.103
+   const alpha=.444,heel=Math.cos(alpha),sin=Math.sin(alpha),s=h-r*1.58
+   const archPoint=(a,f)=>{
+     const c=Math.cos(a),v=(Math.sin(a)+sin)/(1+sin)
+     return [c*(r+band*f),s+v*(h-s+band*f)*(1-.152*Math.abs(c))]
    }
-   for(const a of [-1,1]){
-     const u=x+(r+.092)*a
-     cylinder(g,u,y+(h-r*1.22)*.5,z+.135,.092,h-r*1.22,mat('marble',ivory,1.1))
-     box(g,u,y+h-r*1.22,z+.14,.3,.22,.26,ivory)
+   const n=r>.48?48:32
+   const arc=Array.from({length:n+1},(_,i)=>archPoint(-alpha+i*(Math.PI+2*alpha)/n,0))
+   panel(g,x,y,z-.127,[[r*heel,0],...arc,[-r*heel,0]],.159,open?0x30221c:0xb67e59,0)
+   const rails=[[0,-.134/depth],[0,.615],[.112,.78],[.194,.8],[.256,.738],
+      [.462,.926],[.714,.948],[.832,.791],[1,.754],[1,-.134/depth]]
+   const p=[],idx=[],uv=[]
+   for(let j=0;j<rails.length;j++)for(let i=0;i<=n;i++){
+     const [f,d]=rails[j],a=-alpha+i*(Math.PI+2*alpha)/n
+     const [u,v]=archPoint(a,f),k=p.length/3
+     p.push(u,v,d*depth);uv.push(a*r,f*band+d*depth)
+     if(i&&j)idx.push(k-n-2,k,k-n-1,k-n-2,k-1,k)
+   }
+   const shape=new T.BufferGeometry()
+   shape.setAttribute('position',new T.Float32BufferAttribute(p,3))
+   shape.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+   shape.setIndex(idx);shape.computeVertexNormals()
+   mesh(g,shape,rock(cut),x,y,z)
+   const dx=heel*(r+band*.5)
+   for(const side of [-1,1]){
+     const X=x+side*dx
+     box(g,X,y+s*.5,z-.038,heel*band,s,shaft?.239:.225,cut)
+     if(shaft)column(g,X,y,z+.063,s,rz)
+   }
+   box(g,x,y+.033,z+depth*.42-.061,2*(dx+band*1.17),.073,depth*.84+.122,cut)
+   if(open){
+     // Extend all iron uprights into the curved soffit, including the
+     // top of the light. Terminate each crossbar at the matching return.
+     const thick=shaft?.026:.017,iron=0x54402d
+     for(let i=-3;i<=3;i++){
+       const u=r*i*.231,len=archPoint(Math.acos(u/r),0)[1]
+       box(g,x+u,y+len*.5,z+.042,thick,len+.009,.031,iron)
+     }
+     const bars=Math.ceil(s/(.57*r))
+     for(let i=1;i<=bars;i++)box(g,x,y+s*i/bars,z+.056,2*r*heel+.007,thick,.019,iron)
+     for(const a of [.19,.735,1.13]){
+       const [u,v]=archPoint(a,0)
+       box(g,x,y+v,z+.056,2*u+.006,thick,.019,iron)
+     }
    }
  }
+ const grille=(g,x,y,r,h,z,open=true)=>opening(g,x,y,z,r,h,open,true)
  function fret(g,x,y,z,w,h,n,rows){
    const u=w/n,v=h/rows
    for(let j=0;j<rows;j++)for(let i=0;i<n;i++){
@@ -103,41 +143,42 @@ export function build({mat}){
  function scallop(g,x,y,z,r,lobes,half=0){
    const edge=(a,inset)=>{
      const u=a*Math.PI,k=Math.cos(u)
-     const lobe=Math.sqrt(Math.abs(Math.sin(u*lobes)))
+     const lobe=Math.sqrt(Math.max(0,1-(2*((a*lobes)%1)-1)**2))
      const d=r*(inset?.777+.174*lobe:1.11)
      return [d*k,d*Math.sin(u)*(1.247-.219*Math.abs(k))]
    }
-   const from=half<0?.5:0,to=half>0?.5:1,n=(to-from)*lobes*8
+   const from=half<0?.5:0,to=half>0?.5:1,n=(to-from)*lobes*14
    const outline=inner=>Array.from({length:n+1},(_,i)=>edge(from+(to-from)*i/n,inner))
    panel(g,x,y,z,[...outline(false),...outline(true).reverse()],.141,0xd6a57c,0)
  }
- function light(g,x,y,z,r,h,open=true){
-   const s=h-r*1.21
-   const arc=Array.from({length:21},(_,i)=>{
-     const a=i*Math.PI/20
-     return [r*Math.cos(a),s+r*Math.sin(a)*(1.21-.34*Math.abs(Math.cos(a)))]
-   })
-   const contour=[[r*.849,0],[r*.849,s-r*.43],[r,s-.052],...arc,[-r,s-.052],[-r*.849,s-r*.43],[-r*.849,0]]
-   panel(g,x,y,z,contour.map(([a,b])=>[a*1.173,b*1.049]),.106,cut,0)
-   panel(g,x,y,z+.107,contour,.024,open?0x2e211b:0xc69065,0)
-   if(open){
-     for(let i=-2;i<=2;i++)box(g,x+.27*r*i,y+s*.285,z+.145,.022,s*.57,.024,0x523c2d)
-     for(let j=1;j<=2;j++)box(g,x,y+s*.285*j,z+.146,r*1.686,.025,.024,0x523c2d)
+ const light=(g,x,y,z,r,h,open=true)=>opening(g,x,y,z,r,h,open,false)
+ function column(g,x,y,z,h,r=.139){
+   const marble=mat('marble',0xe2c49d,1.1)
+   const turned=[[1.421,.21*r],[1.442,.365*r],[1.235,.546*r],[1.102,.561*r],
+     [1.173,.67*r],[1.19,.751*r],[1,.868*r],[.949,h-3.548*r],
+     [1.139,h-3.439*r],[1.149,h-3.28*r],[.998,h-3.129*r],[.96,h-2.95*r]]
+   mesh(g,new T.LatheGeometry(turned.map(([w,v])=>new T.Vector2(w*r,v)),16),marble,x,y,z)
+   box(g,x,y+.142*r,z,3.063*r,.285*r,3.022*r,marble)
+   mesh(g,foliateBell(r,2.236*r,'palm'),marble,x,y+h-3.067*r,z)
+   // Twin involutes under a flared cushion. Curl the relief onto the
+   // stone rather than representing the volutes with paired bosses.
+   for(const side of [-1,1]){
+     const path=Array.from({length:21},(_,i)=>{
+       const a=i*.378-1.92,d=.534-.025*i,u=.771+Math.cos(a)*d
+       return new T.Vector3(side*u*r,(-1.236+Math.sin(a)*d)*r,(1.467-.363*u*u)*r)
+     })
+     mesh(g,new T.TubeGeometry(new T.CatmullRomCurve3(path),16,.093*r,6),marble,x,y+h,z)
    }
- }
- function column(g,x,y,z,h){
-   const marble=mat('marble',0xe6be93,1.1)
-   cylinder(g,x,y+(h-.532)*.5,z,.152,h-.532,marble,12,.122)
-   cylinder(g,x,y+h-.523,z,.187,.103,marble,12)
-   cylinder(g,x,y+h-.342,z,.159,.285,marble,8,.229)
-   for(let i=-1;i<=1;i+=2){
-     cylinder(g,x+i*.126,y+h-.267,z+.197,.07,.071,marble,10).rotation.x=tau/4
-   }
-   for(let j=0;j<2;j++)box(g,x,y+h-.142+.096*j,z,.443+j*.159,.099,.369+j*.103,marble)
+   const profile=[[1.367,-1.612],[1.402,-1.293],[1.491,-1.129],[1.546,-.881],
+     [1.528,-.785],[1.472,-.741],[1.468,-.67],[1.676,-.523],[1.683,-.427]]
+   mesh(g,new T.LatheGeometry(profile.map(([w,v])=>new T.Vector2(w*r,v*r)),18),marble,x,y+h,z)
+   box(g,x,y+h-.396*r,z,3.52*r,.203*r,3.21*r,marble)
+   box(g,x,y+h-.146*r,z,3.947*r,.297*r,3.57*r,marble)
  }
  function arcade(g){
    const y=43.344,step=2.196
    frame(g,0,y+2.634,6.443,9.528,5.754,.127,.189,cut)
+   box(g,0,y+.009,6.569,9.248,.109,.663,cut)
    box(g,0,y+2.589,6.413,9.243,5.444,.068,0xa26c47)
    for(let j=-2;j<=2;j++){
      const x=step*j
@@ -145,7 +186,7 @@ export function build({mat}){
        panel(g,x,y+2.893,6.46,[[-.172,0],[.172,0],[.172,.578],[.142,.687],[.083,.769],[0,.805],[-.083,.769],[-.142,.687],[-.172,.578]],.043,0x382922,0)
      }
      scallop(g,x,y+2.956,6.505,1.358,5,j===-2?1:j===2?-1:0)
-     column(g,x,y,6.621,1.729)
+     column(g,x,y,6.637,1.729)
    }
    for(let j=0;j<4;j++){
      const x=(j-1.5)*step
@@ -185,7 +226,7 @@ export function build({mat}){
      for(let i=0;i<count;i++){
        const x=x0+(i-(count-1)/2)*2.44
        grille(g,x,y+.18,.755,count===1?3.8:3.17,6.54)
-       if(variant>=2)grille(g,x,y+3.65,.31,1.25,6.54,false)
+       if(variant>=2)grille(g,x,y+(count===1?4.371:3.789),.355,1.267,6.54,false)
      }
      if(variant===1||variant===3)for(const side of [-1,1]){
        frame(g,side*4.623,y+3.2,6.45,2.09,6.92,.13,.12,cut)

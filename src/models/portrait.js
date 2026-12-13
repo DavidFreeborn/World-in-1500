@@ -207,6 +207,21 @@ export function sculptureGeometry(type,variant,lod){
           })
           if(high)for(let j=-3;j<=3;j++)leaf(raised,0,.672*r,1.175*r,.298*r,.547*r,.144*r,j*.523,6,6)
           lump(raised,0,.723,1.281,.18,.237,.173)
+          if(chola&&high){
+            for(const k of sides){
+              line(stone,[[.867*k,.609,.436,.096],[.937*k,.412,.354,.101],[.924*k,.256,.336,.081],[.945*k,.147,.281,.012]])
+              for(let j=0;j<5;j++){
+                const q=.192*j
+                line(raised,[[k*(.02+q),.549,.973-.32*q,.044],[k*(.146+q),.514,1.046-.412*q,.061],
+                  [k*(.28+q),.561,1.013-.618*q,.037],[k*(.321+q),.699,.92-.746*q,.031]])
+              }
+            }
+            for(let j=0;j<8;j++){
+              const a=tau*j/8
+              lump(raised,.176*cos(a),.723+.209*sin(a),1.347,.05,.052,.05,7)
+            }
+            lump(stone,0,.73,1.407,.121,.144,.067)
+          }
         }
       }else{
         const beard=variant%3===0
@@ -254,7 +269,8 @@ export function sculptureGeometry(type,variant,lod){
     const buddha=type==='buddha',Z=.102
     // Crossed legs and turned soles. A tension fold follows the long
     // diagonal from the bent knee to the ankle on the opposite thigh.
-    const X=buddha?.401:.369
+    const X=buddha?.401:.358
+    const bias=buddha?0:(variant-1.5)*.013
     const p=(u,v,d,r,b=r)=>[u,v,Z+d,r,b]
     swell(marble,[[.027,.216,.144,Z+.022,0],[.082,.243,.182,Z+.018,0],[.164,.208,.146,Z+.011,0],
       [.238,.151,.116,Z,0],[.311,.145,.116,Z-.011,0],[.382,.171,.127,Z-.008,0],
@@ -264,10 +280,20 @@ export function sculptureGeometry(type,variant,lod){
       const chest=.012*Math.exp(-sq((abs(x)-.102)/.066)-sq((y-.454)/.061))
       const navel=.004*Math.exp(-sq(x/.015)-sq((y-.294)/.009))
       const neck=buddha?.004*Math.exp(-sq((y-.598)/.021))*sin((y-.568)*286):0
+      if(chola){
+        const bow=cos(a),front=max(0,bow)
+        const back=.024*Math.exp(-sq((abs(x)-.112)/.062)-sq((y-.458)/.062))
+        const waist=.089*Math.exp(-sq((y-.327)/.074))
+        const sternum=.008*Math.exp(-sq(x/.019)-sq((y-.47)/.077))
+        const collar=.009*Math.exp(-sq((y-.526-.094*abs(x))/.009)-sq((abs(x)-.099)/.074))
+        const throat=.003*sin(y*209)*Math.exp(-sq((y-.601)/.025))
+        return [x*(1+t-waist)+bias*(y-.316)*2,y+.139*bias*sin(a),
+          z+(back+collar-sternum-navel+throat)*front,.941+.06*cos(3*a)+.89*front*back]
+      }
       return [x*(1+t)+neck*sin(a),y,z+.005*sin(a*5)*fold+(chest-navel+neck)*max(0,cos(a)),.953+.06*cos(3*a)]
     })
     for(const k of sides){
-      const b=k>0?.019:0
+      const b=k>0?(chola?.026:.019):0
       tube(warm,[p(k*.087,.135,-.022,.095,.088),p(k*.213,.112,.054,.121,.096),
         p(k*(X-.101),.087,.099,.088,.081),p(k*(X-.074),.099,.163,.069,.066),
         p(k*.195,.074+b,.208,.062,.055),p(k*.039,.081+b*2,.228,.043,.039),
@@ -288,10 +314,12 @@ export function sculptureGeometry(type,variant,lod){
           p(k*.261,.177-t,.157,.007),p(k*.299,.141-t,.183,.002)],high?8:5,high?4:1)
       }
       const turn=buddha&&variant===5
-      const up=buddha?(k<0&&variant>=3):variant===3||variant===(k<0?1:2)
+      const up=buddha?(k<0&&variant>=3):k<0&&variant!==0
       const front=buddha&&(variant===5||variant===2||k===1&&!up)
       const down=buddha&&k<0&&(variant===0||variant===1)
-      const hand=turn?p(k*(k<0?.062:.087),k<0?.361:.397,.211,0):
+      const hand=chola?
+        up?p(k*(.193+.009*variant),.434+.014*variant,.203,0):p(k*.217,.215-(k<0?.013:0),.197,0):
+        turn?p(k*(k<0?.062:.087),k<0?.361:.397,.211,0):
         up?p(k*.234,.449,.228,0):front?p(k*.078,.19+(k>0?.024:0),.182,0):
         down?p(k*.268,variant===1?.197:.174,.267,0):p(k*.239,.205,.201,0)
       const S=up?.312:.276
@@ -301,11 +329,26 @@ export function sculptureGeometry(type,variant,lod){
       else if(up)path.push(p(k*.289,.286,.143,.04),p(k*.281,.366,.191,.039))
       else if(front)path.push(p(k*.224,.246,.129,.046),p(k*.175,.224,.153,.039))
       else path.push(p(k*.273,.236,.154,.039))
-      const size=buddha?.139:.119
+      if(chola){
+        // Keep the elbow outside the waist. The raised hand turns
+        // forward while the other forearm slopes towards the knee.
+        if(up)path.splice(5,4,
+          p(k*.26,.325,.072,.044),p(k*.274,.316,.107,.042),
+          p(k*.268,.335,.151,.042),p(k*.235,.384,.193,.036))
+        else path.splice(6,2,p(k*.265,.266,.108,.041),p(k*.256,.238,.162,.036))
+      }
+      const size=buddha?.139:.148
       const gesture=up?(buddha&&variant>=4?'teach':'raise'):down?(variant===1?'give':'drop'):chola?'rest':'lap'
       fingers(hand.slice(0,3),k,gesture,size,path)
       if(chola&&!far){
-        for(const q of [.362,.376,.409]){
+        // Cloth drawn around the knee changes direction at the ankle.
+        for(let i=0;i<(high?4:2);i++){
+          const rise=i*.009
+          tube(i%2?warm:stone,[p(k*.322,.081+rise,.192,.002),p(k*.301,.059+rise,.211,.004),
+            p(k*.263,.046+rise,.226,.004),p(k*.218,.059+rise,.252,.003),
+            p(k*.173,.089+rise,.256,.001)],high?7:4,high?4:1)
+        }
+        for(const q of [.362,.377,.409]){
           const x=k*(.22+.346*(.409-q))
           band(raised,x,q,Z+.032,.051,.055,.006,k*.021,18)
         }
@@ -353,10 +396,44 @@ export function sculptureGeometry(type,variant,lod){
             oval(marble,.233*k,.384,Z+.087,.014,.026,.008)
           }
         }
+        // One thread falls from the left shoulder to the right hip.
+        for(const offset of [-.004,.004]){
+          tube(raised,[p(.139,.533,.016,.003),p(.15,.511,.062,.004),
+            p(.136,.465,.102,.004),p(.108,.406+offset,.12,.0045),p(.032,.344+offset,.116,.0045),
+            p(-.064,.291+offset,.102,.004),p(-.142,.249+offset,.056,.005),p(-.156,.243+offset,.006,.002)],high?9:5,high?5:2)
+        }
         for(const q of [.207,.226,.243])band(marble,0,q,Z,.164,.12,.011,0)
+        for(const k of sides){
+          for(let j=0;j<3;j++){
+            const d=.012*j
+            tube(j===2?raised:marble,[p(.014*k,.218-d,.13,.006),p(.081*k,.193-d,.148,.006),
+              p(.147*k,.173-d,.166,.006),p(.206*k,.178-d,.154,.005),p(.254*k,.173-d,.106,.002)],high?8:5,high?4:2)
+          }
+          if(high){
+            tube(warm,[p(.238*k,.351,.071,.004),p(.247*k,.385,.09,.012),p(.225*k,.441,.075,.003)],7,3)
+            for(let j=0;j<10;j++){
+              const a=(j+.5)*.122
+              oval(raised,k*.165*sin(a),.224,Z+.122*cos(a),.007,.008,.007,7)
+            }
+          }
+        }
+        oval(raised,0,.22,Z+.129,.038,.024,.013)
+        oval(warm,0,.22,Z+.142,.019,.017,.009)
         for(let j=-2;j<=2;j++)tube(warm,[p(j*.011,.226,.13,.008),p(j*.017,.19,.169,.008),p(j*.023,.153,.201,.003)],6,3)
       }
-      portrait(0,.736,Z,.09,(variant-1.5)*.077)
+      // The halo is carved against the back plate of the shrine.
+      // Keep a small gap between its edge and the ends of the crown.
+      if(variant>=2&&!far){
+        const section=[[.211,-.035,.68],[.204,.018,.89],[.197,.027,.98],
+          [.188,.026,1.081],[.182,.015,.864],[.177,.021,1.04],
+          [.161,.024,.992],[.155,.028,.95],[.148,.014,.779],[0,-.003,.75]]
+        shop.grid(stone,high?120:32,section.length-1,(u,v,i,j)=>{
+          const [r,d,g]=section[j],a=tau*u
+          const lobe=high&&j>3&&j<7?.005*cos(a*34):0
+          return [bias*.749+r*cos(a),.714+r*sin(a),d+lobe,g+lobe*23]
+        },1.07,.234)
+      }
+      portrait(bias*.749,.718,Z,.095,(variant-1.5)*.087)
     }
   }
   function standing(){

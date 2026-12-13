@@ -57,6 +57,22 @@ export function build({mat}){
       box(umber,0,.563,.504,.513,.047,.22)
     })
   }
+  // Low-pass the displacement once per die. Narrow valleys between
+  // fingers and individual hair curls survive in the matching normal map.
+  const moulds=new Map()
+  function dieDepth(n,r){
+    if(moulds.has(n))return moulds.get(n)
+    const heights=new Float32Array((n+1)*(r+1))
+    for(let j=0;j<=r;j++)for(let i=0;i<=n;i++){
+      let z=0
+      for(const x of [-.36,0,.36])for(const y of [-.36,0,.36]){
+        z+=votive((i+x)/n,(j+y)/r)
+      }
+      heights[j*(n+1)+i]=z/9
+    }
+    moulds.set(n,heights)
+    return heights
+  }
   function niche(y,z,h,detail){
     local(0,0,y,z,()=>{
       box(edge,0,.426*h,.009,.526*h,.846*h,.089)
@@ -72,8 +88,9 @@ export function build({mat}){
         box(ochre,sign*.241*h,.435*h,.079,h*.011,h*.787,.014)
       }
       const die=image(0xfff6e3,.965+.067*rnd())
-      grid(die,detail?90:38,detail?168:72,(u,v)=>[
-         (u-.5)*.436*h,(.028+.799*v)*h,.052+h*votive(u,v)
+      const n=detail?92:36,rows=detail?168:66,heights=dieDepth(n,rows)
+      grid(die,n,rows,(u,v,i,j)=>[
+         (u-.5)*.436*h,(.028+.799*v)*h,.052+h*heights[j*(n+1)+i]
       ],1,1)
       box(ochre,0,.026*h,.053,.557*h,.049*h,.16,.534*h,.127)
     })

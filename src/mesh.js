@@ -91,28 +91,30 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
      '#include <begin_vertex>\n #ifdef USE_INSTANCING\n atMetres=(instanceMatrix * vec4(position,1.)).xyz;\n#else\n atMetres=position;\n#endif\n')
    s.fragmentShader=stones+(id==='lalibela-court'?shelf:'')+'\nuniform sampler2D patina; uniform sampler2D detailHeight; uniform float amplitude; uniform float rockAge; uniform float retention; uniform float wear; uniform float invLength; centroid varying vec3 atMetres;\n'+s.fragmentShader.replace('#include <map_fragment>',`
      vec3 local=atMetres*invLength;
-     vec2 pair=(mat3(.8,.19,.47,.06,1.,.11,.47,-.3,.94)*local).xy;
+     vec3 dxM=dFdx(atMetres),dyM=dFdy(atMetres);
+     vec3 faceNormal=abs(cross(dxM,dyM));
+     faceNormal/=max(1.e-16,dot(faceNormal,vec3(1.)));
+     // A vertical runoff coordinate collapses to a line on a terrace.
+     // Give paving its own full-rank projections in the horizontal plane.
+     bool paving=faceNormal.y>.82;
+     vec2 pair=paving?mat2(.84,.54,-.54,.84)*local.xz:(mat3(.8,.19,.47,.06,1.,.11,.47,-.3,.94)*local).xy;
      float cloud=patchwork(patina,pair*.057).r;
      float grain=texture2D(patina,pair*1.36+.13*cloud).r;
-     float streak=patchwork(patina,vec2(local.x*.48+local.z*.32,local.y*.052)+grain*.018).r;
+     float streak=patchwork(patina,paving?local.xz*.29+cloud*.38:vec2(local.x*.48+local.z*.32,local.y*.052)+grain*.018).r;
      float erosion=texture2D(patina,pair*.27+vec2(.032*grain,.013*streak)).r;
      float variation=mix(streak,cloud,.53)*.56+grain*.16+erosion*.28;
      float low=1.-smoothstep(.01,1.82,atMetres.y+cloud*.87);
      float deposit=clamp(1.34-2.25*variation+.51*low,0.,1.);
      float coatAmount=0.;
-     // A metric grain field runs continuously across UV seams. Blend
-     // two projections, using the geometric normal to avoid stretching.
-     vec3 dxM=dFdx(atMetres),dyM=dFdy(atMetres);
-     vec3 faceNormal=abs(cross(dxM,dyM));
-     faceNormal/=max(1.e-16,dot(faceNormal,vec3(1.)));
-
      // Large scale staining crosses the joints. The grains follow the
      // particular slab, even if a modeller reused the same UV island.
      vec2 axisU=vec2(atMetres.x+.7317*atMetres.z,atMetres.y-.347*atMetres.z+.25*atMetres.x);
      vec2 axisV=vec2(atMetres.z-.509*atMetres.x,atMetres.y+.615*atMetres.x+.18*atMetres.z);
      float reliefH=mix(texture2D(detailHeight,axisV*1.081).r,texture2D(detailHeight,axisU*1.47).r,.56);
-     float sediment=patchwork(patina,vec2(atMetres.x-.87*atMetres.z,atMetres.y+.046*atMetres.x)*vec2(.143,.16)+cloud*.13+erosion*.05).r;
-     float runoff=texture2D(patina,axisU*vec2(.83,.079)+.13*sediment+.059*grain).r;
+     vec2 seamPlane=paving?atMetres.xz:vec2(atMetres.x-.87*atMetres.z,atMetres.y+.046*atMetres.x);
+     float sediment=patchwork(patina,seamPlane*vec2(.143,.16)+cloud*.13+erosion*.05).r;
+     vec2 water=paving?(.35*pair+.1*seamPlane):axisU*vec2(.83,.079);
+     float runoff=texture2D(patina,water+.13*sediment+.059*grain).r;
      float freckles=texture2D(detailHeight,axisV*.288).r;
      // Use the least foreshortened coordinate pair on each face.
      // Summing two oblique axes almost cancelled x on long walls.
@@ -271,7 +273,7 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
      `:''}
      ${id.startsWith('lalibela')&&kind==='stone'?lalibelaStone:''}
      ${id==='lalibela-court'?`
-       coatAmount=smoothstep(15.,19.7,max(abs(atMetres.x),abs(atMetres.z)));
+       coatAmount=smoothstep(15.,19.7,max(abs(atMetres.x),abs(atMetres.z)))*smoothstep(11.65,11.98,atMetres.y);
 `:''}
    `).replace('#include <color_fragment>',T.ShaderChunk.color_fragment+(id==='lalibela-court'?`
        diffuseColor.rgb=mix(diffuseColor.rgb,shelfTone(patina,atMetres.xz),coatAmount);`:''))
@@ -321,7 +323,7 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity,prepared)
      t.flipY=false
      t.colorSpace=normal||name.endsWith('-n')||name==='patina'||name==='micro'||name.endsWith('-contact')||name.endsWith('-land')?T.NoColorSpace:T.SRGBColorSpace
      t.wrapS=t.wrapT=T.RepeatWrapping
-     t.anisotropy=Math.min(12,maxAnisotropy)
+     t.anisotropy=Math.min(['micro','patina'].includes(key)?2:normal?4:8,maxAnisotropy)
      t.needsUpdate=true
      return t
    })().catch(e=>{textures.delete(key);throw e}))
@@ -358,6 +360,26 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity,prepared)
    }
    return material
  }
+ // The program depends on the presence of maps and vertex colours.
+ // Compile with placeholders while the actual bitmaps are in flight.
+ // These meshes are detached before a draw and never upload a texel.
+ function palette(id,shape){
+   const list=typeof __SURFACES__==='undefined'?[]:__SURFACES__[id]??[]
+   const map=own(new T.Texture()),normal=own(new T.Texture())
+   map.colorSpace=T.SRGBColorSpace
+   return list.map(entry=>{
+     const back=entry.endsWith('*'),kind=back?entry.slice(0,-1):entry
+     const mapped=!!imageFor(kind,id)
+     const material=own(new T.MeshStandardMaterial({
+       vertexColors:true,side:back?T.DoubleSide:T.FrontSide,
+       map:mapped?map:null,normalMap:mapped?normal:null
+     }))
+     if(mapped&&kind!=='grass_ground'&&id!=='cahokia'&&!id.startsWith('person-')){
+       weather(material,normal,normal,1,1,id,kind,retention)
+     }
+     return new T.Mesh(shape,material)
+   })
+ }
  function geometry({pos,normal,uv,rgb,index,kind,opts}){
    const g=own(new T.BufferGeometry())
    g.setAttribute('position',new T.BufferAttribute(pos,3))
@@ -389,7 +411,7 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity,prepared)
    })))
    return group
  }
- return {own,texture,surface,model,bytes,retention,dispose(){
+ return {own,texture,surface,model,bytes,retention,palette,dispose(){
    dead=true
    live.forEach(t=>t.dispose())
    bitmaps.forEach(x=>x.close())

@@ -1,3 +1,4 @@
+import {firstView} from './firstView.js'
 import {fitTerrace} from './terrace.js'
 import {sightline,magnify} from './sightline.js'
 import * as T from 'three'
@@ -89,7 +90,8 @@ function assemble(downloads,site,signal){
  const {store}=downloads
  const scene=new T.Scene()
  const res=resources(signal,store.renderer.capabilities.getMaxAnisotropy(),store.small?2048:Infinity,downloads)
- const loaded=Promise.all([res.model(site.id),res.model(figureId(site)),landscape(scene,site,res,store.small),
+ const surroundings=landscape(scene,site,res,store.small)
+ const loaded=Promise.all([res.model(site.id),res.model(figureId(site)),surroundings,
    site.id==='lalibela'?res.model('lalibela-court'):null]).then(([main,person,context,court])=>{
      signal.throwIfAborted()
      scene.add(main)
@@ -101,8 +103,24 @@ function assemble(downloads,site,signal){
  // the scene leaves the screen. Keep this scene's materials alive until
  // those queries settle. Never make a new visit wait for them.
  let compiling,disposed=false
- function prepare(render,camera,lights){
-   compiling=render.prepare(scene,camera,lights).finally(()=>{compiling=null})
+ async function early(render,camera,sky){
+   const shape=res.own(new T.BufferGeometry())
+   const ids=site.id==='lalibela'?[site.id,figureId(site),'lalibela-court']:[site.id,figureId(site)]
+   const variants=ids.flatMap(id=>res.palette(id,shape))
+   await sky
+   if(disposed||signal.aborted||compiling)return
+   const sample=new T.Group()
+   sample.add(...variants)
+   // A floor can already exist while its garden is still being made.
+   // Only link the sample materials here. Compiling the whole scene
+   // would permanently bind missing ground uniforms on a slow network.
+   await prepare(render,camera,scene,sample)
+   await surroundings
+   if(!disposed&&!signal.aborted&&!compiling)await prepare(render,camera)
+ }
+ function prepare(render,camera,lights,object=scene){
+   if(compiling)return compiling
+   compiling=render.prepare(object,camera,lights).finally(()=>{compiling=null})
    return compiling
  }
  function dispose(){
@@ -111,7 +129,7 @@ function assemble(downloads,site,signal){
    if(compiling)compiling.then(res.dispose,res.dispose)
    else res.dispose()
  }
- return {scene,res,loaded,prepare,dispose}
+ return {scene,res,loaded,prepare,early,dispose}
 }
 
 export async function createViewer(canvas,site,config,signal,report){
@@ -141,9 +159,11 @@ export async function createViewer(canvas,site,config,signal,report){
  orbit.enableZoom=false
  orbit.zoomToCursor=false
  const probes=sightline()
- const surface=['cahokia','borobudur','gyantse','angkor','sanchi','gao','strasbourg','thanjavur','moscow','istanbul','uxmal'].includes(site.id)
+ const surface=['cahokia','kaifeng','trowulan','borobudur','gyantse','angkor','sanchi','gao','strasbourg','thanjavur','moscow','istanbul','uxmal'].includes(site.id)
  let dollying=false,detail=false,usingPreset=false,anchor
- const subjects=()=>[main,person,court,context?.summit,context?.neighbours,...(setting?.objects()??[])]
+ const stage=canvas.parentElement
+ let preview
+ const subjects=()=>!ready&&preview?[preview.group]:[main,person,court,context?.summit,context?.neighbours,...(setting?.objects()??[])]
  orbit.maxPolarAngle=Math.PI*.82
  orbit.minDistance=.2
  orbit.maxDistance=site.horizon*1.78
@@ -172,6 +192,7 @@ export async function createViewer(canvas,site,config,signal,report){
  const stopMotion=navigationKeys(canvas,rig,orbit,site,signal,nudge,shift,()=>{preset=null})
  // Only continuous camera input counts towards the frame budget. Ignore
  // idle time, tab switching, loading the scene and changing the light.
+ let dragging=false,continuous=false,frameEnd=Infinity,frameProbe=0
  let resolution=1,lastInput=0,movingFrames=0,misses=0,settle=0,still=false
  const observer=new ResizeObserver(resize)
  function dispose(){
@@ -179,8 +200,10 @@ export async function createViewer(canvas,site,config,signal,report){
    alive=false
    store.prime=null
    cancelAnimationFrame(raf)
+   cancelAnimationFrame(frameProbe)
    clearTimeout(settle)
    observer.disconnect()
+   preview?.dispose()
    statues?.dispose()
    orbit.dispose();scene.remove(source,source.target);visit.dispose()
    renderer.renderLists.dispose()
@@ -192,7 +215,7 @@ export async function createViewer(canvas,site,config,signal,report){
  const previous=new T.Matrix4()
  function budget(t){
    if(previous.equals(camera.matrixWorldInverse))return
-   if(resolution<1){
+   function settleMotion(){
      clearTimeout(settle)
      if(still){still=false;sizePending=true}
      settle=setTimeout(()=>{
@@ -202,14 +225,27 @@ export async function createViewer(canvas,site,config,signal,report){
        invalidate()
      },600)
    }
-   const dt=t-lastInput
    previous.copy(camera.matrixWorldInverse)
+   if(!dragging&&!continuous){
+     lastInput=movingFrames=misses=0
+     if(resolution<1&&!still){clearTimeout(settle);still=sizePending=true}
+     return
+   }
+   continuous=false
+   if(resolution<1)settleMotion()
+   // Count time to the first display refresh after the draw. A slow
+   // trackpad or a 30 Hz key repeat can leave many idle refreshes.
+   const gap=t-lastInput,dt=Math.min(t,frameEnd)-lastInput
    lastInput=t
-   if(dt>440||dt<1){movingFrames=misses=0;return}
+   cancelAnimationFrame(frameProbe)
+   frameEnd=Infinity
+   frameProbe=requestAnimationFrame(end=>{frameEnd=end})
+   if(gap>440||dt<1){movingFrames=misses=0;return}
    if(dt>26)misses++
-   if(++movingFrames===28||dt>95&&movingFrames>=10&&misses===movingFrames){
+   if(++movingFrames===8||dt>48&&movingFrames>=2&&misses===movingFrames){
       if(misses>=movingFrames*.46&&resolution>.59){
          resolution=Math.max(.57,resolution*.78)
+         settleMotion()
          sizePending=true
       }
       movingFrames=misses=0
@@ -217,7 +253,7 @@ export async function createViewer(canvas,site,config,signal,report){
  }
  function draw(t){
    raf=0
-   if(!alive||!ready)return
+   if(!alive||!ready&&(!preview||preset))return
    const d=camera.position.distanceTo(orbit.target)
    camera.near=Math.min(.23,Math.max(.022,d*.00072))
    // The haze must meet the sky before the outer edge of the ground.
@@ -225,6 +261,16 @@ export async function createViewer(canvas,site,config,signal,report){
    scene.fog.far=scene.fog.near+(site.id==='kyoto'?550:site.id==='pisa'?337:site.horizon*3.24)
    camera.updateProjectionMatrix()
    camera.updateMatrixWorld()
+   if(!ready){
+     if(sizePending)pixels()
+     renderer.render(preview.group,camera)
+     if(!stage.dataset.orbit){
+       stage.dataset.orbit="true"
+       stage.querySelector(".loading").textContent="Loading fine detail…"
+       mark("orbit")
+     }
+     return
+   }
    budget(t)
    if(sizePending)pixels()
    if(statues?.update(camera))renderer.shadowMap.needsUpdate=true
@@ -233,7 +279,7 @@ export async function createViewer(canvas,site,config,signal,report){
    tape.draw()
  }
  function invalidate(){
-   if(alive&&ready&&!raf)raf=requestAnimationFrame(draw)
+   if(alive&&(ready||preview&&!preset)&&!raf)raf=requestAnimationFrame(draw)
  }
  function reposition(fit=true){
    if(!preset)return
@@ -280,6 +326,7 @@ export async function createViewer(canvas,site,config,signal,report){
    const ratio=density*(still?1:resolution)
    if(renderer.getPixelRatio()!==ratio||canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio)){
      renderer.setDrawingBufferSize(w,h,ratio)
+     render.setArea?.(w*h*density*density)
    }
  }
  function resize(){
@@ -303,7 +350,7 @@ export async function createViewer(canvas,site,config,signal,report){
    }
    if(precise){
      const before=eye.clone()
-     if(ready&&!usingPreset)probes.stop(subjects(),start,eye)
+     if((ready||preview)&&!usingPreset)probes.stop(subjects(),start,eye)
      const base=(floor?.(eye.x,eye.z)??0)+.49
      if(eye.y<base&&eye.y<start.y&&start.y>=base)eye.lerp(start,(base-eye.y)/(start.y-eye.y))
      eye.y=Math.max(eye.y,base)
@@ -410,7 +457,8 @@ export async function createViewer(canvas,site,config,signal,report){
    invalidate()
  }
  orbit.addEventListener('change',constrain)
- orbit.addEventListener('start',()=>{preset=null;anchor=null})
+ orbit.addEventListener('start',()=>{dragging=true;preset=null;anchor=null})
+ orbit.addEventListener('end',()=>{dragging=false})
  function pick(x,y){
    const ray=new T.Raycaster()
    camera.updateMatrixWorld()
@@ -418,7 +466,7 @@ export async function createViewer(canvas,site,config,signal,report){
    return ray.ray
  }
  function zoom(factor,x=0,y=0){
-   if(!ready)return
+   if(!ready&&!preview)return
    preset=null
    const ray=pick(x,y)
    const t=performance.now()
@@ -436,11 +484,12 @@ export async function createViewer(canvas,site,config,signal,report){
    anchor={x,y,t,distance:Math.max(.2,Number.isFinite(effective)?effective:distance)}
  }
  canvas.addEventListener('wheel',e=>{
-   if(!ready||e.metaKey)return
+   if(!ready&&!preview||e.metaKey)return
    e.preventDefault()
    const box=canvas.getBoundingClientRect()
    const amount=e.deltaY*(e.deltaMode===1?17:e.deltaMode===2?box.height:1)
    const step=T.MathUtils.clamp(amount*(e.ctrlKey?.009:.00235),-.42,.42)
+   continuous=true
    zoom(Math.exp(step),(e.clientX-box.left)/box.width*2-1,1-2*(e.clientY-box.top)/box.height)
  },{signal,passive:false})
  const fingers=new Map()
@@ -454,13 +503,14 @@ export async function createViewer(canvas,site,config,signal,report){
    const now=Math.hypot(x-u,y-v)
    if(spread>12&&now>12){
       const box=canvas.getBoundingClientRect()
+      continuous=true
       zoom(T.MathUtils.clamp(spread/now,.72,1.39),(x+u-2*box.left)/box.width-1,1-(y+v-2*box.top)/box.height)
    }
    spread=now
  }
  for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])canvas.addEventListener(type,touch,{signal,capture:true})
  canvas.addEventListener('dblclick',e=>{
-   if(!ready||tape.active)return
+   if(!ready&&!preview||tape.active)return
    const box=canvas.getBoundingClientRect()
    const ray=pick((e.clientX-box.left)/box.width*2-1,1-2*(e.clientY-box.top)/box.height)
    const d=probes.nearest(subjects(),camera.position,ray.direction)
@@ -471,7 +521,8 @@ export async function createViewer(canvas,site,config,signal,report){
    detail=dollying=true
    try{orbit.update()}finally{dollying=false}
  },{signal})
- function nudge(type){
+ function nudge(type,repeating=false){
+   continuous=repeating
    preset=null
    if(type==='in'||type==='out'){zoom(type==='in'?.79:1/.79);return}
    anchor=null
@@ -485,6 +536,7 @@ export async function createViewer(canvas,site,config,signal,report){
    orbit.update()
  }
  function shift(delta,approach){
+   continuous=true
    anchor=null
    const start=camera.position.clone(),steps=surface||detail?1:Math.ceil(delta.length()/.24)
    if(!steps)return
@@ -561,7 +613,19 @@ export async function createViewer(canvas,site,config,signal,report){
  try{
    observer.observe(canvas)
    resize()
-   const [objects]=await Promise.all([loaded,skies()])
+   if(sizePending)pixels()
+   config.downloads.take('orbit')?.then(parts=>{
+     if(!alive||ready)return
+     preview=firstView(parts,site)
+     stage.dataset.movable='true'
+     mark('movable')
+     invalidate()
+   }).catch(()=>{}) // the full model and its poster are independent
+   const skyReady=skies()
+   if(!config.downloads.draft&&renderer.extensions.has('KHR_parallel_shader_compile')){
+     visit.early(render,camera,skyReady).catch(()=>{}) // a full draw can still compile on demand
+   }
+   const [objects]=await Promise.all([loaded,skyReady])
    if(!alive)return
    ;({main,person,context,court}=objects)
    setting=context.setting
@@ -579,12 +643,17 @@ export async function createViewer(canvas,site,config,signal,report){
    mark('assets')
    if(sizePending)pixels()
    // An existing driver context can use its linked programs directly.
-   // Poll asynchronously only for the cold start, when all PBR variants
-   // need to be linked together and the graphics driver may still be busy.
-   if(!store.drawn)await visit.prepare(render,camera)
+   // Poll asynchronous links while the reader can still orbit the preview.
+   if(!store.drawn||renderer.extensions.has('KHR_parallel_shader_compile'))await visit.prepare(render,camera)
    if(!alive)return
    mark('compiled')
+   preview?.dispose()
+   preview=null
+   anchor=null
    ready=true
+   if(!preset)constrain()
+   cancelAnimationFrame(raf)
+   renderer.shadowMap.needsUpdate=true
    draw(performance.now())
    store.drawn=true
    if(!mobile&&renderer.extensions.has('KHR_parallel_shader_compile')){

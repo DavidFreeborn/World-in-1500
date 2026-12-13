@@ -3,12 +3,13 @@
 // Restoration of Borobudur, section 2.2. All lengths in metres.
 import {atelier,tau,PI,mix,cos,sin,hypot,atan2,round,abs,polar} from './carving.js'
 
+import {outletProxy} from './makara.js'
 import {relief} from './stonework.js'
 import {figurePlan} from './figurePlan.js'
 
 export function build({mat}){
   const shop=atelier(mat,825),{leaf,scroll,ribbon,volume}=relief(shop)
-  const {figure}=figurePlan(shop,'borobudur')
+  const {figure,place}=figurePlan(shop,'borobudur')
   const {material,rnd,face,grid,box,rect,orb,lathe,rod,around,local,finish}=shop
   const rock=material('stone',1.83)
   const deep=rock(0x3d3936),umber=rock(0x5a5148),brown=rock(0x72624e),pale=rock(0xa69b83)
@@ -176,15 +177,10 @@ export function build({mat}){
     around(4,()=>{
       for(let j=1;j<6;j++){
         const [x,z]=corner(span[i],j)
-        local((j===2||j===4?-.15:.41),x,h,z,()=>{
-          box(umber,0,0,.169,.503,.311,.82)
-          box(grey,0,-.107,.531,.419,.157,.679)
-          box(deep,0,.019,.611,.281,.091,.538)
-          for(const k of k2){
-            box(basalt(),k*.19,.061,.537,.128,.175,.681)
-            orb(warm,k*.177,.231,.375,.143,.164,.191,5,3)
-          }
-          orb(brown,0,.315,.481,.138,.311,.126,5,3)
+        local(j===2||j===4?.79:.64,x,h,z,()=>{
+          const tint=[0x948473,0x867f75,0x8b8175,0x84796b,0x958a77][(i+j)%5]
+          const m=place('makara',0,0,0,0,1,tint)
+          outletProxy(shop,()=>m)
         })
       }
     })
