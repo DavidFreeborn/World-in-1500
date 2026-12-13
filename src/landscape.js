@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {chips,grass,groundShader,shelf} from './ground.js'
+import {chips,grass,groundShader,shelf,stones} from './ground.js'
 import {pond,pondTerrain,lakebank} from './pond.js'
 import {surroundings} from './precinct.js'
 import {woodland} from './woodland.js'
@@ -78,14 +78,16 @@ function floorMesh(site,own,stain){
  const geo=own(new T.ShapeGeometry(outline))
  geo.rotateX(-Math.PI/2)
  const m=own(new T.MeshStandardMaterial({roughness:1,color:0xcfcac0}))
- const val=site.id==='delhi'?7.18:site.id==='pisa'?7.96:site.id==='jerusalem'?24.86:site.id==='giza'?114.86:site.id==='chichen'?27.73:0
+ if(site.id==='nanmadol')m.roughness=.35
+ const val=site.id==='delhi'?7.18:site.id==='pisa'?7.96:site.id==='jerusalem'?24.86:site.id==='giza'?114.86:site.id==='chichen'?27.73:site.radius??0
  const distance=site.id==='tonga'?'length(vec2(abs(q.x)-1.96,q.y*.37))-.68':
    site.id==='jerusalem'?'max(max(q.x,q.y),.7071*(q.x+q.y))-wall':
    ['giza','chichen'].includes(site.id)?'max(q.x,q.y)-wall':'length(q)-wall'
  m.onBeforeCompile=s=>{
    s.vertexShader='varying vec2 metres;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n metres=position.xz;')
-   s.fragmentShader=(pit?shelf:'')+'uniform sampler2D stain; varying vec2 metres; uniform float wall;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+   s.fragmentShader=(pit?shelf:site.id==='nanmadol'?stones:'')+'uniform sampler2D stain; varying vec2 metres; uniform float wall;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       vec2 q=abs(metres);
+      ${pit?'if(abs(metres.x)<1.56 && metres.y>17.97 && metres.y<38.)discard;':''}
       float rim=max(0.,${distance});
       // A matte display ground. Keep even the finest grain fixed to the
       // surface when the camera moves. Mipmaps filter it into the distance.
@@ -97,7 +99,17 @@ function floorMesh(site,own,stain){
       float shade=.39*exp(-rim*3.)+.16*exp(-rim*.36)+.078*exp(-rim*.07);
       float detail=.109*(wash-.5)+.14*(cloud-.5)+.168*(grain-.5)+.16*(dust-.5);
       diffuseColor.rgb *= (1.-shade+detail*exp(-rim*.032))*mix(1.,1.28,smoothstep(8.,160.,rim));
-      ${pit?'diffuseColor.rgb=mix(shelfTone(stain,metres),diffuseColor.rgb,smoothstep(20.06,25.+4.*texture2D(stain,metres*.07).r,max(q.x,q.y)));':''}
+      ${pit?'diffuseColor.rgb=mix(shelfTone(stain,metres),diffuseColor.rgb,smoothstep(23.2,38.+14.*texture2D(stain,metres*.037).r,min(length(metres),16.+length(metres-vec2(0.,clamp(metres.y,0.,37.))))));':''}
+      ${site.id==='nanmadol'?`
+        vec2 current=vec2(.018*metres.x,.04*metres.y);
+        float swell=patchwork(stain,current*.35).r;
+        float wave=patchwork(stain,current+vec2(.18*swell,.083*cloud)).r;
+        float ripple=patchwork(stain,metres*vec2(.21,1.6)+.25*wave+.21*swell).r;
+        float horizon=smoothstep(28.,262.,length(metres));
+        diffuseColor.rgb=mix(vec3(.039,.205,.227),vec3(.18,.35,.46),horizon);
+        diffuseColor.rgb*=.35+.66*wave+.7*ripple+.26*swell;
+        diffuseColor.rgb+=.28*smoothstep(.65,.88,ripple);
+      `:''}
    `)
    s.uniforms.stain={value:stain}
    s.uniforms.wall={value:val}
@@ -116,6 +128,8 @@ export async function landscape(scene,site,res,small){
  let env,loading,enabled=false
  const state={water:null,setting:null,
    terrainHeight(x,z){
+     if(site.id==='nanmadol'&&Math.abs(x)<30&&Math.abs(z)<37)return Math.abs(x)<12&&z>-13&&z<21.6?2.05:1.12
+     if(pit&&Math.abs(x)<1.01&&z>10.35&&z<38)return Math.max(0,12.02*(z-18.1)/19.9)
      if(pit&&Math.max(Math.abs(x),Math.abs(z))<11.9)return 0
      return (enabled||jp)&&env?env.terrainHeight(x,z):pit?12:0
    },

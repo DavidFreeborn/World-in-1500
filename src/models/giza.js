@@ -8,12 +8,30 @@ export function build({mat}){
  const stone=mat('stone',0xffffff,2.18)
  const q=quarry(group,stone),{face}=q
  const slope=115.17/146.59
+ const ox=-7.29
+ // Leave a genuine recess at each opening. A continuous sloping sheet
+ // would cut through the lower half of the surviving entrance beams.
+ const cuts=[[6,9,0,1.29,107.78],[17,29,ox,5.22,93.73]]
+ function backing(i,j,r,R,L,U){
+   const cut=!j&&cuts.find(([a,b])=>i>=a&&i<b)
+   if(!cut)return face([-r,L,r],[r,L,r],[R,U,R],[-R,U,R])
+   const [,,x,w,z]=cut,l=x-w,h=x+w
+   face([-r,L,r],[l,L,r],[l,U,R],[-R,U,R])
+   face([h,L,r],[r,L,r],[R,U,R],[h,U,R])
+   face([l,L,z],[h,L,z],[h,U,z],[l,U,z])
+   face([l,L,r],[l,L,z],[l,U,z],[l,U,R])
+   face([h,L,z],[h,L,r],[h,U,R],[h,U,z])
+ }
  // A continuous dark backing behind the joints, including the top course.
  for(let j=0;j<4;j++){
    q.turn(j)
    const a=112.9,b=a-slope*levels.at(-1)
    q.tint(0x57432f)
-   face([-a,0,a],[a,0,a],[b,levels.at(-1),b],[-b,levels.at(-1),b])
+   if(!j)for(let i=0;i<203;i++){
+     const y=levels[i],Y=levels[i+1]
+     backing(i,j,a-slope*y,a-slope*Y,y,Y)
+   }
+   else face([-a,0,a],[a,0,a],[b,levels.at(-1),b],[-b,levels.at(-1),b])
  }
  const hues=[0xd7bc9a,0xe7d2b6,0xcab295,0xebd1a8,0xe5cfaa,0xe0c5a6,0xe5c59c]
  for(let i=0;i<203;i++){
@@ -24,9 +42,16 @@ export function build({mat}){
      q.turn(j)
      q.tint(0x947553,.89,0,0)
      const m=R-.29
-     face([-m,bottom,m],[m,bottom,m],[m,top,m],[-m,top,m])
+     backing(i,j,m,m,bottom,top)
      const lip=i===202?0:rise-.45
-     face([-m,top,m],[m,top,m],[lip,top,lip],[-lip,top,lip])
+     const slot=!j&&cuts.find(([a,b])=>i>=a-1&&i<b)
+     if(slot){
+       const [a,b,x,w,z]=slot
+       face([-m,top,m],[x-w,top,m],[x-w,top,lip],[-lip,top,lip])
+       face([x+w,top,m],[m,top,m],[lip,top,lip],[x+w,top,lip])
+       if(i===a-1)face([x-w,top,m],[x+w,top,m],[x+w,top,z],[x-w,top,z])
+       if(i===b-1)face([x-w,top,z],[x+w,top,z],[x+w,top,lip],[x-w,top,lip])
+     }else face([-m,top,m],[m,top,m],[lip,top,lip],[-lip,top,lip])
      const color=hues[Math.floor(rand()*hues.length)]
      let start=-R
      while(start<R-.01){
@@ -34,7 +59,7 @@ export function build({mat}){
        const end=R-start>width+.8?start+width:R
        const mid=(start+end)*.5
        const hollow=!j && ((i>=6 && i<9 && Math.abs(mid)<1.17) ||
-         (i>=17 && i<28 && Math.abs(mid+7.29)<(i<23?4.53:4.12-(i-23)*.56)+rand()*.72))
+         (i>=17 && i<29 && Math.abs(mid+7.29)<(i<25?4.53:4.42-(i-25)*.65)+rand()*.72))
        if(!hollow){
          const edge=i<9||rand()<Math.max(.03,(27-i)*.043)
          const r=R-.015-rand()**3*.24
@@ -100,23 +125,86 @@ export function build({mat}){
    const stone=new T.Mesh(new T.BoxGeometry(w,h,d),mat('stone',col,2.3))
    stone.rotation.z=roll;stone.position.set(x,y,z);group.add(stone)
  }
- // Paired relieving beams in the recessed head of the old entrance.
- const ox=-7.29
- for(let k=0;k<2;k++)for(const s of [-1,1]){
-    block(ox+s*1.92,19.31+k*1.29,99.42-k*.85,4.46,1.13,2.85,0xe9c495,-s*.47)
+ // The four inclined blocks have vertical meeting faces and sloping ends.
+ // Petrie, section 34, gives lengths along each edge, angles and a depth
+ // of about 33 inches. The two pairs lie almost in the same vertical plane.
+ // Finger-width variations in the front relief break up the exposed edges.
+ q.turn(0)
+ const cut=random(5539)
+ function slab(P,z,depth,c,chip=.104){
+   const p=P.map(([x,y])=>[ox+x,y])
+   if((p[1][0]-p[0][0])*(p[2][1]-p[0][1])-(p[1][1]-p[0][1])*(p[2][0]-p[0][0])<0)p.reverse()
+   const project=(u,v)=>{
+     const lerp=(a,b,f)=>a+(b-a)*f
+     return [0,1].map(j=>lerp(lerp(p[0][j],p[1][j],u),lerp(p[3][j],p[2][j],u),v))
+   }
+   const n=8,rows=5,points=[]
+   for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){
+     const edge=!j||j===rows||!i||i===n
+     const a=project(i/n,j/rows),dist=edge?chip*(.29+1.35*cut()**2):0
+     const x=a[0]+(cut()-.5)*dist,y=a[1]+(cut()-.5)*dist
+     const f=z+chip*.66*(cut()-.5)+.92*chip*Math.sin(8*x+3*y)*.44-dist
+     points.push([x,y,f])
+   }
+   const uv=cut()*3
+   for(let j=0;j<rows;j++)for(let i=0;i<n;i++){
+     const a=j*(n+1)+i,b=a+n+1
+     q.tint(c,.9+.14*cut(),uv+i*.392,j*.421)
+     face(points[a],points[a+1],points[b+1],points[b])
+   }
+   const border=[]
+   for(let i=0;i<n;i++)border.push(i)
+   for(let j=0;j<rows;j++)border.push(j*(n+1)+n)
+   for(let i=n;i>0;i--)border.push(rows*(n+1)+i)
+   for(let j=rows;j>0;j--)border.push(j*(n+1))
+   for(let k=0;k<border.length;k++){
+     const A=points[border[k]],B=points[border[(k+1)%border.length]]
+     face([A[0],A[1],z-depth],[B[0],B[1],z-depth],B,A,.875)
+   }
  }
  for(const s of [-1,1]){
-   block(ox+s*2.9,17.18,100.37,3.28,2.14,2.42,0xc79b6a)
-   block(ox+s*2.85,16.09,101.22,3.34,.52,2.56,0xe8c397)
+   const r=s===1?1:.97
+   slab([[s*.025,19.32],[s*2.11*r,17.59],[s*3.27*r,19.344],[s*.026,22.01]],95.259,.838,0xbe976f,.111)
+   slab([[s*.026,22.081],[s*3.25*r,19.403],[s*3.77*r,21.765],[s*.025,24.884]],95.154,.838,0xdbb991,.126)
+   slab([[s*.564,16.173],[s*2.678,16.163],[s*2.663,17.529],[s*.564,17.493]],98.08,4.395,0xbf9f7d,.072)
+   // Broken shoulders of the forward, largely missing, pairs.
+   slab([[s*2.34,17.552],[s*3.666,16.487],[s*4.24,18.412],[s*3.292,19.129]],96.315,1.51,0xcfac7c,.137)
+   slab([[s*2.696,16.204],[s*4.805,16.181],[s*4.759,18.701],[s*2.705,17.068]],98.418,3.539,0xc3a077,.148)
+   slab([[s*3.252,19.35],[s*4.82,18.102],[s*4.874,20.989],[s*3.77,21.701]],95.536,1.201,0xcfa879,.113)
  }
- block(ox,17.53,100.98,1.5,1.5,.35,0x372519)
- block(.05,8.04,108.5,1.86,1.97,.33,0x22180f)
+ // Partial courses continue around and above the sockets of the inclined
+ // stones. Their leading edges have broken away at different depths.
+ const fill=random(92893)
+ for(let i=24;i<29;i++){
+   const y=levels[i],h=levels[i+1]-y
+   const n=i===28?5:6,w=9.3/n
+   for(let j=0;j<n;j++){
+     const d=.877+.425*fill()
+     block(ox+w*(j-(n-1)*.5),y+.498*h,93.58+.5*d,w-.028,h*.951,d,hues[(j+i)%7],.048*(fill()-.5))
+   }
+ }
+ slab([[-2.592,17.525],[1.923,17.541],[1.873,18.732],[-2.625,18.426]],96.766,1.99,0xdbb88d,.094)
+ slab([[-1.443,17.518],[1.264,17.523],[1.213,18.05],[-1.365,18.073]],98.001,1.41,0xc3a077,.08)
+ slab([[-1.466,18.427],[1.4,18.418],[.346,19.003],[-.199,19.015]],95.15,1.299,0xac8861,.079)
+ // The dark reveals are set back from the jambs of both entrances.
+ block(ox,16.824,96.457,1.183,1.329,.143,0x39281b)
+ block(.05,8.044,107.832,1.939,1.98,.142,0x25170d)
+ for(const s of [-1,1]){
+   for(let i=17;i<=28;i++){
+     const y=levels[i],h=levels[i+1]-y
+     const x=(i<25?4.379:4.234-(i-25)*.638)+cut()*.538
+     const d=113.765-slope*y-94.1
+     block(ox+s*x,y+h*.47,94.04+.5*d,1.134+cut()*.67,h*.98,d,hues[i%7],cut()*.141-.07)
+   }
+   for(let i=0;i<7;i++){
+     const y=16.242+cut()*.234
+     block(ox+s*(1.574+cut()*2.817),y,98.377+cut()*2.228,.45+cut()*.551,.225+cut()*.343,.58+cut()*.39,hues[i],cut()*.677-.346)
+   }
+ }
+ q.finish()
  for(const sign of [-1,1]){
    for(let i=0;i<5;i++){
-      block(sign*(.91+rand()*.28),7.26+i*.39,108.83-i*.18,.49+rand()*.35,.55,.74,0xa18964,rand()*.57-.28)
-   }
-   for(let i=0;i<4;i++){
-     block(ox+sign*(3.93-.33*i),19.3+.78*i,99.13-.52*i,1.13+rand()*.43,.85,1.34,0xb9a17d,rand()*.35-.14)
+      block(sign*(.949+rand()*.28),7.26+i*.39,108.172-i*.092,.49+rand()*.35,.55,1.407,0xa18964,rand()*.57-.28)
    }
  }
  // Low, discontinuous scatter at the foot. No claim to a 1500 debris survey.

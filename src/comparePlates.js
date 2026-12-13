@@ -1,3 +1,5 @@
+import {layout,comparisonGuide} from './compareGuide.js'
+import {figureId} from './sites.js'
 async function read(id,cache,signal){
  if(!cache.has(id)){
    const request=fetch('./plates/'+id+'.json',{signal}).then(response=>{
@@ -12,66 +14,56 @@ async function read(id,cache,signal){
 
 // Front and plan are orthographic plates made from the same mesh as the
 // interactive model. Dimensions refer to each whole image, including its
-// overhangs. The cropped plate always spans exactly five vertical metres.
+// overhangs.
 export async function drawPlates(plot,list,options,cache,signal){
- const {mode,overlap,close}=options
+ const {mode,overlap}=options
  const plan=mode==='plan',humans=options.humans&&!plan
  const view=plan?'plan':'front'
  const n=list.length
- const fullWidth=plot.clientWidth
- const pad=fullWidth>560?46:34
- const W=Math.max(1,fullWidth-pad-10)
- const gap=Math.min(32,W*.04,W*.32/n)
- const dimensions=await Promise.all(list.map(async({id})=>{
+ const dimensions=await Promise.all(list.map(async site=>{
+   const id=site.id
    const [building,person]=await Promise.all([
-     read(id,cache,signal),humans&&read('person-'+id,cache,signal)
+     read(id,cache,signal),humans&&read(figureId(site),cache,signal)
    ])
-   return {...building[view],base:building.base,person:person?.front}
+   return {...building[view],person:person?.front}
  }))
  signal.throwIfAborted()
- const widths=dimensions.map(d=>d.width)
- const maxHeight=Math.max(...dimensions.map(d=>d.height))
- const sum=widths.reduce((a,b)=>a+b,0)
- // As in 3D, overlay changes the alignment without changing the scale.
- const fit=(W-gap*(n-1))/sum
- const space=plan?70:46
- const warning=plot.querySelector('.compare-warning').offsetHeight+8
- const available=Math.max(20,plot.clientHeight-space-warning)
- const ppm=close?Math.min(available/5,(W/n-2)/.78):Math.min(available/maxHeight,fit)*.952
- const used=sum*ppm+gap*(n-1)
- const H=close?ppm*5:Math.min(available,Math.max(maxHeight*ppm,106))
- const bottom=Math.max(space-12,(plot.clientHeight-warning-H)/2)
- const extent=overlap&&plan?maxHeight*ppm:0
- const intervals=[.1,.2,.5,1,2,5,10,20,25,50,100,200,250,500,1000]
- const step=intervals.find(t=>t*ppm>30&&t>=H/ppm/9)??1000
- const rows=[]
- for(let j=0;j<=H/ppm+.0001;j+=step){
-   rows.push(`<div class="tick" style="bottom:${j*ppm}px;left:${pad}px"><span>${j===0?'0 m':+j.toFixed(2)}</span></div>`)
- }
- const parts=[]
- let x=pad+(W-used)/2
- for(let i=0;i<n;i++){
-   const site=list[i],m=dimensions[i],width=m.width*ppm,height=m.height*ppm
-   const left=overlap?pad+(W-width)/2:close?pad+i*W/n:x
-   const mid=close?left+W/n/2:left+width/2
-   const figure=l=>`<img class="little" alt="" src="./plates/person-${site.id}-front.webp" style="height:${ppm*1.70}px;width:${ppm*m.person.width}px;left:${l}px">`
-   if(close){
-     const baseWidth=m.base.width*ppm
-     const offset=humans?Math.max(.36*W/n,Math.min(.5*W/n,.5*ppm*m.person.width)):0
-     parts.push(`<div class="slice" style="width:${W/n-1}px;left:${left}px;height:${H}px"><img src="./plates/${site.id}-base.webp" style="height:${H}px;width:${baseWidth}px;left:${(W/n-baseWidth)/2}px" alt="${site.name}">${humans?figure(offset-ppm*m.person.width/2):''}</div>`)
-   }else{
-     // Stack the smallest footprint last so it is still visible.
-     const layer=overlap?dimensions.filter(d=>d.height>m.height).length+1:2
-     parts.push(`<img src="./plates/${site.id}-${view}.webp" alt="${site.name}" style="left:${left}px;bottom:${extent?(extent-height)/2:0}px;height:${height}px;width:${width}px;z-index:${layer};opacity:${overlap?.73:1}">`)
-     if(humans&&(!overlap||i===n-1))parts.push(figure(left+width*.61))
-   }
-   if(!overlap)parts.push(`<span class="plot-label" style="left:${mid}px">${site.number}</span>`)
-   x+=gap+width
- }
- const length=intervals.find(t=>t*ppm>=W*.1)??1000
+ let left=0
+ const items=dimensions.map((d,i)=>{
+   const radius=(plan?Math.max(d.width,d.height):d.width)/2
+   const item={site:list[i],radius,height:d.height,rings:[radius],x:left+radius,plate:d}
+   left+=radius*2+(n>8?29:Math.max(2,Math.min(22,d.width*.35)))
+   return item
+ })
+ const warning=plot.querySelector('.compare-warning').offsetHeight+17
+ const viewBox=layout(plot.clientWidth,Math.max(68,plot.clientHeight-warning),items,view)
+ const {ppm,mid}=viewBox
  const output=document.createElement('div')
- output.innerHTML=`<div class="elevations" style="bottom:${bottom}px">${rows.join('')}${parts.join('')}</div>
-    ${plan?`<div class="distance" style="left:${pad+5}px;width:${length*ppm}px">${length} m</div>`:''}`
+ output.innerHTML=`<div class="comparison-marks" aria-hidden="true" style="top:${warning}px"></div><span class="comparison-ruler" aria-hidden="true"></span>`
+ const rows=(overlap?[viewBox.stacked]:viewBox.rows).map(r=>({...r,x:mid-(overlap?0:r.centre)*ppm,y:r.base}))
+ comparisonGuide(output)(viewBox,rows,ppm,view,overlap)
+ for(const row of rows){
+   for(const item of row.entries){
+     const {site,plate:m}=item
+     const x=overlap?mid:row.x+item.x*ppm
+     const y=warning+row.y
+     const width=m.width*ppm,height=m.height*ppm
+     const layer=overlap?dimensions.filter(d=>d.height>m.height).length+1:2
+     const img=new Image()
+     img.src='./plates/'+site.id+'-'+view+'.webp'
+     img.alt=site.name
+     Object.assign(img.style,{left:x-width/2+'px',top:y-height*(plan?.5:1)+'px',height:height+'px',width:width+'px',zIndex:layer,opacity:overlap?.73:1})
+     output.append(img)
+     if(humans&&(!overlap||item===items.at(-1))){
+       const figure=new Image()
+       figure.alt=''
+       figure.className='little'
+       figure.src='./plates/'+figureId(site)+'-front.webp'
+       Object.assign(figure.style,{top:y-ppm*1.70+'px',height:ppm*1.70+'px',width:ppm*m.person.width+'px',left:x+width*.12+'px'})
+       output.append(figure)
+     }
+   }
+ }
  await Promise.all([...output.querySelectorAll('img')].map(image=>image.decode()))
  return output
 }

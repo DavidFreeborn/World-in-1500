@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 import {chromium} from 'playwright-core'
 import {local,localPage} from './local.mjs'
+import {sites} from '../src/sites.js'
 
 const published=process.argv.includes('--published')
 const browser=await chromium.launch({channel:process.env.BROWSER||'chrome'})
@@ -10,6 +11,7 @@ const dir=published?'qa/regions-live':'qa/regions'
 mkdirSync(dir,{recursive:true})
 try{
  const page=published?await browser.newPage():await localPage(browser)
+ await page.emulateMedia({reducedMotion:'reduce'})
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  await page.goto(published?'https://davidfreeborn.github.io/World-in-1500/':local)
@@ -18,11 +20,49 @@ try{
  const select=page.locator('#regionSelect')
  const frame=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
  const ids=await select.locator('option[value]:not([value=""])').evaluateAll(options=>options.map(o=>o.value))
- assert.ok(ids.length>=60)
- for(const [width,height] of [[1440,900],[900,700],[768,1024],[720,500],[844,390],[390,844],[320,568]]){
+ assert.ok(ids.length>=150)
+ assert.equal(await page.locator('#map input[type=checkbox]').count(),0)
+ assert.equal(await page.locator('#boundaries path').count(),ids.length)
+ assert.equal(await page.locator('#index a').count(),sites.length)
+ assert.equal(await page.locator('#ink .badge').count(),sites.length)
+ for(const [width,height] of [[1440,900],[1280,720],[1024,768],[900,700],[768,1024],[720,500],[844,390],[390,844],[320,568]]){
    await page.setViewportSize({width,height})
    await frame()
-   for(const id of (width===390?ids:['75','34','78','223'])){
+   const miss=await page.evaluate(()=>{
+     const seals=[...document.querySelectorAll('#ink .pin .seal')],bad=[]
+     const centres=seals.map(s=>{
+       const b=s.getBoundingClientRect()
+       return [b.x+b.width/2,b.y+b.height/2]
+     })
+     for(const [i,[x,y]] of centres.entries()){
+       if(document.elementFromPoint(x,y)?.closest('.pin')!==seals[i].closest('.pin'))bad.push('pin '+(i+1))
+       for(let j=0;j<i;j++){
+         const [u,v]=centres[j]
+         if(Math.hypot(x-u,y-v)<24)bad.push('collision '+(j+1)+'/'+(i+1))
+       }
+     }
+     return bad
+   })
+   assert.deepEqual(miss,[],width+'×'+height+' '+miss)
+   await page.screenshot({path:dir+'/'+width+'-map.png'})
+   const next=page.getByRole('button',{name:'Next monuments'})
+   const prev=page.getByRole('button',{name:'Previous monuments'})
+   const count=()=>page.locator('#mapCount').textContent()
+   const start=await count()
+   for(let i=0;i<sites.length&&await next.isEnabled();i++){
+     const before=await count()
+     await next.click()
+     await frame()
+     assert.notEqual(await count(),before,'Gallery stalled at '+width+'×'+height)
+   }
+   assert.ok(await next.isDisabled())
+   assert.match(await count(),new RegExp(sites.length+' of '+sites.length+'$'))
+   for(let i=0;i<sites.length&&await prev.isEnabled();i++){
+     await prev.click()
+     await frame()
+   }
+   assert.equal(await count(),start)
+   for(const id of (width===390?ids:['75','34','78','223','169','256'])){
      await select.selectOption(id)
      await frame()
      const issues=await page.evaluate(id=>{
@@ -33,9 +73,7 @@ try{
        if(!document.querySelector('#boundaries path.active[data-region="'+id+'"]'))out.push('wrong outline')
        if(!document.querySelector('#placeName').textContent)out.push('missing title')
        if(!document.querySelector('#placeDetails a[href^="https://"]'))out.push('missing source')
-       if(innerWidth<=780||innerHeight<=530){
-         if(card.top<frame.bottom-1&&card.left<frame.right-1)out.push('map obscured')
-       }
+       if(card.top<frame.bottom-1&&card.left<frame.right-1)out.push('map obscured')
        if(card.height<98||card.bottom>innerHeight+1)out.push('details clipped')
        for(const s of ['#closePlace','#regionSelect','[data-scale=fit]','[data-scale=in]']){
          const b=box(s)
@@ -50,7 +88,7 @@ try{
      assert.ok(await page.locator('#index').isVisible())
      await page.click('[data-scale=fit]')
    }
-   console.log(width,height,'region selection, controls and reset passed')
+   console.log(width,height,'pin spacing, gallery, region selection, controls and reset passed')
  }
  assert.deepEqual(errors,[])
 }finally{await browser.close()}

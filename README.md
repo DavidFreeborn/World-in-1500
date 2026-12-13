@@ -2,23 +2,28 @@
 
 [Open the atlas](https://davidfreeborn.github.io/World-in-1500/) · [Compare sizes](https://davidfreeborn.github.io/World-in-1500/#compare)
 
-Explore eight monuments as they may have looked around 1500. Turn a building in the light, look up from the entrance or compare it with another building at the same scale.
+Explore 22 monuments as they may have looked around 1500. Look up at the underside of a gilded roof in the Wudang Mountains, follow a rock-cut passage at Lalibela or set the towers of Marrakesh and Delhi side by side.
 
-[![The Golden Pavilion seen from the pond in the first reconstruction](public/views/kyoto.webp)](https://davidfreeborn.github.io/World-in-1500/#kyoto)
+[![The Golden Pavilion seen from the pond](public/views/kyoto.webp)](https://davidfreeborn.github.io/World-in-1500/#kyoto)
 
 ## Exploring the buildings
 
-Open a numbered marker or its illustration to explore a building. The [map](research/regions.md) shows 44 political areas and 25 cultural regions. Turn either layer off to see more of the underlying terrain. Select an area or use **Find a region** to read a short account and follow its source. The shading is approximate.
+Open a marker or an illustration to visit a monument. Select a name on the map or choose **Find a region** for a short history and its source. The [map](research/regions.md) distinguishes 66 political areas and 111 broader regions. Boundaries are approximate. Communities within a single region often had different languages, histories and rulers.
 
-- **Orbit** turns around the building. Drag to rotate, scroll or pinch to zoom, and double-click a detail to centre it. **Full view** returns to the starting point. **Aerial** shows the site from above.
-- **Walk** starts at the entrance. Drag right to look right. W and S move forward and back, A and D move sideways. You can also hold down the arrows on the screen. In Kyoto, **Pond view** takes you across the water.
-- **Fly** starts from the current view. Movement stays horizontal even when you look up. E takes you up, Q takes you down and Shift increases your speed. Scroll or pinch to zoom.
-- **Surroundings** adds a possible landscape at seven sites and selected [neighbouring buildings](research/settings.md) at four of them. It starts off. The pond in Kyoto and the rock court in Lalibela stay visible. The Jerusalem model shows the shrine alone.
-- **About this monument** opens the evidence for that building. **Research and sources** opens the complete guide.
+- Drag to turn. Scroll or pinch to zoom. Double-click a detail to bring it closer. Slide the view with a right drag or two fingers.
+- Move with W, A, S and D. E raises the viewpoint and Q lowers it. Hold Shift to move faster. **Controls** contains buttons for the same movements.
+- Choose **Aerial** to see the building from above, or **Full view** to return to the opening position. When the model has keyboard focus, the arrow keys turn and tilt the view, + and − zoom and Home resets it.
+- Move **Time** between 06:00 and 18:00 to see the shadows change. The path of the sun illustrates a day. It has no particular date or season.
+- **Measure** gives the straight-line distance between two points on the model. Click the points, or use Shift with the arrow keys to position the crosshair and Enter to select.
+- Select **About this monument** for the evidence behind a reconstruction. Seven sites have a wider landscape under **Controls**. The surroundings are generally less certain than the monument.
 
-With the viewer in focus, use the arrow keys to look around, + and − to zoom and Home to reset. Pressing W, A, S or D while orbiting switches to flight. **Measure** gives the straight-line distance between two points on the model. Click the points, or use Shift with the arrow keys to position the crosshair and Enter to select.
+## Comparing sizes
 
-**Compare sizes** starts with five buildings. Choose **Monuments** to compare any selection from the eight. Drag sideways to rotate them, scroll or pinch to zoom and Shift-drag to pan. The parallel projection keeps the ruler fixed as you turn. **Front** gives true heights, **From above** shows the roofs and **First 5 metres** isolates a strip near each entrance. **Overlay** puts the models on a common centre. On narrow screens both rows use the same scale. Every scale figure measures 1.70 m including headwear. Their clothes draw on regional sources. The figures illustrate a common height and say nothing about average stature.
+[Compare sizes](https://davidfreeborn.github.io/World-in-1500/#compare) opens with all 22 buildings selected. Under **Monuments**, choose **Only** beside one building and tick others to make a smaller group. **Front** shows heights directly. **From above** shows the area each building occupies. **Overlay** brings their centres together.
+
+When the models stand side by side, drag one to turn it independently or drag the background to turn the group. In **Overlay**, choose a monument or **All together** under **Rotate**, then drag or use the arrow buttons. Scroll or pinch to zoom and Shift-drag to pan. The same scale applies to every row and stays fixed through a rotation.
+
+The figures measure 1.70 m including headwear. Eight have clothing based on historical sources. The other fourteen use the same bronze figure as a size reference. The choice of height says nothing about average stature.
 
 ## The evidence
 
@@ -34,12 +39,24 @@ Each building raises a different question about the year 1500. The notes link to
 | [Biete Giyorgis, Lalibela](research/lalibela.md) | 13 m | How many nested crosses were visible on the roof? |
 | [Dome of the Rock, Jerusalem](research/jerusalem.md) | 39.4 m including finial | How much of the exterior mosaic survived? |
 | [Haʻamonga ʻa Maui, Tongatapu](research/tonga.md) | 4.5 m | How much have the uprights moved since construction? |
+| [Kutubiyya Minaret, Marrakesh](research/marrakesh.md) | 77 m | How closely did the metal finial resemble the one seen today? |
+| [Conical Tower, Great Zimbabwe](research/zimbabwe.md) | 9.8 m | How far did the upper courses extend before the summit lost stones? |
+| [Standing Stela, Aksum](research/aksum.md) | 20.6 m | At what angle did the monolith stand? |
+| [Castel del Monte, Andria](research/andria.md) | 24 m | How did visitors approach the raised east portal? |
+| [Bajang Ratu Gate, Trowulan](research/trowulan.md) | 16.5 m | Which parts of the reliefs were still legible? |
+| [Golden Hall, Wudang Mountains](research/wudang.md) | 5.54 m | How much gilding survived on the cast metal? |
+| [Gur-e Amir, Samarkand](research/samarkand.md) | 34 m | How much glazed decoration had the dome lost? |
+| [Gonbad-e Qabus](research/gonbad.md) | 52.07 m | How had weathering affected the brickwork? |
+| [Iron Pagoda, Kaifeng](research/kaifeng.md) | 55.08 m | How high was the uppermost storey? |
+| [Great Stupa, Sanchi](research/sanchi.md) | 19.26 m | What remained of the summit umbrella? |
+| [Governor’s Palace, Uxmal](research/uxmal.md) | 16 m | How much of the mosaic was intact? |
+| [Temple of the Frescoes, Tulum](research/tulum.md) | 6.1 m | How were the masks and mouldings painted? |
+| [Temple of Viracocha, Raqchi](research/raqchi.md) | 13.5 m | How did the builders support the thatch across the hall? |
+| [Nandauwas, Nan Madol](research/nanmadol.md) | 9.2 m | How high did the basalt walls rise above the water? |
 
-At El Castillo, change **Possible finish** to compare different amounts of surviving plaster. The roofline stands about 30 m above the ground. The model allows just under another metre for the carved crest.
+The heights describe the models. Decimal places sometimes reflect the arithmetic of a survey or a conversion between units. They give no measure of historical certainty. The model of El Castillo includes just under a metre of reconstructed ornament above the roofline and patches of worn stucco. The Golden Pavilion follows the surveys made before the fire of 1950. The [Kyoto notes](research/kyoto.md) discuss a different interpretation.
 
-Kyoto offers two interpretations. Switch between them below the viewer. The comparison uses the version based on the pre-fire surveys.
-
-The models reconstruct exteriors. The simpler buildings around them give a sense of distance and position. The stonework, finishes, figures, lighting and landscapes include artistic interpretation. The map uses modern physical geography in the equal-area [Equal Earth projection](https://equal-earth.com/equal-earth-projection.html). It omits modern state borders and lakes classified as reservoirs. Coasts and waterways have changed over five centuries.
+The models focus on exteriors. The simpler buildings around them give a sense of distance and position. The stonework, finishes, figures, lighting and landscapes include artistic interpretation. The map uses modern physical geography in the equal-area [Equal Earth projection](https://equal-earth.com/equal-earth-projection.html). It omits modern state borders and lakes classified as reservoirs. Coasts and waterways have changed over five centuries.
 
 ## Running locally
 
@@ -62,20 +79,20 @@ node tools/travel.mjs
 
 The build writes `dist/` with relative URLs. Serve that directory over HTTP. GitHub Pages serves the root of the `gh-pages` branch. The `main` branch contains the source.
 
-The unit tests decode each comparison mesh and check their bounds against the scale drawings. The browser checks use a local installation of Chrome. Set the environment variable `BROWSER` to `msedge` to use Edge. Playwright reads the built files under the same URL path as the published site. The checks cover keyboard and touch controls, changes of viewpoint, measurements, scale views, reduced motion and the still view when WebGL is unavailable. Screenshots, timings and automated accessibility results go to `qa/local/`. Pass `--published` to test the live site and write to `qa/online/`. The travel check approaches the walls, backs away to the limit and looks down on each building from above. Inspect the captures in `qa/travel/` for clipping. Run `node tools/orbit.mjs` to check repeated renders at fixed positions, full turns in Pisa and Delhi, and zoom response at a wall. Run `node tools/verify-pages.mjs` to check the SHA-256 digest of each served file against the local build.
+The unit tests decode each comparison mesh and check its bounds against the scale drawings. The browser checks use a local installation of Chrome. Set the environment variable `BROWSER` to `msedge` to use Edge. Playwright reads the built files under the same URL path as the published site. The checks cover keyboard and touch controls, changes of viewpoint, measurements, scale views, reduced motion and the still view when WebGL is unavailable. The main browser check writes screenshots, timings and automated accessibility results to `qa/local/`. Pass `--published` to test the live site and write to `qa/online/`. The map check saves its captures in `qa/regions/` or `qa/regions-live/`. The travel check approaches the walls, backs away to the limit and looks down on each building from above. Inspect the captures in `qa/travel/` for clipping. Run `node tools/orbit.mjs` to check repeated renders at fixed positions, full turns in Pisa and Delhi, and zoom response at a wall. Run `node tools/verify-pages.mjs` to check the SHA-256 digest of each served file against the local build.
 
 ## Model and asset pipeline
 
 - [Site records](src/sites.js) hold longitude and latitude, dimensions, camera positions and lighting. Each [model](src/models/) uses metres with the vertical axis pointing up. The figures have separate meshes.
-- `npm run models` rebuilds geometry, approximates ambient occlusion and groups triangles by material. The compiler quantises the vertices and compresses the data with meshoptimizer and gzip. It also produces the orthographic drawings and their dimensions. To rebuild one model, use `node tools/bake.mjs pisa` with the appropriate identifier.
+- `npm run models` rebuilds geometry, approximates ambient occlusion and groups triangles by material. The comparison uses lighter meshes made by `tools/miniatures.mjs`. It preserves the full mesh at Giza to keep the horizontal courses intact. The compiler quantises the vertices and compresses the data with meshoptimizer and gzip. It also produces the orthographic drawings and their dimensions. To rebuild one model, use `node tools/bake.mjs pisa` and then `node tools/miniatures.mjs pisa` with the appropriate identifier.
 - [Ground surfaces](src/ground.js) blend material photographs using a site-wide mask, with separate patterns for wear and vegetation. [Distant relief](research/terrain.md) comes from smoothed elevations. A separate shadow map for the surrounding architecture updates only when the sun changes. [Collision checks](src/navigation.js) run on nearby objects independently of the rendering batches.
-- The [viewer](src/viewer.js) loads on demand. The map needs no WebGL. The 3D views use WebGL 2, physical materials, shadow maps, instanced trees and a reflected scene for the pond. The reflection updates when the camera or scene changes. On compatible desktop hardware a separate pass adds contact shading from the depth buffer. If the camera repeatedly misses frames during motion, the viewer reduces the number of pixels it draws, then restores the full image at rest. The renderer stops when the view is still, except when the optional ripples are running. A rendered still remains available if the viewer cannot start.
-- After a model or lighting change, build once, run `node tools/posters.mjs` in a Chrome environment with WebGL 2, then build again to include the new stills.
+- The [viewer](src/viewer.js) loads on demand. The map needs no WebGL. The 3D views use WebGL 2, physical materials, shadow maps, instanced trees and a reflected scene for the pond. The reflection updates when the camera or scene changes. On compatible desktop hardware a separate pass adds contact shading from the depth buffer. If the camera repeatedly misses frames during motion, the viewer reduces the number of pixels it draws, then restores the full image at rest. The renderer stops when the view is still. A rendered still remains available if the viewer cannot start.
+- After a model or lighting change, build once, run `node tools/posters.mjs` in a Chrome environment with WebGL 2, repeat with the environment variable `TALL=1` for portrait screens, then build again to include the new stills.
 - For an optional rebuild of the geographic and photographic assets, use PowerShell 7 to run `tools/sources.ps1`. It saves the source archives and images in `.cache/`. Then run `npm run map`, `node tools/materials.mjs`, `node tools/land.mjs`, `node tools/relief.mjs` and `node tools/sprigs.mjs`. The relief script downloads missing tiles into `.cache/relief`. The scripts for [patina](tools/patina.mjs) and [gold leaf](tools/kyoto-leaf.mjs) generate their own textures. [Delhi’s ornament](research/delhi.md#carved-inscriptions) needs a local Arabic font at build time.
 
 The [figure preparation script](tools/people-assets.mjs) describes how to rebuild the anatomy and skin maps from the original MakeHuman assets. These prepared parts are checked in with the other model data.
 
-To add a monument, begin with a research note and a measured profile. Add the model and scale figure, register the site and its sources, then check its [map marker](src/map.js), camera limits, aerial view and [ground materials](src/data/land.js). The [comparison](src/scale.js) draws its choices from the full site catalogue, sorts them by height and opens with the first five catalogue entries selected. New entries need both meshes and dimensioned drawings. Extend the [compiler](tools/bake.mjs) and [tests](tests/atlas.test.mjs), regenerate the assets and check all views at desktop and phone widths.
+To add a monument, begin with a research note and a measured profile. Add the model and scale figure, register the site and its sources in [the catalogue](src/additions.js), then check its [map marker](src/map.js), camera limits, aerial view and, where applicable, [ground materials](src/data/land.js). The [comparison](src/scale.js) draws its choices from the full site catalogue, sorts them by height and opens with every entry selected. New entries need both meshes and dimensioned drawings. Extend the [compiler](tools/bake.mjs) and [tests](tests/atlas.test.mjs), regenerate the assets and check all views at desktop and phone widths.
 
 ## Credits
 

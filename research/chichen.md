@@ -37,7 +37,7 @@ What would a visitor at the top of the stairs have seen? González de la Mata an
 
 The evidence for red on the ground is more direct. [The INAH and UC San Diego excavation report, operation AC1](https://pages.ucsd.edu/~gbraswel/docs/InformeChichenItza2009UCSD_opt.pdf#page=118), describes a red stucco floor east of the pyramid. The excavators considered crushed ceramic material a likely source of the colour. Several floors succeeded one another. [Landa’s later account, section XLII](https://amatl.com.mx/cronista/diego-de-landa), mentions remnants of lime paving between the buildings. We show a pale surface with patches of red. Neither the extent of that floor nor its exposure in 1500 is known.
 
-Use **Possible finish** to change the amount of stucco on the building. The first view shows a worn coating, particularly on the upper doorway. The other two imagine a more continuous coating and complete exposure of the masonry. The three views share a single geometry and the same plaza. None establishes the colour of the whole pyramid. The wear pattern comes from a texture calculation, independent of the locations of actual finds.
+The model shows worn patches of stucco, particularly on the upper doorway. The wear pattern is illustrative. The surviving finds cannot establish the colour of the whole pyramid in 1500.
 
 The [surrounding structures](settings.md#chichén-itzá) give an idea of the scale of the plaza. The model leaves the earlier temple inside the pyramid out of view.
 

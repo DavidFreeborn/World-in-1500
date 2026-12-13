@@ -17,6 +17,7 @@ try{
  await p.goto(local)
  const c=p.locator('canvas')
  for(const {id} of sites){
+   if(process.argv.length>2&&!process.argv.includes(id))continue
    await p.evaluate(id=>location.hash=id,id)
    await p.waitForSelector('.stage[data-draw-calls]')
    await c.focus()
@@ -52,7 +53,7 @@ try{
    const wheel=await snap('wheel')
    assert(!wheel.equals(look))
    await travel('e',550)
-   for(let k=0;k<13;k++)await c.press('ArrowDown')
+   for(let k=0;k<13;k++)await c.press('ArrowUp')
    await snap('sky')
    await p.click('[data-pose=near]')
    await travel('w',100)

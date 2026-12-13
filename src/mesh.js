@@ -88,6 +88,12 @@ function weather(m,map,strength,frequency,id,kind,retention){
      `:''}
      diffuseColor.rgb *= 1.+wear*(.074-.59*deposit+.36*(grain-.5)+.23*(erosion-.5));
      diffuseColor.r *= 1.-.109*deposit*wear;
+     // Mineral inclusions in world units. Mip levels suppress the
+     // finest detail as the camera pulls away from the surface.
+     float grit=texture2D(patina,pair*6.32+.021*grain).r;
+     float pits=texture2D(patina,vec2(local.z-local.x,local.y+.18*local.x)*10.82).r;
+     float fleck=smoothstep(.24,.46,grit*.4+pits*.6);
+     diffuseColor.rgb*=1.+wear*((grit-.5)*.32+.22*(pits-.5)-.24*(1.-fleck));
      ${id.startsWith('lalibela')&&kind==='stone'?lalibelaStone:''}
      ${id==='lalibela-court'?`
        coatAmount=smoothstep(15.,19.7,max(abs(atMetres.x),abs(atMetres.z)));
@@ -105,7 +111,7 @@ function weather(m,map,strength,frequency,id,kind,retention){
 }
 export const url=(file)=>import.meta.env.BASE_URL+file
 
-export function resources(signal,maxAnisotropy=4,textureLimit=Infinity){
+export function resources(signal,maxAnisotropy=4,textureLimit=Infinity,downloads){
  const retention={value:0}
  const live=new Set(),textures=new Map(),bitmaps=new Set()
  let dead=false
@@ -115,7 +121,8 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity){
    return thing
  }
  async function bytes(file){
-   const response=await fetch(url(file),{signal})
+   const response=await (downloads?.get(file)??fetch(url(file),{signal}))
+   downloads?.delete(file)
    if(!response.ok)throw Error('Could not load '+file)
    return response
  }
@@ -139,7 +146,7 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity){
      t.flipY=false
      t.colorSpace=normal||name==='patina'||name.endsWith('-land')?T.NoColorSpace:T.SRGBColorSpace
      t.wrapS=t.wrapT=T.RepeatWrapping
-     t.anisotropy=Math.min(6,maxAnisotropy)
+     t.anisotropy=Math.min(12,maxAnisotropy)
      t.needsUpdate=true
      return t
    })())
@@ -154,8 +161,8 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity){
      map,normalMap,normalScale:new T.Vector2(n,n),...opts
    }))
  }
- async function model(id){
-   const response=await bytes('models/'+id+'.bin')
+ async function model(id,scale=false){
+   const response=await bytes((scale&&id!=='giza'?'scale/':'models/')+id+'.bin')
    const stream=response.body.pipeThrough(new DecompressionStream('gzip'))
    const raw=new Uint8Array(await new Response(stream).arrayBuffer())
    const end=raw.indexOf(10)
@@ -167,8 +174,8 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity){
    const items=parts.map(async({kind,step,opts,count,triangles,bytes:[a,b]})=>{
      const start=offset;offset+=a+b
      const material=await surface(kind,opts)
-     const wear={lalibela:.8,'lalibela-court':.8,jerusalem:.35,tonga:.82,chichen:.92,giza:.89,delhi:.85,pisa:.64,kyoto:.25,miyakami:.25}[id]
-     if(wear&&kind!=='plain'&&kind!=='gold')weather(material,await texture('patina'),wear,id==='giza'?.55:1,id,kind,retention)
+     const wear={lalibela:.8,'lalibela-court':.8,jerusalem:.35,tonga:.82,chichen:.92,giza:.89,delhi:.85,pisa:.64,kyoto:.25,miyakami:.25,nanmadol:.82,tulum:.55,uxmal:.96,raqchi:.36,wudang:.21,aksum:.76}[id]??(id.startsWith('person-')?0:.58)
+     if(wear&&material.map&&kind!=='gold')weather(material,await texture('patina'),wear,id==='giza'?.55:1,id,kind,retention)
      const data=new Uint8Array(count*16), indices=new Uint32Array(triangles*3)
      codec.decodeVertexBuffer(data,count,16,raw.subarray(start,start+a))
      codec.decodeIndexBuffer(new Uint8Array(indices.buffer),indices.length,4,raw.subarray(start+a,start+a+b))

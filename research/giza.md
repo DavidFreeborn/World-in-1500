@@ -18,7 +18,11 @@ Petrie recorded remnants of the top two courses only at the north-east corner. T
 
 ## Details and surroundings
 
-On the north face, the model shows an opening beneath paired stone beams and a lower entrance. [Rainer Stadelmann’s illustrated account](https://gizamedia.rc.fas.harvard.edu/documents/stadelmann_treasures_112-137.pdf#page=18) identifies both features. The [University of Memphis](https://www.memphis.edu/egypt/resources/colortour/giza3.php) discusses the traditional attribution of the lower opening. The extent to which either entrance lay exposed in 1500 is uncertain. Their precise outlines, the blocks, gaps, damage and rubble in the model are approximations.
+On the north face, the model shows an opening beneath paired stone beams and a lower entrance. [Rainer Stadelmann’s illustrated account](https://gizamedia.rc.fas.harvard.edu/documents/stadelmann_treasures_112-137.pdf#page=18) identifies both features. The [University of Memphis](https://www.memphis.edu/egypt/resources/colortour/giza3.php) discusses the traditional attribution of the lower opening.
+
+[Petrie, sections 34–35, printed pp. 53–55](https://pdfs.petrieproject.com/cu31924012038927.pdf#page=92), measured the four sloping blocks high above the original north entrance. Their lower edges rise at about 39½° and they measure about 84 cm from front to back. The model follows his measurements and the outline in [Elkarmoty, Ruple and colleagues, figures 1–2](https://comeval.scu.eg/uploads/8697/8697_7_82066_2023-08-02_01%3B28.pdf#page=2). The [survey of the corridor behind those blocks](https://www.nature.com/articles/s41467-023-36351-0) places its floor about 20 m above the ground. Only the exterior appears here.
+
+Petrie recorded a graffito dated 1476 above the line where another pair of sloping blocks had rested. He thought they might still have provided a foothold when someone cut the date. The model shows only broken fragments of stone in front of the surviving four blocks. More of the forward pairs may have remained in 1500. The extent to which either entrance lay exposed is uncertain. The recesses, surrounding damage and rubble are approximations.
 
 The [neighbouring pyramid and cemeteries](settings.md#giza) help place the building on its plateau. The model leaves out much of the wider complex, nearby settlements and the Nile valley. The desert beyond is illustrative.
 

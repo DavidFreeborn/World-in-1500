@@ -1,4 +1,4 @@
-// One gesture changes the shared camera for all the models. Store screen
+// Pick a model once per gesture, even if the pointer leaves its outline. Store screen
 // coordinates here so a pinch can preserve the point under the fingers.
 export function bindComparison(room,actions,signal){
  const canvas=room.querySelector('canvas')
@@ -13,22 +13,25 @@ export function bindComparison(room,actions,signal){
    if(!b)return a
    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,distance:Math.max(3,Math.hypot(a.x-b.x,a.y-b.y))}
  }
- let pan=false
+ let pan=false,chosen
  on('pointerdown',e=>{
    if(e.button>2||points.size>=2)return
    canvas.focus({preventScroll:true})
-   if(!points.size)pan=e.button!==0||e.shiftKey
+   if(!points.size){
+     pan=e.button!==0||e.shiftKey
+     if(!pan)chosen=actions.pick(point(e),true)
+   }
    canvas.setPointerCapture(e.pointerId)
    points.set(e.pointerId,point(e))
  })
  on('pointermove',e=>{
-   if(!points.has(e.pointerId))return
+   if(!points.has(e.pointerId)){if(!points.size)actions.pick(point(e),false);return}
    const a=gesture()
    points.set(e.pointerId,point(e))
    const b=gesture()
    if(points.size===2)actions.zoom(b.distance/a.distance,a.x,a.y)
    if(points.size===2||pan||e.shiftKey)actions.pan(b.x-a.x,b.y-a.y)
-   else actions.turn((b.x-a.x)*Math.PI/Math.min(640,canvas.clientWidth))
+   else actions.turn((b.x-a.x)*Math.PI/Math.min(470,canvas.clientWidth),chosen)
  })
  for(const event of ['pointerup','pointercancel','lostpointercapture'])on(event,e=>points.delete(e.pointerId))
  on('contextmenu',e=>e.preventDefault())
@@ -37,7 +40,7 @@ export function bindComparison(room,actions,signal){
    e.preventDefault()
    const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1)
    const {x,y}=point(e)
-   actions.zoom(Math.exp(Math.max(-.8,Math.min(.8,-delta*.00165))),x,y)
+   actions.zoom(Math.exp(Math.max(-.8,Math.min(.8,-delta*.00235))),x,y)
  },{passive:false})
  on('dblclick',e=>{
    const {x,y}=point(e)

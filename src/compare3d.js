@@ -1,3 +1,4 @@
+import {figureId} from './sites.js'
 import * as T from 'three'
 import {resources} from './mesh.js'
 import {contact} from './ground.js'
@@ -54,7 +55,7 @@ function measure(model,person,site){
  person.position.set(0,0,radius+.85)
  person.rotation.y=site.figure?.[3]??0
  person.traverse(m=>{m.castShadow=false})
- return {site,group,model,person,height,rings,radius,x:0,top:0}
+ return {angle:0,site,group,model,person,height,rings,radius,x:0,top:0}
 }
 
 // A neutral skylight, dark horizon and warm reflection of the paper.
@@ -140,7 +141,7 @@ export function createComparison(room,signal,unavailable){
  const stack=overprint(renderer,res.own)
  function load(site){
    if(!models.has(site.id))models.set(site.id,(async()=>{
-     const [building,person]=await Promise.all([res.model(site.id),res.model('person-'+site.id)])
+     const [building,person]=await Promise.all([res.model(site.id,true),res.model(figureId(site),true)])
      if(signal.aborted)return
      contact(person,res.own)
      const item=measure(building,person,site)
@@ -155,7 +156,7 @@ export function createComparison(room,signal,unavailable){
    const widths=items.reduce((sum,m)=>sum+2*m.radius,0)
    const budget=(w-95)*(height+depth*.22)/Math.max(1,h-86)
    const roomForGap=(budget-widths)/Math.max(1,items.length-1)
-   const gap=clamp(roomForGap,clamp(height*.17,4,28),height*(items.length>2?.54:.34))
+   const gap=items.length>8?34:clamp(roomForGap,clamp(height*.17,4,28),height*(items.length>2?.54:.34))
    const span=widths+(items.length-1)*gap
    unit=Math.max(height,span,depth*2)
    let left=-span/2
@@ -226,15 +227,10 @@ export function createComparison(room,signal,unavailable){
    try{
      if(dirty)guides()
      const {mode,humans,overlap}=options
-     const detail=mode==='detail'
-     // The five-metre strips already stop at ground level. Keep the
-     // foundation clip two screen pixels below their edge so the two cuts
-     // cannot compete for the same antialiased samples on a redraw.
-     renderer.clippingPlanes[0].constant=detail?2/ppm:.0002
      floor.visible=!!view.tilt&&!overlap
      floor.material.opacity=mode==='plan'?.15:.23
      for(const m of items){
-       m.model.rotation.y=yaw
+       m.model.rotation.y=yaw+m.angle
        m.person.visible=humans
      }
      renderer.info.reset()
@@ -250,21 +246,6 @@ export function createComparison(room,signal,unavailable){
          m.person.visible=humans&&i===layers.length-1
          stack(()=>render([m],x-m.x*ppm,y),i)
        }
-     }else if(detail){
-       // Align strip edges to physical pixels. Three rounds setScissor,
-       // but floors the same values after a shadow render. Integer edges
-       // prevent a one-pixel jump when the people are hidden or restored.
-       const ratio=renderer.getPixelRatio()
-       const edge=x=>(Math.round(x*ratio)+.001)/ratio
-       renderer.setScissorTest(true)
-       for(const {entries,pane,y} of rows){
-         for(const [i,m] of entries.entries()){
-           const left=view.left+i*pane
-           renderer.setScissor(edge(left),edge(h-y),edge(pane),edge(5*ppm))
-           render([m],left+pane/2-m.x*ppm,y)
-         }
-       }
-       renderer.setScissorTest(false)
      }else{
        for(const {entries,x,y,centre,span} of rows){
          floor.scale.x=rows.length===1?unit*4:span
@@ -273,6 +254,7 @@ export function createComparison(room,signal,unavailable){
        }
      }
      canvas.dataset.people=humans?(overlap?1:items.length):0
+     canvas.dataset.angles=JSON.stringify(Object.fromEntries(items.map(m=>[m.site.id,+m.angle.toFixed(4)])))
      canvas.dataset.yaw=yaw.toFixed(6)
      canvas.dataset.triangles=renderer.info.render.triangles
      canvas.dataset.drawCalls=renderer.info.render.calls
@@ -296,18 +278,47 @@ export function createComparison(room,signal,unavailable){
    draw()
  }
  function fit(){
+   for(const m of items)m.angle=0
    yaw=options.mode==='3d'?homeYaw:0
    renderer.shadowMap.needsUpdate=true
    if(view){frame();invalidate()}
  }
- function turn(horizontal){
+ const select=room.closest('#compare').querySelector('#turn')
+ const hint=room.closest('#compare').querySelector('#identification')
+ function pick({x,y},press){
+   let hit,distance=Infinity
+   if(!options.overlap&&rows)for(const row of rows){
+     for(const m of row.entries){
+       const d=Math.abs(x-(row.x+m.x*ppm))
+       if(y<row.y-m.top*ppm-13||y>row.y+m.bottom*ppm+11||d>Math.max(12,m.radius*ppm+4)||d>=distance)continue
+       // Horizontal slices narrow towards the crown. Dragging the
+       // sky beside a pyramid or a spire should turn the whole group.
+       const ct=Math.cos(view.tilt),st=Math.sin(view.tilt)
+       const inside=m.rings.some((radius,i)=>{
+         const band=m.height/m.rings.length*ct
+         const level=(row.y-y)/ppm
+         return radius>0&&d<=radius*ppm+9&&level>=i*band-radius*st-10/ppm&&level<=(i+1)*band+radius*st+10/ppm
+       })
+       if(!inside)continue
+       distance=d;hit=m
+     }
+   }
+   if(press&&!options.overlap){select.value=hit?.site.id||'';select.dispatchEvent(new Event('change'))}
+   const item=hit??ready.get(select.value)
+   const label=item?item.site.name+' · ≈ '+item.site.height+' m':options.overlap?'Choose a monument to turn it on its own.':'Drag a monument to turn it. Drag the background to turn all.'
+   if(hint.textContent!==label)hint.textContent=label
+   return select.value
+ }
+ function turn(horizontal,id=select.value){
    if(!horizontal)return
-   yaw=(yaw+horizontal)%(Math.PI*2)
+   const m=ready.get(id)
+   if(m)m.angle=(m.angle+horizontal)%(Math.PI*2)
+   else yaw=(yaw+horizontal)%(Math.PI*2)
    renderer.shadowMap.needsUpdate=true
    invalidate()
  }
  function pan(x,y){
-   if(!view||options.mode==='detail')return
+   if(!view)return
    const ratio=ppm/view.ppm
    dx=clamp(dx+x,-w*ratio*.45,w*ratio*.45)
    dy=clamp(dy+y,-h*ratio*.47,h*ratio*.47)
@@ -315,7 +326,7 @@ export function createComparison(room,signal,unavailable){
    invalidate()
  }
  function zoom(factor,x=w/2,y=h/2){
-   if(!view||options.mode==='detail')return
+   if(!view)return
    const before=ppm
    ppm=clamp(ppm*factor,view.ppm*.64,Math.max(view.ppm*4,h/3))
    pan((view.mid+dx-x)*(ppm/before-1),(view.height/2+dy-y)*(ppm/before-1))
@@ -324,7 +335,7 @@ export function createComparison(room,signal,unavailable){
    zoom(2.5,x,y)
    pan(w/2-x,h/2-y)
  }
- bindComparison(room,{fit,turn,pan,zoom,focus},signal)
+ bindComparison(room,{fit,pick,turn,pan,zoom,focus},signal)
  observer.observe(canvas)
  return {
    async show(list,progress){
@@ -344,9 +355,10 @@ export function createComparison(room,signal,unavailable){
        for(const m of items)scene.add(m.group)
      }
      const refit=reset||options.mode!==state.mode
-     if(refit)yaw=state.mode==='3d'?homeYaw:0
-     const detail=state.mode==='detail'
-     for(const b of room.querySelectorAll('[data-camera=in],[data-camera=out]'))b.disabled=detail
+     if(refit){
+       yaw=state.mode==='3d'?homeYaw:0
+       for(const m of items)m.angle=0
+     }
      if(view&&!changed&&!refit&&options.overlap!==state.overlap)switchLayout()
      options={...state}
      if(!view||changed)resize()

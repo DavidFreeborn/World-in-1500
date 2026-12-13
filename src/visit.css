@@ -1,0 +1,33 @@
+.view-frame{position:relative}
+.stage{overflow:hidden}
+.stage canvas,.stage .poster{position:absolute;inset:0}
+.stage .poster{object-fit:cover;opacity:1}
+.stage[aria-busy=true] canvas,.stage.unavailable canvas{opacity:0}
+.stage[aria-busy=false]:not(.unavailable) .poster{opacity:0;transition:opacity .18s}
+.stage .loading{z-index:2}
+.view-frame .jumps{display:flex;align-items:stretch;gap:2px;max-width:100%}
+.view-frame .jumps button{border:1px solid transparent;color:var(--accent);padding-inline:9px}
+.view-frame .jumps button:hover{border-color:var(--rule)}
+.sun{display:flex;gap:10px;font:14px var(--tool-sans);align-items:center}
+.sun input[type=range]{width:clamp(130px,14vw,320px);margin:0;accent-color:var(--accent);cursor:ew-resize;height:34px}
+.sun output{font-variant-numeric:tabular-nums}
+#controls[aria-expanded=true],#pad .held{background:var(--ink);color:var(--paper)}
+#pad{position:absolute;bottom:51px;right:0;z-index:4;background:var(--paper);color:var(--ink);border:1px solid var(--rule);box-shadow:0 6px 26px #30221126;padding:0 14px;max-height:calc(100% - 56px);overflow:auto;width:min(360px,100%);font:14px/1.45 var(--tool-sans)}
+#pad header,#pad .switches{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--rule);padding:7px 0}
+#pad h3{font-size:22px;margin:0}
+#pad #fold{font-size:21px!important;padding:0;width:36px}
+#pad p{margin:8px 0}
+#pad .steer{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:12px}
+#pad .steer button{padding:5px 0;touch-action:none;font-size:13px!important;user-select:none}
+#pad kbd{font:inherit;opacity:.76;margin-left:4px}
+#pad .switches{border-top:1px solid var(--rule);border-bottom:none;justify-content:flex-start;gap:20px;min-height:44px}
+@media(max-width:780px){
+ #visit .controls{justify-content:space-between;gap:3px 6px}
+ .view-frame .jumps{width:100%;gap:0}
+ .view-frame .jumps button{flex:auto;padding-inline:3px;font-size:13px!important;line-height:1.12}
+ .sun{font-size:13px!important;gap:5px;flex:auto}
+ .sun input[type=range]{width:50px;flex:1}
+ #visit .controls .options button{font-size:13px!important;padding-inline:6px;min-height:34px}
+ #visit .controls .options{gap:5px}
+}
+@media(prefers-reduced-motion:reduce){.stage[aria-busy=false]:not(.unavailable) .poster{transition:none}}

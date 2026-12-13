@@ -3,27 +3,25 @@ import {drawPlates} from './comparePlates.js'
 import './compare.css'
 
 // Heights here are rounded for reading. The renderer measures the meshes.
-const initial=sites.slice(0,5).map(s=>s.id)
-// Keep the atlas pin number even when sorting and comparing a subset.
-const catalogue=sites.map((s,i)=>({...s,number:i+1})).sort((a,b)=>b.height-a.height)
+const initial=sites.map(s=>s.id)
+const catalogue=[...sites].sort((a,b)=>b.height-a.height)
 const defaults=()=>({mode:'3d',humans:true,overlap:false})
 
 export function setupScale(host){
- const choices=catalogue.map(s=>`<label><input type="checkbox" value="${s.id}"><span class="compare-number">${s.number}</span><span>${s.name}</span><small>${fmt(s.height)}</small></label>`).join('')
+ const choices=catalogue.map(s=>`<div class="choice"><label><input type="checkbox" value="${s.id}"><span>${s.name}</span><small>${fmt(s.height)}</small></label><button data-only="${s.id}" aria-label="Only ${s.name}">Only</button></div>`).join('')
  host.innerHTML=`<h2 class="compare-sr">Monuments at the same scale</h2>
  <div class="compare-bar">
    <div class="cluster compare-views" role="group" aria-label="View">
      <button data-mode="3d" title="Oblique view">Angled</button>
      <button data-mode="front">Front</button>
      <button data-mode="plan"><span>From </span>above</button>
-     <button data-option="detail" title="Compare the bottom five metres at full height">First 5 m<span>etres</span></button>
    </div>
    <div class="compare-options">
      <button data-option="human" title="Show people 1.70 m tall">People</button>
      <button data-option="overlay" title="Line up the centres of the monuments">Overlay</button>
      <div class="compare-picker">
        <button data-option="choose" aria-expanded="false" aria-controls="selection">Monuments</button>
-       <div id="selection" role="group" aria-label="Monuments to compare" hidden>${choices}</div>
+       <div id="selection" role="group" aria-label="Monuments to compare" hidden><div class="pick-all"><button id="every">Select all</button><button id="chosen">Done</button></div>${choices}</div>
      </div>
      <button data-option="all" title="Restore the original selection and view">Reset</button>
    </div>
@@ -34,15 +32,30 @@ export function setupScale(host){
    <div class="compare-status" role="status" hidden></div>
    <div class="compare-warning" role="status" hidden></div>
  </figure>
- <ol id="compare-key" aria-label="Selected monuments and approximate heights"></ol>`
+ <div class="turn-bar">
+   <label for="turn">Rotate</label>
+   <select id="turn"></select>
+   <span id="identification">Drag a monument to turn it. Drag the background to turn all.</span>
+   <a id="visitSelected" hidden>Visit</a>
+   <ul id="compare-key" class="compare-sr" aria-label="Selected monuments and approximate heights"></ul>
+ </div>`
  const $=s=>host.querySelector(s)
  const plot=$('#plot'),room=$('.compare-room'),drawings=$('.drawings'),status=$('.compare-status')
  const warning=$('.compare-warning'),key=$('#compare-key'),picker=$('.compare-picker')
- const overlay=$('[data-option=overlay]'),human=$('[data-option=human]'),detail=$('[data-option=detail]')
+ const overlay=$('[data-option=overlay]'),human=$('[data-option=human]')
  const choose=$('[data-option=choose]'),selection=$('#selection')
  const modes=[...host.querySelectorAll('[data-mode]')],boxes=[...selection.querySelectorAll('input')]
+ const turn=$('#turn'),hint=$('#identification'),visit=$('#visitSelected')
+ function identify(){
+    const s=catalogue.find(s=>s.id===turn.value)
+    hint.textContent=fallback?'Still views at the same scale':s?s.name+' · '+fmt(s.height):state.overlap?'Choose a monument to turn it on its own.':'Drag a monument to turn it. Drag the background to turn all.'
+    turn.disabled=fallback
+    visit.hidden=!s
+    if(s)visit.href='#'+s.id
+ }
+ turn.onchange=identify
  const active=new Set(initial),dimensions=new Map()
- let state=defaults(),beforeDetail
+ let state=defaults()
  let version=0,session,controller,engine,fallback=false
  const pressed=(button,on)=>button.setAttribute('aria-pressed',on)
  const menu=open=>{
@@ -88,16 +101,20 @@ export function setupScale(host){
  function controls(list){
    const {mode,humans,overlap}=state
    for(const b of modes)pressed(b,b.dataset.mode===mode)
-   pressed(overlay,overlap);pressed(detail,mode==='detail')
-   overlay.disabled=list.length===1||mode==='detail'
+   pressed(overlay,overlap)
+   overlay.disabled=list.length===1
    human.disabled=fallback&&mode==='plan'
    pressed(human,humans&&!human.disabled)
    for(const b of boxes){b.checked=active.has(b.value);b.disabled=active.size===1&&b.checked}
    const ids=list.map(s=>s.id).join(',')
    if(ids!==key.dataset.ids){
+     const old=turn.value
+     turn.replaceChildren(new Option('All together',''),...list.map(s=>new Option(s.name+' · '+s.height+' m',s.id)))
+     if(active.has(old))turn.value=old
      key.dataset.ids=ids
-     key.innerHTML=list.map(s=>`<li><span class="compare-number">${s.number}</span><a href="#${s.id}">${s.name}</a><small>${fmt(s.height)}</small></li>`).join('')
+     key.innerHTML=list.map(s=>`<li><a href="#${s.id}">${s.name}</a><small>${fmt(s.height)}</small></li>`).join('')
    }
+   identify()
    plot.dataset.view=mode
    plot.dataset.overlay=overlap
    plot.dataset.people=humans&&!human.disabled
@@ -106,7 +123,7 @@ export function setupScale(host){
    if(!session||host.hidden)return
    const id=++version
    const list=catalogue.filter(s=>active.has(s.id))
-   if(list.length===1||state.mode==='detail')state.overlap=false
+   if(list.length===1)state.overlap=false
    controls(list)
    // Camera and visibility changes are synchronous. The live canvas stays
    // put, with no transient loading state or replacement of the legend.
@@ -120,7 +137,7 @@ export function setupScale(host){
    plot.setAttribute('aria-busy','true')
    if(fallback){
      try{
-       const drawing=await drawPlates(plot,list,{...state,close:state.mode==='detail'},dimensions,session.signal)
+       const drawing=await drawPlates(plot,list,state,dimensions,session.signal)
        if(id!==version)return
        drawings.replaceChildren(...drawing.children)
        message('')
@@ -169,15 +186,14 @@ export function setupScale(host){
  for(const b of modes)b.onclick=()=>select(b.dataset.mode)
  overlay.onclick=()=>{state.overlap=!state.overlap;update()}
  human.onclick=()=>{state.humans=!state.humans;update()}
- detail.onclick=()=>{
-   if(state.mode==='detail')select(fallback?'front':beforeDetail)
-   else{
-     beforeDetail=state.mode
-     select('detail')
-   }
+ $('#every').onclick=()=>{initial.forEach(id=>active.add(id));update()}
+ $('#chosen').onclick=()=>{menu(false);choose.focus()}
+ for(const b of selection.querySelectorAll('[data-only]'))b.onclick=()=>{
+   active.clear();active.add(b.dataset.only);update()
  }
  $('[data-option=all]').onclick=()=>{
    active.clear()
+   turn.value=''
    initial.forEach(id=>active.add(id))
    state=defaults()
    select('3d')

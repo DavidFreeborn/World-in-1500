@@ -2,17 +2,69 @@ import {regionNote} from './regionNotes.js'
 import './polities.css'
 
 const palette=['#cb623e','#519483','#8b79a6','#ce9531','#588ab1']
+// Keep the map coordinate fixed. Solve collisions between numbered seals in
+// screen pixels so small clusters can open out as the reader zooms in.
+function arrange(pins,span){
+ const height=span*701/1440
+ const distance=span<620?26:31
+ const edge=distance/2
+ const positions=pins.map(({p:[x,y]})=>({x:x*span/1440,y:y*span/1440}))
+ const clamp=p=>{
+   p.x=Math.max(edge,Math.min(span-edge,p.x))
+   p.y=Math.max(edge,Math.min(height-edge,p.y))
+ }
+ for(let pass=0;pass<90;pass++){
+   let worst=0
+   for(let i=0;i<positions.length;i++){
+     const a=positions[i]
+     clamp(a)
+     for(let j=0;j<i;j++){
+       const b=positions[j],x=a.x-b.x,y=a.y-b.y,d=Math.hypot(x,y)
+       if(d>=distance)continue
+       const amount=(distance-d)*.505
+       worst=Math.max(worst,amount)
+       const dx=amount*(d?x/d:1),dy=amount*(d?y/d:0)
+       a.x+=dx;a.y+=dy;b.x-=dx;b.y-=dy
+       clamp(a);clamp(b)
+     }
+   }
+   if(worst<.015)break
+ }
+ // Swap displaced seals whenever that shortens the leaders. In particular,
+ // two crossing straight leaders can always be replaced by shorter ones.
+ function length(i,p){return Math.hypot(p.x-pins[i].p[0]*span/1440,p.y-pins[i].p[1]*span/1440)}
+ for(let pass=0;pass<pins.length;pass++){
+   let changed=false
+   for(let i=0;i<pins.length;i++)for(let j=0;j<i;j++){
+     const a=positions[i],b=positions[j]
+     if(length(i,a)+length(j,b)>length(i,b)+length(j,a)+.01){
+       positions[i]=b;positions[j]=a;changed=true
+     }
+   }
+   if(!changed)break
+ }
+ return positions
+}
+
 const $=s=>document.querySelector(s)
 export function politicalLayer({project,sites,locate}){
  const card=$('#placeCard'),select=$('#regionSelect'),ink=$('#boundaries')
- const pins=sites.map((s,i)=>({p:project(s.coords),id:s.id,g:document.querySelectorAll('.pin>g')[i]}))
+ const marks=document.querySelectorAll('.pin>g'),leaders=document.querySelectorAll('#pinLeaders>g>g')
+ const pins=sites.map((s,i)=>({p:project(s.coords),g:marks[i],leader:leaders[i]}))
  // Nearby positions are considered only when the anchor is occupied
  // by a pin or higher-priority type. Distances are screen pixels.
- const offsets={225:[[0,-8],[-10,-13]],41:[[-19,18],[-22,25]],44:[[-19,23],[-39,8]],78:[[-32,-9],[-25,-23]],1:[[28,12],[31,-5]],63:[[24,-21],[2,-25]],70:[[10,9]],23:[[-18,-8],[-22,-13]],200:[[-8,-7]],65:[[10,-5]],204:[[0,9]],80:[[18,19]],37:[[-26,8]],61:[[6,7]]}
+ const offsets={
+   1:[[28,12],[31,-5],[42,0]],
+   23:[[-18,-8],[-22,-13]],37:[[-26,8]],41:[[-19,18],[-22,25]],
+   44:[[-19,23],[-39,8]],61:[[6,7]],63:[[24,-21],[2,-25],[-18,28]],
+   65:[[10,-5]],70:[[10,9]],75:[[0,22],[0,32],[10,39],[-38,25]],
+   78:[[-32,-9],[-25,-23]],80:[[18,19]],
+   81:[[0,25],[-18,30],[-36,0],[-22,23]],
+   200:[[-8,-7]],204:[[0,9]],225:[[0,-8],[-10,-13]]
+ }
  const at={78:910,23:1000,63:970,70:940,1:900,44:930,200:1120,204:1070,80:1050,37:1170}
  const places=[],measure=document.createElement('canvas').getContext('2d')
- let selected,last
- const states=$('#states'),cultures=$('#cultures')
+ let selected,last,layout,lastSpan
  function clear(){
    selected?.shape.classList.remove('active')
    card.hidden=true;selected=null;select.value=''
@@ -23,8 +75,7 @@ export function politicalLayer({project,sites,locate}){
     if(!r)return
     selected=r
     const info=regionNote(r)
-    const label=r.c==null?'Cultural region':r.focus?'Political heartland':'Political geography'
-    r.toggle.checked=true
+    const label=r.c==null?'Region':r.focus?'Political heartland':'Political geography'
     r.shape.classList.add('active')
     select.value=id
     const element=(tag,text)=>{
@@ -35,8 +86,11 @@ export function politicalLayer({project,sites,locate}){
     const link=(source,url)=>Object.assign(element('a',source+' ↗'),{href:url,target:'_blank',rel:'noopener noreferrer'})
     const details=$('#placeDetails'),name=element('h3',r.name)
     name.id='placeName'
-    details.replaceChildren(element('small',label+' · c. 1500'),name,element('p',info.text),link(info.source,info.url))
-    if(info.also)details.append(' · ',link(...info.also))
+    const links=document.createElement('div')
+    links.id='placeSources'
+    links.append(link(info.source,info.url))
+    if(info.also)links.append(link(...info.also))
+    details.replaceChildren(element('small',label+' · c. 1500'),name,element('p',info.text),links)
     card.hidden=false
     card.scrollTop=0
     // Use enough of the available map to see even the smallest tints.
@@ -48,37 +102,52 @@ export function politicalLayer({project,sites,locate}){
    if(!card.hidden&&e.key==='Escape'&&!$('#map').hidden&&!$('#methodology').open){clear();e.preventDefault()}
  })
  select.onchange=()=>show(Number(select.value),true)
- for(const t of [states,cultures])t.onchange=()=>{if(selected?.toggle===t)clear();if(last)draw(...last)}
  $('#index').querySelectorAll('a').forEach((a,i)=>{
-   for(const name of ['mouseenter','mouseleave','focus','blur'])a.addEventListener(name,()=>pins[i].g.parentNode.classList.toggle('lit',name==='mouseenter'||name==='focus'))
+   const pin=pins[i].g.parentNode
+   for(const name of ['mouseenter','mouseleave','focus','blur']){
+     const on=name==='mouseenter'||name==='focus'
+     a.addEventListener(name,()=>pin.classList.toggle('lit',on))
+     pin.addEventListener(name,()=>a.classList.toggle('lit',on))
+   }
  })
  function draw(w,h,scale,dx,dy){
    last=[w,h,scale,dx,dy]
    const span=w*scale,k=span/1440,sx=w*.5-720*k+dx,sy=h*.5-350.5*k+dy
-   if(selected)card.classList.toggle('left',sx+selected.x*k>w*.55)
    const used=[]
-   const allOff=!states.checked&&!cultures.checked
-   $('#ink').classList.toggle('physical',allOff)
-   $('#cultural').setAttribute('patternTransform','rotate(33) scale('+(.86/k)+')')
-   const giza=pins.find(m=>m.id==='giza').p,holy=pins.find(m=>m.id==='jerusalem').p
-   const gap=Math.max(0,35-Math.hypot(giza[0]-holy[0],giza[1]-holy[1])*k)*.55
-   for(const {p:[x,y],id,g} of pins){
-     let a=id==='giza'?-gap:id==='jerusalem'?gap:0,b=-a*.8
-     if(id==='tonga')a=Math.max(0,15-x*k)
-     g.setAttribute('transform','scale('+1/k+')')
-     g.querySelector('path').setAttribute('d','M0 0L'+a+' '+b)
-     g.querySelector('.badge').setAttribute('transform','translate('+a+' '+b+')')
-     used.push([sx+k*x+a,sy+k*y+b,15,15])
+   $('#cultural').setAttribute('patternTransform','rotate(33) scale('+(.92/k)+')')
+   if(span!==lastSpan){
+     lastSpan=span
+     layout=arrange(pins,span)
+     pins.forEach(({p:[x,y],g,leader},i)=>{
+       const a=layout[i].x-x*k,b=layout[i].y-y*k
+       g.setAttribute('transform','scale('+1/k+')')
+       leader.setAttribute('transform','scale('+1/k+')')
+       for(const line of leader.querySelectorAll('path'))line.setAttribute('d','M0 0L'+a+' '+b)
+       leader.querySelector('.anchor').style.display=Math.hypot(a,b)>12?'':'none'
+       g.querySelector('.badge').setAttribute('transform','translate('+a+' '+b+')')
+       g.querySelector('.target').setAttribute('r',span<620?13:15)
+       g.querySelector('.seal').setAttribute('r',span<620?10.3:11.6)
+     })
    }
-   for(const r of places){
-     const on=r.toggle.checked
-     r.shape.style.display=on?'':'none'
+   for(const [i,{x,y}] of layout.entries()){
+     used.push([sx+x,sy+y,15,15])
+     const [ax,ay]=pins[i].p
+     const d=Math.hypot(x-ax*k,y-ay*k)
+     for(let f=0;f<d-13;f+=8){
+       used.push([sx+ax*k+(x-ax*k)*f/d,sy+ay*k+(y-ay*k)*f/d,4,4])
+     }
+   }
+   const priority=selected?[selected,...places.filter(r=>r!==selected)]:places
+   for(const r of priority){
      const x=sx+r.x*k,y=sy+r.y*k
      const hw=r.width/2+3
      let printed=false
-     if(on&&span>=Math.max(600,at[r.id]??r.min)&&x>=0&&x<w&&y>=0&&y<h){
+     if(span>=Math.max(600,at[r.id]??r.min)&&x>=0&&x<w&&y>=0&&y<h){
        const tiny=r.focus&&r.focus[0]*k<18
        const positions=tiny?[[0,-26],[0,26],...offsets[r.id]||[]]:[[0,0],...offsets[r.id]||[]]
+       if(r===selected||[75,41,63,44].includes(r.id)){
+         positions.push([0,-27],[0,27],[-hw-16,0],[hw+16,0])
+       }
        for(const [ox,oy] of positions){
          const tx=x+ox,ty=y+oy
          if(tx<hw||tx>w-hw||ty<10||ty>h-10)continue
@@ -88,14 +157,13 @@ export function politicalLayer({project,sites,locate}){
          if(ox||oy){
            const ex=tx-Math.sign(ox)*Math.min(Math.abs(ox),hw-6)
            const ey=ty-Math.sign(oy)*Math.min(Math.abs(oy),8)
-           r.leader.hidden=false
-           r.leader.style.cssText='left:'+x+'px;top:'+y+'px;width:'+Math.hypot(ex-x,ey-y)+'px;transform:rotate('+Math.atan2(ey-y,ex-x)+'rad)'
-         }else r.leader.hidden=true
+           r.leader.setAttribute('d','M'+r.x+' '+r.y+'l'+(ex-x)/k+' '+(ey-y)/k)
+         }else r.leader.removeAttribute('d')
          printed=true;break
        }
      }
      r.text.hidden=!printed
-     if(!printed)r.leader.hidden=true
+     if(!printed)r.leader.removeAttribute('d')
    }
  }
  fetch(import.meta.env.BASE_URL+'atlas/regions.json').then(r=>r.json()).then(rows=>{
@@ -122,10 +190,10 @@ export function politicalLayer({project,sites,locate}){
      text.dataset.region=id
      text.onclick=()=>show(id)
      text.textContent=label;text.className=c==null?'people':'realm'
-     const leader=document.createElement('i')
-     leader.hidden=true
-     $('#lettering').append(text,leader)
-     places.push({...r,text,leader,shape,toggle:c==null?cultures:states,width:label.length*7.6})
+     const leader=document.createElementNS(ink.namespaceURI,'path')
+     $('#pinLeaders').prepend(leader)
+     $('#lettering').append(text)
+     places.push({...r,text,leader,shape,width:label.length*7.6})
    }
    places.sort((a,b)=>(at[a.id]??a.min)-(at[b.id]??b.min))
    for(const r of [...rows].sort((a,b)=>a.name.localeCompare(b.name)))select.add(new Option(r.name,r.id))

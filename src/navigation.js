@@ -132,6 +132,14 @@ export function wallClearance(p,old,id,walk=false){
      }
    }
  }else if(id==='lalibela'){
+   if(p.z>10.36&&p.z<38.1&&Math.abs(p.x)<1.03&&p.y<12.8){
+     p.x=MathUtils.clamp(p.x,-.71,.71)
+     if(p.z<18.16&&p.z>12.02&&p.y>1.96){
+       if(old&&old.y<2.12)p.y=1.94
+       else p.z=old&&old.z>15?18.21:11.98
+     }
+     return
+   }
    if(walk){
       p.x=MathUtils.clamp(p.x,-10.95,10.95)
       p.z=MathUtils.clamp(p.z,-10.95,10.95)

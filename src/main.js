@@ -1,4 +1,5 @@
-import {sites,siteById} from './sites.js'
+import './visit.css'
+import {sites,siteById,figureId} from './sites.js'
 import {setupMap} from './map.js'
 import {setupScale} from './scale.js'
 import {notes} from './notes.js'
@@ -34,6 +35,20 @@ function fitHeader(){
 new ResizeObserver(fitHeader).observe($('#mast'))
 new ResizeObserver(fitHeader).observe($('.tool-navigation'))
 fitHeader()
+const waiting=new Map()
+function preview(id){
+ const url='./views/'+id+(matchMedia('(max-aspect-ratio:1/1)').matches?'-tall':'')+'.webp'
+ if(waiting.has(url))return
+ const poster=new Image()
+ poster.fetchPriority='low'
+ poster.src=url
+ waiting.set(url,poster)
+ if(waiting.size>6)waiting.delete(waiting.keys().next().value)
+}
+for(const type of ['pointerover','focusin','touchstart'])document.addEventListener(type,e=>{
+ const id=e.target.closest?.('a[href^="#"]')?.getAttribute('href').slice(1)
+ if(id&&Object.hasOwn(siteById,id))preview(id)
+},{passive:true})
 function launch(site,signal){
  const id=site.id,i=sites.indexOf(site),jp=id==='kyoto'
  const neighbours=[sites[(i+sites.length-1)%sites.length],sites[(i+1)%sites.length]]
@@ -47,54 +62,43 @@ function launch(site,signal){
     </div>
     <div class="view-frame">
       <div class="stage" aria-busy="true">
-        <img class="poster" alt="View of ${site.name}" src="./views/${id}.webp">
+        <picture><source media="(max-aspect-ratio:1/1)" srcset="./views/${id}-tall.webp"><img class="poster" alt="View of ${site.name}" fetchpriority="high" src="./views/${id}.webp"></picture>
         <canvas aria-label="3D reconstruction of ${site.name}. Arrow keys rotate and tilt. Use plus and minus to zoom, Home to reset." tabindex="0"></canvas>
         <div id="measureText" role="status" hidden></div>
         <div class="loading" role="status">Loading 3D model…</div>
-        <div class="walk" role="group" aria-label="Move around the building" hidden>
-          <button data-walk="rise" aria-label="Fly up" title="Fly up (E)">Up</button>
-          <button data-walk="sink" aria-label="Fly down" title="Fly down (Q)">Down</button>
-          <button data-walk="forward" aria-label="Move forward" title="Move forward">↑</button>
-          <button data-walk="left" aria-label="Move left" title="Move left">←</button>
-          <button data-walk="back" aria-label="Move back" title="Move back">↓</button>
-          <button data-walk="right" aria-label="Move right" title="Move right">→</button>
-        </div>
         <div id="settingNote" hidden>${['kyoto','lalibela','tonga'].includes(id)?'The landscape and planting are less certain.':'The surrounding buildings and landscape are less certain.'}</div>
-        <div class="scene-tools">
-          <button data-step="in" aria-label="Zoom in" title="Zoom in">+</button>
-          <button data-step="out" aria-label="Zoom out" title="Zoom out">−</button>
-          <button data-step="left" aria-label="Turn left" title="Turn left">↶</button>
-          <button data-step="right" aria-label="Turn right" title="Turn right">↷</button>
-        </div>
         <button class="expand" aria-label="Enter full screen" title="Full screen"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
       </div>
       <div class="controls">
-        <div class="directions">
-          <div class="cluster" role="group" aria-label="Camera">
-            <button data-pose="orbit" title="Rotate around the monument">Orbit</button>
-            <button data-pose="near" title="${jp?'Move across the pond':'Move at ground level'}">${jp?'Pond view':'Walk'}</button>
-            <button data-pose="fly" title="Move freely from here">Fly</button>
-          </div>
-          <div class="jumps" role="group" aria-label="Jump to a view">
-            <button id="reset" data-pose="home" title="Reset the view (Home)">Full view</button>
-            <button data-pose="aerial" title="See the monument from above">Aerial</button>
-            <button data-pose="close">${site.detail}</button>
-          </div>
+        <div class="jumps" role="group" aria-label="Jump to a view">
+          <button id="reset" data-pose="home" title="Reset the view (Home)">Full view</button>
+          <button data-pose="aerial">Aerial</button>
+          <button data-pose="near">${jp?'Pond':'Eye level'}</button>
+          ${site.passage?'<button data-pose="passage">Passage</button>':''}
+          <button data-pose="close">${site.detail}</button>
         </div>
+        <label class="sun" title="Illustrative daylight from sunrise to sunset">Time <input type="range" id="hour" aria-label="Time of day" min="360" max="1080" step="1" value="600"><output for="hour" id="clock">10:00</output></label>
         <div class="options">
           <button id="tape" aria-pressed="false" title="Measure a straight line on the model">Measure</button>
-          <label><input type="checkbox" id="show" checked> Person</label>
-          ${id==='jerusalem'?'':'<label title="A less certain reconstruction of the surroundings"><input type="checkbox" id="setting"> Surroundings</label>'}
-          <label><input type="checkbox" id="dusk"> Sunset</label>
-          ${jp?'<label class="ripple"><input type="checkbox" id="ripple"> Ripples</label>':''}
+          <button id="controls" aria-expanded="false" aria-controls="pad">Controls</button>
         </div>
       </div>
-      <div class="support">
-       ${jp?`<label class="interpret">Reconstruction <select id="alt"><option value="standard">Based on pre-fire surveys</option><option value="miyakami">Miyakami’s interpretation</option></select></label>`:''}
-       ${id==='chichen'?`<label class="interpret">Possible finish <select id="stucco"><option value="0">Worn stucco</option><option value="1">More stucco surviving</option><option value="-1">Exposed stone</option></select></label>`:''}
-       <details class="how"><summary>Controls</summary><span>Drag to turn, scroll to zoom and double-click a detail to centre it. Use W A S D to fly.</span></details>
-
-      </div>
+      <section id="pad" hidden aria-label="View controls">
+        <header><h3>Controls</h3><button id="fold" aria-label="Close controls">×</button></header>
+        <p>Drag to turn. Scroll or pinch to zoom. Double-click a detail to bring it closer.</p>
+        <p>Slide the view with a right drag or two fingers.</p>
+        <div class="steer">
+          ${[['left','Turn left'],['up','Tilt down'],['in','Zoom in'],['right','Turn right'],['down','Tilt up'],['out','Zoom out']].map(([a,b])=>`<button data-step="${a}">${b}</button>`).join('')}
+        </div>
+        <p>Hold a button or key to move. Hold Shift to go faster.</p>
+        <div class="steer">
+          ${[['left','Left','A'],['forward','Forward','W'],['right','Right','D'],['sink','Lower','Q'],['back','Back','S'],['rise','Higher','E']].map(([a,b,k])=>`<button data-move="${a}">${b} <kbd>${k}</kbd></button>`).join('')}
+        </div>
+        <div class="switches">
+          <label><input type="checkbox" id="show" checked> Person</label>
+          ${id==='jerusalem'||site.reference?'':'<label><input type="checkbox" id="setting"> Surroundings</label>'}
+        </div>
+      </section>
     </div>`
  const stage=$('.stage'),frame=$('.view-frame'),canvas=stage.querySelector('canvas'),notice=$('.loading')
  const poster=stage.querySelector('.poster')
@@ -119,36 +123,31 @@ function launch(site,signal){
  }
  document.addEventListener('fullscreenchange',fullscreen,{signal})
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&frame.classList.contains('fit')){e.preventDefault();frame.classList.remove('fit');fullscreen()}},{signal})
- const guide=host.querySelector('.support span'),normalGuide=guide.textContent
- const label=canvas.getAttribute('aria-label')
- let eye=false
- function setPose(pose){
-   const fly=pose==='fly'
-   eye=pose==='near'||fly
-   api?.view(pose)
-   const touch=matchMedia('(pointer:coarse)').matches
-   const move=touch?'Use the arrows to move':'Move with W A S D'
-   guide.textContent=eye?'Drag right to look right · '+move+(fly?(touch?' · Up and Down to change height':' · E up, Q down · Shift for speed'):' · Choose Fly to change height')+' · '+(touch?'Pinch':'Scroll')+' to zoom':touch?'Drag to orbit · Pinch to zoom · Drag with two fingers to pan':normalGuide
-   canvas.setAttribute('aria-label',label+' W, A, S and D to move. E to ascend, Q to descend. Shift for faster movement.')
-   for(const b of poses)if(b.closest('.cluster'))marked(b,b.dataset.pose===(eye?pose:'orbit'))
-   frame.dataset.camera=eye?pose:'orbit'
+ const pad=$('#pad'),toggle=$('#controls')
+ function controls(open){
+   pad.hidden=!open;toggle.setAttribute('aria-expanded',String(open))
+ }
+ toggle.onclick=()=>controls(pad.hidden)
+ $('#fold').onclick=()=>{controls(false);toggle.focus()}
+ frame.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&!pad.hidden){e.preventDefault();e.stopPropagation();controls(false);toggle.focus()}
+ },{signal})
+ for(const b of poses)b.onclick=()=>{
+   api?.view(b.dataset.pose)
+   controls(false)
    canvas.focus({preventScroll:true})
  }
- for(const b of poses)b.onclick=()=>setPose(b.dataset.pose)
- for(const b of host.querySelectorAll('[data-step]'))b.onclick=()=>{api?.nudge(b.dataset.step);custom()}
- // Movement works from every viewpoint and after using the toolbar.
- window.addEventListener('keydown',e=>{
-   if(!api||e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented||!['w','a','s','d','q','e'].includes(e.key.toLowerCase()))return
-   if(e.target.closest?.('select,textarea,input[type=text],#methodology,[contenteditable=true]')||window.scrollY>stage.offsetTop+stage.clientHeight)return
-   e.preventDefault()
-   if(!eye||('qe'.includes(e.key.toLowerCase())&&padMode()!=='fly'))setPose('fly')
-   api.moveKey(e)
- },{signal})
- function padMode(){return stage.querySelector('.walk').dataset.mode}
- function custom(){if(!eye)frame.dataset.camera='orbit'}
- for(const type of ['pointerdown','wheel','keydown'])canvas.addEventListener(type,custom,{signal})
+ for(const b of host.querySelectorAll('[data-step]'))b.onclick=()=>api?.nudge(b.dataset.step)
+ const hour=$('#hour')
+ hour.oninput=()=>{
+   const time=[Math.floor(hour.value/60),hour.value%60].map(x=>String(x).padStart(2,'0')).join(':')
+   $('#clock').value=time
+   hour.setAttribute('aria-valuetext',time)
+   api?.light(hour.value/60)
+ }
+ hour.oninput()
  function disabled(state){
-    for(const b of host.querySelectorAll('.scene-tools button,.controls button,.controls input,#reset,#alt,#stucco'))b.disabled=state
+   for(const b of host.querySelectorAll('.controls button,.controls input,#pad button,#pad input'))b.disabled=state
  }
  disabled(true)
  function error(e){
@@ -160,8 +159,7 @@ function launch(site,signal){
     notice.textContent='Still view · Interactive 3D could not start in this browser.'
     disabled(true)
     poster.hidden=false
-    host.querySelector('.support').hidden=true
-    stage.querySelector('.walk').hidden=true
+    controls(false)
  }
  canvas.addEventListener('webglcontextlost',()=>error(Error('WebGL context lost')),{signal})
  const report=stats=>{
@@ -169,26 +167,26 @@ function launch(site,signal){
    stage.dataset.drawCalls=stats.calls
    stage.dataset.triangles=stats.triangles
  }
- let updateId=0
- const guarded=async(change,revert)=>{
-    const order=++updateId
-    notice.textContent='Updating view…';notice.hidden=false
-    try{await change();if(order===updateId&&!failed)notice.hidden=true}
-    catch{
-      if(failed||signal.aborted||order!==updateId)return
-      revert()
-      notice.textContent='Could not load this view. Your previous view is still available.'}
- }
+ // Start the selected model and its common maps while the viewer
+ // module loads and WebGL starts up. Abandon them together on navigation.
+ const files=['models/'+id+'.bin','models/'+figureId(site)+'.bin',
+   'textures/'+site.sky+'.webp','textures/patina.webp','textures/sunset.webp']
+ if(id==='lalibela')files.push('models/lalibela-court.bin')
+ const downloads=new Map(files.map(file=>{
+   const task=fetch(import.meta.env.BASE_URL+file,{signal:lifetime.signal})
+   task.catch(()=>{}) // May abort before the module is ready to await it.
+   return [file,task]
+ }))
  import('./viewer.js').then(async({createViewer})=>{
    if(signal.aborted||failed)return
-   api=await createViewer(canvas,site,{show:true},lifetime.signal,report)
+   api=await createViewer(canvas,site,{show:true,downloads},lifetime.signal,report)
    if(!api||signal.aborted)return
    disabled(false)
+   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+   if(signal.aborted||failed)return
    stage.setAttribute('aria-busy','false')
-   poster.hidden=notice.hidden=true
-   for(const b of poses)if(b.closest('.cluster'))marked(b,b.dataset.pose==='orbit')
-   frame.dataset.camera='orbit'
-   if(matchMedia('(pointer:coarse)').matches)guide.textContent='Drag to orbit · Pinch to zoom · Drag with two fingers to pan'
+   notice.hidden=true
+   for(const next of neighbours)preview(next.id)
    const tape=$('#tape')
    tape.onclick=()=>{
       const on=tape.getAttribute('aria-pressed')!=='true'
@@ -196,7 +194,6 @@ function launch(site,signal){
       api.measure(on)
       if(on)canvas.focus({preventScroll:true})
    }
-   if(id==='chichen')$('#stucco').onchange=e=>api.stucco(+e.target.value)
    if($('#setting'))$('#setting').onchange=async e=>{
      const box=e.target
      box.disabled=true
@@ -213,11 +210,6 @@ function launch(site,signal){
      }finally{clearTimeout(wait);box.disabled=false}
    }
    $('#show').onchange=e=>api.human(e.target.checked)
-   $('#dusk').onchange=e=>guarded(()=>api.light(e.target.checked),()=>{e.target.checked=!e.target.checked})
-   if(jp){
-      $('#alt').onchange=e=>guarded(()=>api.variant(e.target.value==='miyakami'),()=>{e.target.value=e.target.value==='standard'?'miyakami':'standard'})
-      $('#ripple').onchange=e=>api.play(e.target.checked)
-   }
  }).catch(error)
 }
 

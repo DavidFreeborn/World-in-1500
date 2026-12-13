@@ -171,7 +171,8 @@ export function build({ mat, variant }) {
   const shadow = mat('wood', 0x110d0b, 2)
   const paper = mat('plaster', 0xefe6ce, 2)
   const stone = [0x6f7574, 0x525856, 0x85827b].map(c => mat('stone', c, 1.1))
-  const bark = [0x695d50, 0x65594d, 0x6e5f53].map(c => mat('wood', c, .83))
+  const bark = [0x7a6b5b, 0x695d50, 0x756555].map(c => mat('wood', c, .83))
+  const barkEdge = mat('wood', 0x44392e, .76)
   const mid = shifted ? black : golden, midTrim = shifted ? black : gilt
   const midShade = shifted ? dark : ochre, topRail = shifted ? black : golden
 
@@ -591,7 +592,7 @@ export function build({ mat, variant }) {
     const soffit = high ? ochre : midShade
     const wallW = high ? T : W, wallD = high ? T : D
     const nc = high ? 60 : 46
-    const sections = 20
+    const sections = high ? 34 : 44
     for (let s = 0; s < 4; s++) {
       const face = side(s, ox)
       const w = s % 2 ? hz : hx, d = s % 2 ? hx : hz
@@ -611,14 +612,18 @@ export function build({ mat, variant }) {
       // represents bundles of the individual thin bark layers.
       for (let j = 0; j < nc; j++) {
         const t = j / nc, next = (j + 1) / nc
-        const seam = t => .0027 * (1 - .32 * t)
+        // The thin strips of bark bunch together at the turn of the hip.
+        // Vary the edge continuously so the joints meet across each course.
+        const seam = (u, t) => (.0062 + .0012 * Math.sin(16*u+56*t) +
+          .0007 * Math.cos(31*u-15*t)) * (1 - .32 * t)
         const material = bark[Math.floor(rand() * 3)]
         for (let k = 0; k < sections; k++) {
           const u = us[k], v = us[k + 1]
           const a = point(u, t), b = point(v, t)
           const x = (u + 1) * mix(w, dw, t) + (j % 8) * .36
-          facet(material, a, b, point(v, next, seam(next)), point(u, next, seam(next)), x, 4 * t)
-          if (j) facet(bark[1], point(u, t, seam(t)), point(v, t, seam(t)), b, a, x, t)
+          const m = Math.sin(2.71*k+3.23*j) > .74 ? bark[(k+j)%3] : material
+          facet(m, a, b, point(v, next, seam(v,next)), point(u, next, seam(u,next)), x, 4 * t)
+          if (j) facet(barkEdge, point(u, t, seam(u,t)), point(v, t, seam(v,t)), b, a, x, t)
         }
       }
       // Underside, section cap and two edge bands.
@@ -629,8 +634,10 @@ export function build({ mat, variant }) {
       }
       for (let k = 0; k < sections; k++) {
         const u = us[k], v = us[k + 1]
-        const edges = [0, .028, .109, .127, .185, .205]
-        const colours = [teak, bark[1], dark, fascia, soffit]
+        // The trim below the bark exposes the laminated section at the eave.
+        const edges = [0, .015, .019, .032, .037, .05, .055, .069, .073, .089, .094, .109, .127, .185, .205]
+        const colours = [bark[0], barkEdge, bark[2], barkEdge, bark[1], barkEdge,
+          bark[0], barkEdge, bark[2], barkEdge, teak, dark, fascia, soffit]
         for (let j = 0; j < colours.length; j++) {
           facet(colours[j], point(u, 0, edges[j + 1]), point(v, 0, edges[j + 1]),
             point(v, 0, edges[j]), point(u, 0, edges[j]), (u + 1) * w, 0)
@@ -867,7 +874,7 @@ export function build({ mat, variant }) {
             p.clone().addScaledVector(lateral, -size), p.clone().addScaledVector(normal, -size * .21)]
           if (prev) for (let k = 0; k < 4; k++) {
             const next = (k + 1) % 4
-            facet(k === 1 ? gilt : material, prev[k], prev[next], ring[next], ring[k])
+            facet(k === 1 ? gilt : k === 3 ? ochre : material, prev[k], prev[next], ring[next], ring[k])
           }
           prev = ring
         }
@@ -909,8 +916,12 @@ export function build({ mat, variant }) {
         const wash = Math.cos(2.5*x+1.8*z+.7*Math.sin(z*3.7))*.36 +
           Math.sin(3.7*z-1.65*x)*.29 + Math.sin(8.7*y+6.6*x-4.85*z)*.19 +
           Math.cos(13.3*x+5.61*z+4.13*y)*.17
-        const edge = Math.abs(geometry.attributes.normal.getY(i)) < .41
-        const fade = (edge ? .69 : .93) + .24*wash
+        const ny = geometry.attributes.normal.getY(i)
+        const edge = Math.abs(ny) < .41
+        // On each exposed bundle the leading lip catches more light. The
+        // slight gradient also survives when the actual overlap is subpixel.
+        const shade = ny > .64 && (i % 4) > 1 ? .807 : 1
+        const fade = (edge ? .73 : .986 * shade) + .241*wash
         colour.set([fade,fade+.042*wash,fade+.104*wash], i*3)
         continue
       }

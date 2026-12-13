@@ -2,7 +2,7 @@
 
 How much space separated the tower in Pisa from the cathedral? How close did the mosque come to the Qutb Minar? The other buildings in the viewer help answer questions like these. The plans and surveys below establish the broad layout. The models simplify profiles and ornament, and we have made choices about what still stood in 1500. The [landscape notes](terrain.md) explain how the views combine modern elevations, historical plans and interpretations of the ground cover.
 
-Select **Surroundings**, then **Aerial** to see the wider site. You can also double-click a neighbouring building to orbit a detail. The ruler and scale comparisons cover the selected monument and its scale figure. In [Kyoto](kyoto.md) the pond remains in view when the surrounding trees are hidden.
+Open **Controls** and select **Surroundings**, then **Aerial** to see the wider site. You can also double-click a neighbouring building to orbit a detail. The ruler and scale comparisons cover the selected monument and its scale figure. In [Kyoto](kyoto.md) the pond remains in view when the surrounding trees are hidden.
 
 ## Chichén Itzá
 

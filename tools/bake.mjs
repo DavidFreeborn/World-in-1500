@@ -1,3 +1,4 @@
+import {sites as catalogue,figureId} from '../src/sites.js'
 import * as T from 'three'
 import {MeshoptEncoder as codec} from 'meshoptimizer/encoder'
 import {existsSync,writeFileSync,mkdirSync} from 'node:fs'
@@ -116,11 +117,10 @@ function pack(list,box,name){
  writeFileSync(out+'/'+name+'.bin',result)
  console.log(header.parts.length,'batches',header.parts.reduce((s,x)=>s+x.triangles,0),'triangles',result.length,'bytes',JSON.stringify(header.size.map(n=>+n.toFixed(3))))
 }
-const sites=['pisa','chichen','giza','delhi','kyoto','lalibela','jerusalem','tonga']
-const names=process.argv.length>2?process.argv.slice(2):[...sites,'lalibela-court','miyakami',...sites.map(id=>'person-'+id)]
+const names=process.argv.length>2?process.argv.slice(2):new Set([...catalogue.map(s=>s.id),'lalibela-court','miyakami',...catalogue.map(figureId)])
 for(const name of names){
  console.time(name)
- const file=name==='lalibela-court'?'lalibela':name==='miyakami'?'kyoto':name.startsWith('person-')?'people':name
+ const file=name==='person-reference'?'reference':name==='lalibela-court'?'lalibela':name==='miyakami'?'kyoto':name.startsWith('person-')?'people':name
  const {build}=await import('../src/models/'+file+'.js')
  const group=build({mat,variant:name})
  const {box,list}=compile(group)

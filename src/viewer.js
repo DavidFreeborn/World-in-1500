@@ -6,13 +6,15 @@ import {ruler} from './ruler.js'
 import {finish} from './finish.js'
 import {contact} from './ground.js'
 import {stairEdge,wallClearance} from './navigation.js'
-import {eyeLevel} from './eye.js'
+import {figureId} from './sites.js'
+import {fieldOfView,fitHome} from './homeFit.js'
+import {navigationKeys} from './eye.js'
 
 // A half-sphere photographic sky extends to the fog colour at the horizon.
 // The photographed sun and the key light turn together.
 function makeSky(scene,res){
  const material=res.own(new T.ShaderMaterial({
-   uniforms:{plate:{value:null},azimuth:{value:0},haze:{value:new T.Color()}},
+   uniforms:{plate:{value:null},dusk:{value:null},warmth:{value:0},azimuth:{value:0},haze:{value:new T.Color()}},
    side:T.BackSide,depthWrite:false,toneMapped:false,
    vertexShader:`
      varying vec3 skyDir;
@@ -23,14 +25,15 @@ function makeSky(scene,res){
      }`,
    fragmentShader:`
      varying vec3 skyDir;
-     uniform sampler2D plate;
+     uniform sampler2D plate,dusk;
+     uniform float warmth;
      uniform float azimuth;
      uniform vec3 haze;
      void main(){
        vec3 ray=normalize(skyDir);
        float u=.60+(atan(ray.x,ray.z)-azimuth)*.15915494;
        float v=asin(max(0.,ray.y))*.62683+.0155;
-       vec3 colour=textureLod(plate,vec2(u,v),0.).rgb;
+       vec3 colour=mix(textureLod(plate,vec2(u,v),0.).rgb,textureLod(dusk,vec2(u,v),0.).rgb,warmth);
        gl_FragColor=vec4(mix(haze,colour,smoothstep(-.03,.13,ray.y)),1.);
        #include <colorspace_fragment>
      }`
@@ -58,24 +61,30 @@ export async function createViewer(canvas,site,config,signal,report){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:false})
  const scene=new T.Scene()
  scene.fog=new T.Fog(0xe5ddc8,0,site.horizon*2.63)
- const res=resources(signal,renderer.capabilities.getMaxAnisotropy())
+ const res=resources(signal,renderer.capabilities.getMaxAnisotropy(),Infinity,config.downloads)
  const render=finish(renderer,res.own,mobile)
  const sky=makeSky(scene,res)
- const reach={lalibela:56,jerusalem:144,tonga:32,pisa:301,delhi:260,kyoto:68,giza:713,chichen:230}[site.id]
+ const reach={lalibela:56,jerusalem:144,tonga:32,pisa:301,delhi:260,kyoto:68,giza:713,chichen:230}[site.id]??site.horizon*1.63
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
  renderer.toneMapping=T.NeutralToneMapping
  renderer.toneMappingExposure=1.01
- const camera=new T.PerspectiveCamera(40,1,.09,site.id==='kyoto'?980:site.horizon*9)
+ const camera=new T.PerspectiveCamera(fieldOfView,1,.09,site.id==='kyoto'?980:site.horizon*9)
  const rig=camera.clone()
  const orbit=new OrbitControls(rig,canvas)
  orbit.screenSpacePanning=true
- orbit.rotateSpeed=.5;orbit.zoomSpeed=.78
+ orbit.rotateSpeed=.85;orbit.zoomSpeed=2.85;orbit.zoomToCursor=true
+ // Keep a pinch at finger scale while allowing a mouse wheel to make
+ // a useful change per detent. Do not amplify two-finger movement.
+ canvas.addEventListener('pointerdown',event=>{
+   orbit.zoomSpeed=event.pointerType==='touch'?1.13:2.85
+ },{signal,capture:true})
+ canvas.addEventListener('wheel',()=>{orbit.zoomSpeed=2.85},{signal,capture:true,passive:true})
  orbit.maxPolarAngle=Math.PI*.82
- orbit.minDistance=1.65
+ orbit.minDistance=.52
  orbit.maxDistance=site.horizon*1.78
- orbit.panSpeed=.69
+ orbit.panSpeed=1.12
  orbit.enableDamping=false
  const source=new T.DirectionalLight(0xffe5c4,3.12)
  source.castShadow=true
@@ -90,21 +99,19 @@ export async function createViewer(canvas,site,config,signal,report){
  source.target.position.set(0,site.height*.43,0)
  const hemi=new T.HemisphereLight(0xc9e6ff,0xe5bd9c,1.18)
  scene.add(source,source.target,hemi)
- let main,person,water,setting,context,raf=0,alive=true,ready=false,clock=0,motion=false,last=0,preset='home'
- let frameTimeout,skyKey=0,rev=0
+ let main,person,setting,context,raf=0,alive=true,ready=false,preset='home'
  const tape=ruler(canvas,camera,signal,()=>[main,...(person.visible?[person]:[])])
  let floor,w=1,h=1
- const eyeMode=eyeLevel(canvas,camera,orbit,site,signal,invalidate,()=>[floor,person.visible,setting?.nav],constrain)
+ const stopMotion=navigationKeys(canvas,rig,orbit,site,signal,nudge,shift,()=>{preset=null})
  // Only continuous camera input counts towards the frame budget. Ignore
- // idle time, tab switching, loading the scene and the slower ripple clock.
+ // idle time, tab switching, loading the scene and changing the light.
  let resolution=1,lastInput=0,movingFrames=0,misses=0,settle=0,still=false
- const cached=new Map(),environments=new Map()
  const observer=new ResizeObserver(resize)
  function dispose(){
    if(!alive)return
    alive=false
    cancelAnimationFrame(raf)
-   clearTimeout(frameTimeout);clearTimeout(settle)
+   clearTimeout(settle)
    observer.disconnect()
    orbit.dispose();source.shadow.dispose();res.dispose()
    renderer.renderLists.dispose();renderer.dispose()
@@ -142,14 +149,8 @@ export async function createViewer(canvas,site,config,signal,report){
  function draw(t){
    raf=0
    if(!alive||!ready)return
-   const moving=motion&&water&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches
-   if(moving){
-     clock+=Math.min(65,t-last)*.00061
-     water.material.uniforms.time.value=clock
-   }
-   last=t
    const d=camera.position.distanceTo(orbit.target)
-   camera.near=eyeMode.active?.118:Math.min(.58,Math.max(.115,d*.0022))
+   camera.near=Math.min(.46,Math.max(.035,d*.00125))
    // The haze must meet the sky before the outer edge of the ground.
    scene.fog.near=Math.max(0,camera.position.length()*.88-site.height*.24)
    scene.fog.far=scene.fog.near+(site.id==='kyoto'?550:site.id==='pisa'?337:site.horizon*3.24)
@@ -160,16 +161,12 @@ export async function createViewer(canvas,site,config,signal,report){
    setting?.update(renderer)
    render(scene,camera)
    tape.draw()
-   if(moving){
-     clearTimeout(frameTimeout)
-     frameTimeout=setTimeout(invalidate,35)
-   }
  }
  function invalidate(){
    if(alive&&ready&&!raf)raf=requestAnimationFrame(draw)
  }
  function reposition(fit=true){
-   if(!preset||eyeMode.active)return
+   if(!preset)return
    const studies={chichen:[[-29,96,69],[0,12,0]],pisa:[[62,90,36],[1,27,0]],
      delhi:[[-69,126,54],[0,38,0]],giza:[[-161,385,239],[0,42,0]]}
    const [eye,target]=preset==='aerial'&&!setting&&studies[site.id]||site[preset]
@@ -177,13 +174,11 @@ export async function createViewer(canvas,site,config,signal,report){
    const rel=new T.Vector3().fromArray(eye).sub(orbit.target)
    let factor=1
    if(fit&&preset==='home'){
-     const avail=2*Math.tan(T.MathUtils.degToRad(20))*camera.aspect*rel.length()
-     factor=Math.max(1,site.span/avail)
-     orbit.maxDistance=Math.max(reach,rel.length()*factor*1.09)
+     orbit.maxDistance=Math.max(reach,fitHome(site,camera.aspect,rel))
    }else if(fit&&preset==='aerial'){
       factor=Math.min(2.29,Math.max(1,1.58/camera.aspect))
       rel.y*=factor
-   }else if(fit&&camera.aspect<.9)factor=Math.min(1.63,.9/camera.aspect)
+   }else if(fit&&preset==='close'&&site.id!=='lalibela'&&camera.aspect<.9)factor=Math.min(1.63,.9/camera.aspect)
    rel.x*=factor;rel.z*=factor
    orbit.maxDistance=Math.max(orbit.maxDistance,rel.length())
    rig.position.copy(orbit.target).add(rel)
@@ -194,7 +189,7 @@ export async function createViewer(canvas,site,config,signal,report){
  let sizePending=true
  function pixels(){
    sizePending=false
-   const density=Math.min(devicePixelRatio,Math.sqrt((mobile?1.15e6:2.23e6)/(w*h)),2)
+   const density=Math.min(Math.max(devicePixelRatio,mobile?1:1.32),Math.sqrt((mobile?1.7e6:3.18e6)/(w*h)),2)
    renderer.setDrawingBufferSize(w,h,density*(still?1:resolution))
  }
  function resize(){
@@ -226,9 +221,33 @@ export async function createViewer(canvas,site,config,signal,report){
    const id=site.id
    let dx=eye.x,dz=eye.z
    if(id==='pisa'){dx-=.059*y;dz+=.034*y}
-   const round=['delhi','pisa','jerusalem'].includes(id)
+   const round=!!site.radius||['delhi','pisa','jerusalem'].includes(id)
    const d=round?Math.hypot(dx,dz):Math.max(Math.abs(dx),Math.abs(dz))
-   let limit=radiusBySite[id]
+   let limit=radiusBySite[id]??site.radius??0
+   if(id==='andria'&&y<24.4){
+     const angle=Math.atan2(dx,dz)
+     const tower=Math.round((angle-Math.PI/8)*4/Math.PI)*Math.PI/4+Math.PI/8
+     const local=angle-Math.round(angle*4/Math.PI)*Math.PI/4
+     const h=Math.hypot(dx,dz),r=20.6/Math.cos(Math.PI/8)
+     const x=dx-r*Math.sin(tower),z=dz-r*Math.cos(tower),gap=Math.hypot(x,z)
+     if(gap<4.38){
+       eye.x+=x*(4.38/Math.max(.001,gap)-1)
+       eye.z+=z*(4.38/Math.max(.001,gap)-1)
+     }else if(y<20.91&&h<21.18/Math.cos(local)){
+       const dist=(dz>0&&Math.abs(dx)<4.5?22.3:21.18)/Math.cos(local)
+       eye.x=dist*Math.sin(angle);eye.z=dist*Math.cos(angle)
+     }
+   }else if(site.bounds&&y<site.height+.36){
+     const [rx,rz]=id==='uxmal'&&y>7.5?[49.5,6.95]:
+       id==='tulum'&&dz>0?[dx>4.66&&dz<1.25?7.2:4.82,3.17]:site.bounds
+     const gapX=rx+.25-Math.abs(dx),gapZ=rz+.25-Math.abs(dz)
+     const gate=id==='nanmadol'&&dx>.02&&dx<2.28&&dz>6||id==='trowulan'&&Math.abs(dx)<.53&&y<3.6
+     if(gapX>0&&gapZ>0&&!gate){
+       if(site.height+.36-y<Math.min(gapX,gapZ))eye.y=site.height+.37
+       else if(gapX<gapZ)eye.x+=Math.sign(dx||1)*gapX
+       else eye.z+=Math.sign(dz||1)*gapZ
+     }
+   }
    if(id==='kyoto'&&y<8)limit=Math.max(limit,8.35)
    if(id==='kyoto'&&dx< -5&&y<11.1)limit=Math.max(limit,7.35)
    if(id==='kyoto'&&dx< -6.33&&Math.abs(dz-1.064)<2.3&&y<4.45){
@@ -241,7 +260,7 @@ export async function createViewer(canvas,site,config,signal,report){
      else{eye.x+=dx*extra/d;eye.z+=dz*extra/d}
    }
    if(id==='chichen'&&eye.y<site.height+.75)stairEdge(eye,prior,5.12,Math.min(34.4,34.63-y*.964))
-   const clearance=eyeMode.active?.86:.76
+   const clearance=.68
    const overshoot=flight===true?0:Math.max(0,Math.hypot(eye.x,eye.z)-reach*.79)
    eye.y=Math.max(.65,eye.y,(floor?.(eye.x,eye.z)??0)+clearance,overshoot*.22)
    if(person?.visible&&eye.y<person.position.y+2){
@@ -290,7 +309,6 @@ export async function createViewer(canvas,site,config,signal,report){
    ray.setFromCamera(new T.Vector2((e.clientX-box.left)/box.width*2-1,1-2*(e.clientY-box.top)/box.height),camera)
    const hit=ray.intersectObjects([main,...(person.visible?[person]:[]),...(setting?.objects()??[])],true)[0]
    if(hit){
-     if(eyeMode.active){eyeMode.lookAt(hit.point);return}
      preset=null
      orbit.target.copy(hit.point)
      rig.position.copy(camera.position).lerp(hit.point,.41)
@@ -298,7 +316,6 @@ export async function createViewer(canvas,site,config,signal,report){
    }
  },{signal})
  function nudge(type){
-   if(eyeMode.active){eyeMode.aim(type);return}
    preset=null
    const vector=rig.position.clone().sub(orbit.target)
    const spherical=new T.Spherical().setFromVector3(vector)
@@ -311,53 +328,69 @@ export async function createViewer(canvas,site,config,signal,report){
    rig.position.copy(orbit.target).add(vector.setFromSpherical(spherical))
    orbit.update()
  }
- canvas.addEventListener('keydown',e=>{
-   if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey&&tape.active)return
-   const map={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down','+':'in','=':'in','-':'out'}
-   if(e.key==='Home'){e.preventDefault();canvas.closest('.view-frame').querySelector('[data-pose=home]').click()}
-   if(map[e.key]){e.preventDefault();nudge(map[e.key])}
- },{signal})
- async function light(warm){
-   const key=++skyKey,name=warm?'sunset':site.sky
-   const plate=await res.texture(name)
-   if(key!==skyKey||!alive)return
-   plate.wrapT=T.ClampToEdgeWrapping
-   const pos=new T.Vector3().fromArray(site.light)
-   if(warm){pos.x*=-1;pos.y=.185;pos.z*=.72}
-   pos.normalize()
-   sky.plate.value=plate
-   sky.azimuth.value=Math.atan2(pos.x,pos.z)
-   source.position.copy(source.target.position).addScaledVector(pos,radius*2.5)
-   source.color.setHex(warm?0xffbe79:0xffeddb)
-   source.intensity=warm?3.1:3.34
-   hemi.color.setHex(warm?0xffded3:0xbdd7fb)
-   hemi.intensity=warm?.92:1.31
-   scene.fog.color.setHex(warm?0xf8bf92:site.id==='giza'?0xefd7b7:0xe5e7de)
+ function shift(delta,approach){
+   const start=camera.position.clone(),steps=Math.ceil(delta.length()/.24)
+   if(!steps)return
+   delta.divideScalar(steps)
+   for(let i=0;i<steps;i++){
+     const prior=camera.position.clone()
+     camera.position.add(delta)
+     if(!delta.y&&floor){
+       const a=floor(prior.x,prior.z),b=floor(camera.position.x,camera.position.z)
+       if(prior.y-a<2.4&&Math.abs(a-b)<.28)camera.position.y+=b-a
+     }
+     const intended=camera.position.clone()
+     constrain(true,prior)
+     // A direct approach stops at contact. Continuing to translate along
+     // the tangent can otherwise carry the eye right around a narrow tower.
+     if(approach&&camera.position.distanceToSquared(intended)>.000001){
+       camera.position.copy(prior)
+       break
+     }
+   }
+   orbit.target.add(camera.position.clone().sub(start))
+   rig.position.copy(camera.position)
+   orbit.update()
+   constrain()
+ }
+ // The clock describes the length and direction of the shadows. The arc
+ // passes through the lighting chosen for the opening view at 10 am.
+ function light(hour){
+   const [x,y,z]=site.light
+   const elevation=Math.atan2(y,Math.hypot(x,z))*Math.sin((hour-6)*Math.PI/12)/Math.sin(Math.PI/3)+.035
+   const az=Math.atan2(x,z)+(hour-10)*Math.PI/12
+   const dir=new T.Vector3(Math.sin(az)*Math.cos(elevation),Math.sin(elevation),Math.cos(az)*Math.cos(elevation))
+   const warm=1-T.MathUtils.smoothstep(Math.min(hour-6,18-hour),0,3.45)
+   sky.azimuth.value=az
+   sky.warmth.value=warm
+   source.position.copy(source.target.position).addScaledVector(dir,radius*2.5)
+   source.color.setHex(0xffeddb).lerp(new T.Color(0xffa860),warm)
+   source.intensity=3.34-.64*warm
+   hemi.color.setHex(0xbdd7fb).lerp(new T.Color(0xffded3),warm)
+   hemi.intensity=1.31-.46*warm
+   scene.fog.color.setHex(site.id==='giza'?0xefd7b7:0xe5e7de).lerp(new T.Color(0xf8b47e),warm)
    sky.haze.value.copy(scene.fog.color)
-   if(!environments.has(name))environments.set(name,probe(plate,res,warm))
-   scene.environment=environments.get(name)
-   scene.environmentIntensity=warm?.6:.76
+   scene.environmentIntensity=.76-.26*warm
    changedShadow()
  }
- async function variant(alternate){
-   const current=++rev
-   const name=alternate?'miyakami':site.id
-   if(!cached.has(name))cached.set(name,res.model(name))
-   let item
-   try{item=await cached.get(name)}catch(e){cached.delete(name);throw e}
-   if(current!==rev||!alive)return
-   if(main){scene.remove(main);tape.clear()}
-   main=item;scene.add(main);changedShadow()
+ async function skies(){
+   const [day,dusk]=await Promise.all([res.texture(site.sky),res.texture('sunset')])
+   if(!alive)return
+   day.wrapT=dusk.wrapT=T.ClampToEdgeWrapping
+   sky.plate.value=day;sky.dusk.value=dusk
+   scene.environment=probe(day,res,false)
+   light(config.time??10)
  }
  try{
    observer.observe(canvas)
    resize()
-   const outputs=await Promise.all([variant(config.alt),res.model('person-'+site.id),landscape(scene,site,res,mobile),light(config.dusk),site.id==='lalibela'?res.model('lalibela-court'):null])
+   const outputs=await Promise.all([res.model(site.id),res.model(figureId(site)),landscape(scene,site,res,mobile),skies(),site.id==='lalibela'?res.model('lalibela-court'):null])
    if(!alive)return
+   main=outputs[0];scene.add(main)
    if(outputs[4])scene.add(outputs[4])
    context=outputs[2]
    setting=context.setting
-   person=outputs[1];water=outputs[2].water;floor=outputs[2].terrainHeight
+   person=outputs[1];floor=outputs[2].terrainHeight
    person.position.fromArray(site.figure);person.rotation.y=site.figure[3]
    contact(person,res.own)
    person.visible=config.show
@@ -370,46 +403,23 @@ export async function createViewer(canvas,site,config,signal,report){
    draw(performance.now())
    report({triangles:renderer.info.render.triangles,calls:renderer.info.render.calls})
    return {
-     nudge,light,variant,
-     moveKey:eyeMode.moveKey,
+     nudge,light,
      view(name){
-        if(name==='orbit'){
-          if(!eyeMode.active)return
-          preset=null
-          eyeMode.set(name)
-          rig.position.copy(camera.position)
-          orbit.target.set(0,Math.max(1.6,Math.min(camera.position.y,site.height*.58)),0)
-          orbit.update()
-          constrain()
-          return
-        }
-        preset=name;eyeMode.set(name);reposition()
+       stopMotion()
+       preset=name
+       reposition()
      },
      async setting(show){
         await context.show(show)
         if(!alive)return
         setting=context.setting
         tape.clear()
-        if(preset==='aerial')reposition()
-        else if(!eyeMode.active)constrain()
-        else if(show&&setting){
-          const p=camera.position
-          if(setting.nav.blocked(p)){
-             // Only needed if a building is turned on around the camera.
-             if(preset==='near')eyeMode.set('near')
-             else p.y=setting.nav.above(p.x,p.z,p.y)
-          }
-        }
-        if(eyeMode.active&&preset==='near'&&site.id!=='kyoto'){
-          const p=camera.position
-          p.y=floor(p.x,p.z)+site.near[0][1]
-        }
+        if(preset)reposition()
+        else constrain()
         changedShadow()
      },
-     stucco(level){res.retention.value=level;invalidate()},
      human(show){person.visible=show;tape.clear();changedShadow()},
      measure(on){tape.enable(on)},
-     play(on){motion=on;invalidate()},
      dispose
    }
  }catch(error){

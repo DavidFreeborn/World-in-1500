@@ -123,19 +123,25 @@ export function build({mat}){
       o.scale.set(w,h,d)
       return o
    }
-   // Separate jaw, recurved snout, cheek spirals, eyes, teeth and cleft tongue.
+   // Separate jaw, recurved snout, cheek spirals, eyes, teeth and tongue.
    box(parent,0,.11,.49,.676,.221,1.03,old,.087)
    const m=box(parent,0,.52,.495,.694,.327,.892,old,.087);m.rotation.x=-.25
    box(parent,0,.204,.361,.626,.188,.274,stained,.041)
    box(parent,0,.758,.774,.613,.128,.274,lime,.045).rotation.x=-.15
    box(parent,0,.168,.864,.544,.117,.354,stained,.025)
    const lip=box(parent,0,.386,.567,.709,.099,.816,lime,.036);lip.rotation.x=-.244
-   box(parent,0,.141,1.157,.376,.15,.437,old,.06)
+   box(parent,0,.141,1.094,.377,.152,.308,old,.043)
    for(const s of [-1,1]){
+      const tip=box(parent,s*.093,.136,1.238,.178,.137,.258,lime,.045)
+      tip.rotation.y=s*.087
+      tip.rotation.x=.066
       lump(.069,.165,.195,.326*s,.53,.38,stained)
       lump(.052,.087,.103,.373*s,.532,.373,lime)
       lump(.078,.061,.095,.225*s,.726,.894,old)
-      lump(.037,.021,.022,.221*s,.747,.975,0x655141)
+      const rim=part(parent,new T.TorusGeometry(.053,.016,6,14),nearStone,.224*s,.724,.962)
+      rim.rotation.x=-.244
+      rim.scale.y=.816
+      lump(.039,.032,.022,.224*s,.724,.968,0x655141)
       lump(.027,.046,.06,.399*s,.546,.394,0x725f49)
       lump(.018,.032,.036,.413*s,.561,.394,0x493a2b)
       const brow=box(parent,.361*s,.655,.36,.092,.065,.34,lime,.028)
@@ -145,10 +151,15 @@ export function build({mat}){
          band.rotation.x=.26
       }
       for(let k=0;k<3;k++)box(parent,.225*s,.301+k*.029,.49+k*.075,.104,.088,.082,lime,.021)
-      const p=new T.Mesh(new T.TorusGeometry(.103,.028,5,17),nearStone)
-      p.rotation.y=Math.PI/2;p.position.set(s*.335,.24,.26);parent.add(p)
-      const fang=part(parent,new T.CylinderGeometry(.061,.016,.226,7),nearStone,s*.22,.363,.866)
-      fang.rotation.x=.21
+      const curl=[]
+      for(let n=0;n<=24;n++){
+        const a=.355*n-.956,r=.153-.0052*n
+        curl.push(new T.Vector3(s*.349,.26+r*Math.cos(a),.252+r*Math.sin(a)))
+      }
+      part(parent,new T.TubeGeometry(new T.CatmullRomCurve3(curl),26,.023,6),nearStone,0,0,0)
+      const fang=part(parent,new T.CylinderGeometry(.056,.013,.253,8),chalk,s*.22,.363,.866)
+      fang.rotation.x=.246
+      fang.rotation.z=s*.061
       if(atFoot)box(parent,s*.24,.2,-.16,.25,.376,.56,old,.042)
    }
  }
@@ -202,7 +213,29 @@ export function build({mat}){
      const stone=box(root,x,26.819+k*.224,6.22+Math.sin(k*.45)*.424,.68-.051*k,.339,.47,lime,.082)
      stone.rotation.x=.28
    }
-   for(let n=-2;n<3;n++)box(root,x+n*.101,27.647,6.65,.095,.46,.34,old,.025)
+   // Overlapping scales on the rattle and the feathers that bridge its join
+   // to the plumed tip. See McAvoy et al., figs. 5–6. The two capitals share
+   // the reconstruction of the more complete western column.
+   for(const s of [-1,1]){
+     for(let j=0;j<3;j++){
+       const f=box(root,x+s*(.354-j*.025),26.889+j*.21,6.222+j*.143,.076,.179,.514,lime,.033)
+       f.rotation.x=-.493
+       const o=part(root,new T.TorusGeometry(.067,.017,6,14),nearStone,x+s*(.389-j*.025),26.863+j*.21,6.269+j*.143)
+       o.rotation.y=Math.PI/2
+     }
+   }
+   for(let n=-2;n<=2;n++){
+     const y=27.605-.027*Math.abs(n),u=x+n*.112
+     box(root,u,y,6.622,.129,.521,.352,old,.032).rotation.z=-n*.082
+     const quill=box(root,u,y+.049,6.801,.105,.453,.094,lime,.043)
+     quill.rotation.z=-n*.091
+     box(root,u,y+.041,6.849,.018,.376,.014,old,.005).rotation.z=-n*.091
+   }
+   for(let n=-1;n<=1;n++){
+     const short=box(root,x+n*.152,27.424,6.841,.142,.258,.074,bright,.033)
+     short.rotation.z=-n*.289
+     short.rotation.x=-.203
+   }
  }
  box(root,0,27.406,0,13.565,.52,12.312,old)
  box(root,0,27.706,0,13.821,.133,12.494,lime)

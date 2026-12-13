@@ -8,7 +8,7 @@ import {BoxGeometry,Matrix4,Vector3} from 'three'
 import {navigation,stairEdge,wallClearance} from '../src/navigation.js'
 import {terrain} from '../src/landscape.js'
 import {terrainMaterials} from '../src/data/land.js'
-import {sites} from '../src/sites.js'
+import {sites,figureId} from '../src/sites.js'
 import {centres} from '../src/polities.js'
 import {regionNote} from '../src/regionNotes.js'
 import {build as heketa} from '../src/models/tonga.js'
@@ -19,7 +19,7 @@ const readJSON=path=>JSON.parse(readFileSync(path,'utf8'))
 test('Earth registration, distinct sites and NE course heights',()=>{
   const projection=geoEqualEarth().fitWidth(1440,{type:'Sphere'})
   assert.equal(new Set(sites.map(x=>x.id)).size,sites.length)
-  assert.ok(sites.length>=8)
+  assert.ok(sites.length>=22)
   for(const s of sites){
     const [x,y]=projection(s.coords)
     assert.ok(x>=0&&x<=1440&&y>=0&&y<=701)
@@ -45,9 +45,10 @@ test('Each political centre has coordinates, a distinct seat and a documented so
     assert.ok(notes.includes(url),seat)
   }
 })
-for(const {id,height} of [...sites,{id:'miyakami',height:14},...sites.map(s=>({id:'person-'+s.id,height:1.7}))]){
- test(id+' web mesh decodes in bounds and agrees with the orthographic drawing',()=>{
-   const packed=gunzipSync(readFileSync('public/models/'+id+'.bin'))
+for(const folder of ['models','scale'])for(const {id,height} of [...sites,{id:'miyakami',height:14},...[...new Set(sites.map(figureId))].map(id=>({id,height:1.7}))]){
+ if(folder==='scale'&&['miyakami','giza'].includes(id))continue
+ test(folder+' '+id+' web mesh decodes in bounds and agrees with the orthographic drawing',()=>{
+   const packed=gunzipSync(readFileSync('public/'+folder+'/'+id+'.bin'))
    const end=packed.indexOf(10),header=JSON.parse(packed.subarray(0,end))
    const dimensions=readJSON('public/plates/'+id+'.json')
    const H=header.min[1]+header.size[1]
@@ -70,7 +71,7 @@ for(const {id,height} of [...sites,{id:'miyakami',height:14},...sites.map(s=>({i
      }
    }
    assert.equal(o,packed.length)
-   assert.ok(triangles>10000&&triangles<510000)
+   assert.ok(triangles>(folder==='scale'?2000:10000)&&triangles<610000)
    if(!id.startsWith('person-')){
      assert.equal(dimensions.base.height,5)
      assert.ok(Math.abs(dimensions.plan.height-header.size[2])<.001)
@@ -81,6 +82,15 @@ for(const {id,height} of [...sites,{id:'miyakami',height:14},...sites.map(s=>({i
 
 test('Material scans, relief and aerial camera exist for each site',()=>{
   for(const s of sites){
+    for(const name of ['home','aerial','near','close']){
+      assert.ok(s[name]?.flat().length===6&&s[name].flat().every(Number.isFinite),s.id+' '+name)
+    }
+    assert.ok(s.figure.length===4&&s.figure.every(Number.isFinite))
+    if(s.reference){
+      assert.ok(s.bounds||s.radius,s.id)
+      assert.ok(existsSync('research/'+s.id+'.md'),s.id)
+      continue
+    }
     const raw=readFileSync('public/models/'+s.id+'-relief.bin')
     assert.equal(raw.byteLength,257*257*2)
     const z=terrain(s,new Int16Array(raw.buffer,raw.byteOffset,257*257))
@@ -137,6 +147,15 @@ test('A single long motion can climb successive low treads',()=>{
   assert.ok(Math.abs(p.y-3.28)<.01)
 })
 
+test('A visitor can reach the court through the western passage',()=>{
+ const p=new Vector3(.12,1.68,16.23)
+ for(let i=0;i<48;i++){
+   const old=p.clone()
+   p.z-=.1
+   wallClearance(p,old,'lalibela')
+   assert.ok(p.y<1.9&&p.z<old.z)
+ }
+})
 test('The rock-cut church has a separate court and navigable approach',()=>{
  const raw=gunzipSync(readFileSync('public/models/lalibela-court.bin'))
  const {name,size}=JSON.parse(raw.subarray(0,raw.indexOf(10)))

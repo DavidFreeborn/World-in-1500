@@ -149,6 +149,7 @@ export function groundShader(ground,site,patina,extra,setting,third,mask){
      float tint=clamp(.61+.45*field.b+.24*vein+.28*(grit-.5)+.17*(grain-.5),.57,1.32);
      diffuseColor.rgb*=base*tint*occlusion;
      ${id==='lalibela'?`
+       if(abs(p.x)<1.56 && p.y>17.97 && p.y<38.)discard;
        float transition=smoothstep(20.06,25.+3.*grit,max(abs(p.x),abs(p.y)));
        diffuseColor.rgb=mix(shelfTone(stain,p),diffuseColor.rgb,transition);
        relief*=transition;`:''}

@@ -70,12 +70,12 @@ function fabric(mat,court){
     group.rgb.push(a,b,c)
     group.uv.push(axis===0?z:x,axis===1?z:y)
   }
-  function grid(n,m,fn,col,k=1){
+  function grid(n,m,fn,col,k=1,skip=null){
     for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
       const v=group.pos.length/3
       const p=fn(i/n,j/m)
       append(p,col,k,p[3]??1)
-      if(i&&j)group.idx.push(v-n-2,v-n-1,v,v-n-2,v,v-1)
+      if(i&&j&&!skip?.(i,j))group.idx.push(v-n-2,v-n-1,v,v-n-2,v,v-1)
     }
   }
   function quad(a,b,c,d,col,step=.183){
@@ -406,9 +406,9 @@ function court(mat){
     return [x,.014*soil+.008*gravel,z,(1+.236*soil+.133*gravel)*(1-.427*damp)]
   },earth)
   // Entrances and tomb recesses in the walls. The passage under the
-  // western rim ends in shadow. No underground rooms are reconstructed.
+  // western rim opens into a trench. No underground rooms are reconstructed.
   const cavities=[
-    [[.1,.88,1.015,1.779,2.77],[-5.96,1.1,1.252,1.372,1.348],[7.44,.761,.788,.869,1.15],
+    [[-5.96,1.1,1.252,1.372,1.348],[7.44,.761,.788,.869,1.15],
      [9.09,1.713,.636,.582,.98],[7.514,2.417,.65,.617,1.239],[-8.8,1.83,.488,.53,.989]],
     [[6.293,1.413,.681,.455,1.413],[4.51,1.322,.814,.409,1.242],
       [1.012,1.733,.961,.678,1.564],[-.64,1.844,.755,.391,.985],[.014,3.966,.816,.779,1.722],
@@ -448,7 +448,7 @@ function court(mat){
     W.grid(138,76,(u,v)=>{
       const s=mix(edge,-edge,u),y=mix(-.06,lip(s),v)
       return bank(s,y,v)
-    },cliff,k%2?0:2)
+    },cliff,k%2?0:2,k===0?(i,j)=>i>63&&i<=75&&j<=17:null)
     W.grid(138,18,(u,v)=>{
       const s=mix(edge,-edge,u)
       const a=bank(s,lip(s),1)
@@ -459,7 +459,40 @@ function court(mat){
       const h=smooth(clamp((dist-12.94)/2.751))
       return [x,mix(top(x,z),12.05,h)+mix(a[1]-top(a[0],a[2]),0,smooth(clamp(v*3))),z,
         .913+.221*noise(.415*x,.396*z)+.131*noise(x*3.76,z*3.22)]
+    },rim,k===0?(i,j)=>i>65&&i<=73&&j>=16:null)
+  }
+  // The west approach is documented. The length, grade and section
+  // of the trench and its covered passage in 1500 are estimates.
+  const floor=z=>12.02*clamp((z-18.1)/19.9),extent=38.15
+  for(const sign of signs){
+    W.grid(182,63,(u,v)=>{
+      const z=mix(12.08,extent,sign===1?u:1-u)
+      const y=mix(floor(z)-.092,z<17.9?2.52:12.079,v)
+      const x=1.023+.06*noise(4*z,5*y)+.081*noise(z,.51*y)+.09*v
+      return [sign*x,y,z,.52+.48*v+.122*noise(z,y)]
+    },cliff,0)
+    W.grid(110,7,(u,v)=>{
+      const z=mix(17.78,extent,sign===1?u:1-u)
+      return [sign*mix(.994,2.28,v),12.102-.13*v+.026*noise(z*4,v*3),z]
     },rim)
   }
+  W.grid(22,196,(u,v)=>{
+    const z=mix(extent,11.84,v)
+    return [mix(-1.18,1.18,u),floor(z)+.033+.027*noise(z*6,u*2),z,.81+.14*noise(z,u)]
+  },earth)
+  // Join the irregular courtyard cut to the tunnel lining. The reveal
+  // overlaps both surfaces so no ray can escape between the two grids.
+  W.grid(36,13,(u,v)=>{
+    const x=mix(1.53,-1.53,u)
+    const y=mix(2.1+.15*sin(u*PI),3.45,v)
+    return [x,y,12.27+.61*v+.038*noise(x*8,y*4),.67+.17*v]
+  },cliff,2)
+  for(const sign of signs)W.grid(11,24,(u,v)=>{
+    const x=sign*mix(.957,1.5,sign<0?1-u:u)
+    return [x,mix(-.064,2.91,v),12.19+.52*(abs(x)-.957)+.033*noise(x*8,v*10),.57+.31*v]
+  },cliff,2)
+  W.grid(24,47,(u,v)=>[mix(-1.24,1.24,u),2.18+.18*sin(u*PI)+.06*noise(u*3,v*9),mix(12.12,18.13,v),.63],cliff)
+  W.grid(19,68,(u,v)=>[mix(-1.45,1.45,u),mix(2.21,12.13,v),18.02+.046*noise(u*4,v*7),.73+.2*v],cliff,2)
+  W.grid(29,10,(u,v)=>[mix(-2.16,2.16,u),12.123-.05*v,mix(18.11,16.68,v)],rim)
   return W.finish()
 }

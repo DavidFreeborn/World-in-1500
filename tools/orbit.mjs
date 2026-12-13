@@ -28,7 +28,7 @@ try{
  for(const id of ['pisa','delhi']){
    await p.evaluate(id=>location.hash=id,id)
    await p.waitForSelector('.stage[data-draw-calls]')
-   await p.check('#setting')
+   await p.click('#controls');await p.check('#setting');await p.click('#fold')
    await p.waitForSelector('#settingNote')
    const images=[]
    for(let j=0;j<32;j++){
@@ -38,7 +38,7 @@ try{
      assert.ok((await sharp(input).stats()).channels[0].stdev>10,id+' blank frame '+j)
      images.push({input,left:(j%4)*275,top:Math.floor(j/4)*134})
      if(j%6===0){
-       await p.uncheck('#setting');await frame();await p.check('#setting')
+       await p.click('#controls');await p.uncheck('#setting');await frame();await p.check('#setting');await p.click('#fold')
        await c.focus()
        const after=await capture()
        if(!after.equals(picture)){

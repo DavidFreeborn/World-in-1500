@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The world in 1500 · An architectural atlas</title>
-  <meta name="description" content="Explore eight monuments as they may have looked around 1500, from Chichén Itzá to Tongatapu. Turn the models, look from ground level and compare their dimensions.">
+  <meta name="description" content="Explore 22 monuments as they may have looked around 1500. Visit the Church of St George at Lalibela and the Governor’s Palace at Uxmal, follow the sunlight and compare buildings at the same scale.">
   <meta name="theme-color" content="#f8f6ef">
   <link rel="icon" href="./mark.svg">
   <link rel="preload" href="./fonts/eb-garamond-v33-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -31,9 +31,17 @@
     </header>
     <section id="map" aria-label="World map">
       <div class="mapHeading">
-        <label><input type="checkbox" id="states" checked><span class="paint"></span>States</label>
-        <label><input type="checkbox" id="cultures" checked><span class="hatch"></span>Cultural regions</label>
-        <select id="regionSelect" aria-label="Find a state or cultural region"><option value="">Find a region…</option></select>
+        <div class="legend">
+          <span><i class="paint"></i>States</span>
+          <span><i class="hatch"></i>Regions</span>
+          <span class="limits">Approximate boundaries</span>
+        </div>
+        <select id="regionSelect" aria-label="Find a state or region"><option value="">Find a region…</option></select>
+        <div class="mapTools cluster" role="group" aria-label="Map controls">
+          <button type="button" data-scale="out" aria-label="Zoom out" title="Zoom out">−</button>
+          <button type="button" data-scale="in" aria-label="Zoom in" title="Zoom in">+</button>
+          <button type="button" data-scale="fit">Reset</button>
+        </div>
       </div>
       <div class="chart">
         <div id="viewport" aria-label="Interactive map. Use the arrow keys to pan, plus and minus to zoom and Home to reset." tabindex="0">
@@ -43,18 +51,23 @@
           </div>
           <div id="lettering" aria-hidden="true"></div>
         </div>
-        <div class="mapTools cluster" role="group" aria-label="Map controls">
-          <button type="button" data-scale="out" aria-label="Zoom out" title="Zoom out">−</button>
-          <button type="button" data-scale="in" aria-label="Zoom in" title="Zoom in">+</button>
-          <button type="button" data-scale="fit">Reset</button>
-        </div>
         <div id="rose" aria-hidden="true"></div>
       </div>
       <section id="placeCard" aria-labelledby="placeName" hidden>
         <button type="button" id="closePlace" aria-label="Close place details">×</button>
         <div id="placeDetails" aria-live="polite" aria-atomic="true"></div>
       </section>
-      <div id="index"></div>
+      <section id="mapGallery" aria-labelledby="galleryTitle">
+        <header>
+          <h2 id="galleryTitle">Monuments in 3D</h2>
+          <span id="mapCount"></span>
+          <div class="cluster">
+            <button type="button" aria-label="Previous monuments" aria-controls="index" data-page="-1">←</button>
+            <button type="button" aria-label="Next monuments" aria-controls="index" data-page="1">→</button>
+          </div>
+        </header>
+        <div id="index"></div>
+      </section>
     </section>
     <section id="visit" aria-label="Explore a monument" hidden></section>
     <section id="compare" aria-label="Compare monument sizes" hidden></section>
@@ -64,7 +77,7 @@
       <footer><a href="https://www.davidpeterwallisfreeborn.com/">David Freeborn</a><a href="https://github.com/DavidFreeborn/World-in-1500">Source code and research</a></footer>
     </dialog>
   </main>
-  <noscript>JavaScript is needed to turn the models and compare their dimensions. The research is also available in the linked repository.</noscript>
+  <noscript>JavaScript is needed to turn the models and compare their dimensions. You can <a href="https://github.com/DavidFreeborn/World-in-1500/tree/main/research">read the research notes</a> without it.</noscript>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>
