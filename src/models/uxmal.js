@@ -26,13 +26,40 @@ export function build({mat}){
      q.face(b[i],b[j],f[j],f[i],i===2?1:.84)
    }
  }
+ // Split each run in a different place. A fragment knocked off a corner
+ // exposes the darker bed behind the facing. The edges still meet the
+ // original course datums along the raked walls.
+ const age=random(137)
+ const chips=[.004,.007,.01,.016,.024,.032,.06]
  function course(l,r,y,z,h,w,c,rake=0,d=.061){
-   const n=Math.max(1,Math.round((r-l)/w))
+   const n=Math.max(1,Math.round((r-l)/w*(.85+.26*age())))
    let x=l
-   for(let i=0;i<n;i++){
-     const end=i===n-1?r:l+(r-l)*(i+1+.36*(rand()-.5))/n
-     block((x+end)/2,y,z,end-x,h,d*(.88+.21*rand()),c,0,rake,.014+rand()*.008)
-     x=end
+   const lengths=Array.from({length:n},()=>.64+.79*age())
+   const scale=(r-l)/lengths.reduce((a,b)=>a+b,0)
+   const tone=new T.Color()
+   for(const unit of lengths){
+     const width=unit*scale
+     const depth=d*(.78+.31*age()),joint=.003+.005*age()
+     const a=width/2,b=h/2,centre=x+a
+     const corner=()=>Math.min(.31*a,.38*b,chips[Math.floor(age()**2*7)]*(.7+.8*age()))
+     const [tl,tr,br,bl]=[corner(),corner(),corner(),corner()]
+     const outline=[[-a+bl,-b],[a-br,-b],[a,-b+br],[a,b-tr],[a-tr,b],[-a+tl,b],[-a,b-tl],[-a,-b+bl]]
+     const pt=(u,v,e)=>[centre+u,y+v,z-v*rake+e]
+     const front=outline.map(([u,v])=>pt(u*(1-joint/a),v*(1-joint/b),depth+age()*.003))
+     const back=outline.map(([u,v])=>pt(u,v,-.006))
+     const uv=[age()*8,age()*8]
+     tone.set(c??stone()).lerp(new T.Color(0xcbbb9d),c ? .13 : .52)
+     const bri=.855+.127*age()+.058*Math.sin(x*1.03+y*.55)
+     q.tint(tone,bri,...uv)
+     const m=pt((age()-.5)*a*.6,(age()-.5)*b*.58,depth+.002)
+     for(let k=0;k<8;k++){
+       const j=(k+1)%8
+       // A continuous metric projection keeps the grain intact on the
+       // eight triangles of a single face.
+       q.triangle(front[k],front[j],m,centre,y,uv)
+       q.face(back[k],back[j],front[j],front[k],.86)
+     }
+     x+=width
    }
  }
  // The platform has sloping faces between horizontal courses. Each riser

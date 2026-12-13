@@ -4,18 +4,32 @@ When you open a monument, a still image fills the frame while the browser loads 
 
 The viewer keeps the graphics context and common materials between visits. Once you move to a neighbouring monument on a desktop, the browser prepares the next one in that direction. A pause over a link can also start the download. Where the graphics driver supports parallel compilation, the browser can prepare the next building’s materials while you move around the current one. A different choice cancels the prediction. Data Saver and connections reported as 2G disable this prefetch.
 
-## Local measurements
+## Fine detail and navigation
+
+The nine rebuilt monuments have their own full-size meshes. The largest, Borobudur, takes about 10 MB to download. A phone retains a smaller set of shared textures between visits. Navigating the map requires no full-size meshes.
+
+The viewer follows the ray from the eye through the pointer when zooming. To keep the eye from crossing a stone, the viewer checks the movement against the visible triangles. It groups the faces by their location in each mesh and skips groups outside the line of travel. The [zoom test](../tools/zoom.mjs) compares camera movement at Borobudur and Sanchi with independent intersections, watches the colour buffer for flashes and exercises mouse and keyboard input at two viewport sizes.
+
+### A local tour of the revised models
+
+In a single run of [the tour](../tools/speed.mjs) through all 31 monuments in Chrome at 1440 × 900, the first view became interactive after 1.76 seconds. The first switch took 804 ms. Across the 30 switches the median was 41 ms and the 90th percentile was 89 ms. Opening the comparison took 765 ms. The browser had 1.1 seconds of viewing time at each stop to prepare the next model.
+
+The test served the files from the same computer as the browser. It measures the cost of displaying the models after a predictable sequence of choices. An uncached visit over the internet also depends on the connection and the size of the individual monument.
+
+## Earlier measurements
+
+The table records [the first 31-monument release](https://github.com/DavidFreeborn/World-in-1500/tree/a9752d59e9d78dfe49f870c4c0d3925b9343f7b0) before the close-up models and materials changed. The figures describe those two earlier builds.
 
 We timed the 22 monuments shared with the [previous edition](https://github.com/DavidFreeborn/World-in-1500/tree/0ca902fa76f6d1290865f414b8b2368c0ce7f915). Each edition ran three times from a local HTTP server, with a fresh Chrome 158 session for each run. The browser window measured 1440 × 900 pixels on a Windows laptop with an NVIDIA GeForce RTX 4070 Laptop GPU.
 
-| Median time until the model was interactive | Previous edition | This edition | Measurements per edition |
+| Median time until the model was interactive | 22 monuments | First release with 31 | Measurements per edition |
 | --- | ---: | ---: | ---: |
 | First monument after the map, Chichén Itzá | 1,227 ms | 1,756 ms | 3 |
 | Next monument in sequence | 167 ms | 34 ms | 63 |
 | Return to Pisa or Castel del Monte | 118 ms | 81 ms | 9 |
 | Open the comparison after the tour | 678 ms | 442 ms | 3 |
 
-The first visit took 0.91 to 1.70 seconds in the previous edition and 0.86 to 2.51 seconds in this one. The browser has to start WebGL and prepare the first set of materials. The first switch, to Pisa, also happens before the viewer can infer a direction. Its median rose from 276 to 429 ms. The comparison also has more work to do. It now loads 31 miniatures and their figures, up from 22. The browser reported 8,056 KiB transferred for this step, up from 4,969 KiB.
+The first visit took 0.91 to 1.70 seconds in the previous edition and 0.86 to 2.51 seconds in the first release with 31. The browser has to start WebGL and prepare the first set of materials. The first switch, to Pisa, also happens before the viewer can infer a direction. Its median rose from 276 to 429 ms. The comparison also has more work to do. It now loads 31 miniatures and their figures, up from 22. The browser reported 8,056 KiB transferred for this step, up from 4,969 KiB.
 
 We allowed 1.1 seconds after turning each model before moving to the next. That gives the browser time to prepare the likely next visit. The 90th percentile for those switches fell from 406 to 78 ms. A separate run with just 220 ms between visits gave medians of 169 and 78 ms respectively. In that faster run, the first model in the new edition took 3.22 seconds to open.
 

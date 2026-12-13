@@ -52,7 +52,16 @@ export function quarry(group,material){
    group.add(new T.Mesh(g,material))
    pos.length=color.length=index.length=uv.length=0
  }
- return {face,finish,patch,
+ function triangle(A,B,C,x,y,offset){
+   const n=pos.length/3
+   for(const p of [A,B,C]){
+     point(p)
+     uv.push(p[0]-x+offset[0],p[1]-y+offset[1])
+     color.push(t.r,t.g,t.b)
+   }
+   index.push(n,n+1,n+2)
+ }
+ return {face,finish,patch,triangle,
    turn(s){side=s},
    tint(c,brightness=1,r=0,s=0){t.set(c).multiplyScalar(brightness);u=r;v=s}
  }

@@ -3,32 +3,49 @@
 // Restoration of Borobudur, section 2.2. All lengths in metres.
 import {atelier,tau,PI,mix,cos,sin,hypot,atan2,round,abs,polar} from './carving.js'
 
+import {relief} from './stonework.js'
+
 export function build({mat}){
-  const {material,rnd,face,box,rect,orb,lathe,boss,rod,around,local,finish}=atelier(mat,825)
+  const shop=atelier(mat,825),{leaf,scroll,ribbon,volume}=relief(shop)
+  const {material,rnd,face,box,rect,orb,lathe,rod,around,local,finish}=shop
   const rock=material('stone',1.83)
   const deep=rock(0x3d3936),umber=rock(0x5a5148),brown=rock(0x72624e),pale=rock(0xa69b83)
   const grey=rock(0x837f74),warm=rock(0x918271)
   const basalt=()=>rock([0x83796a,0x7a7366,0x958671,0x776b5d,0x837d6f,0x978975,0x857b69][Math.floor(rnd()*7)],.846+.24*rnd())
   const k2=[-1,1]
-  // At this scale the seated figures are small. Rotate the main hand
-  // towards the knee or chest. Retain the crossed legs and hair knot.
+  // The robe crosses the chest from one shoulder. Forearms follow the
+  // different positions at the knee and chest, as seen from the gallery.
   function seated(x,y,z,gesture,inside=false){
-    const s=inside?1.232:1,m=basalt()
-    const ell=(a,b,c,d,e,f,n=5,j=3)=>orb(m,x+s*a,y+s*b,z+s*c,s*d,s*e,s*f,n,j)
-    ell(0,.139,0,.561,.147,.354,7)
-    ell(0,.514,-.045,.293,.433,.202,6,4)
-    ell(0,1.031,-.024,.178,.234,.185,6,4)
-    ell(0,1.244,-.046,.086,.103,.092)
+    const s=inside?1.226:1,m=basalt()
+    const p=(u,v,w)=>[x+u*s,y+v*s,z+w*s]
+    const ell=(u,v,w,a,b,c,n=6,j=3,col=m)=>orb(col,...p(u,v,w),s*a,s*b,s*c,n,j)
+    const body=(stations,col=m,n=inside?9:6)=>volume(col,stations.map(([v,w,a,b])=>[...p(0,v,w),s*a,s*b]),n)
+    body([[.082,-.003,.181,.121],[.233,-.032,.277,.171],[.387,-.041,.207,.139],
+      [.633,-.036,.282,.185],[.723,-.04,.302,.146],[.792,-.052,.166,.119],
+      [.814,-.059,.098,.093],[.924,-.04,.114,.115]])
+    body([[.854,.009,.03,.069],[.905,-.007,.113,.124],[1.006,-.023,.151,.159],
+      [1.087,-.029,.153,.163],[1.164,-.054,.132,.149],[1.224,-.059,.015,.014]])
+    body([[1.089,-.056,.159,.159],[1.168,-.069,.162,.174],[1.24,-.081,.086,.088],
+      [1.284,-.081,.069,.077],[1.334,-.087,0,0]],brown)
+    ell(0,.992,.127,.029,.038,.037,5,2)
     for(const k of k2){
-      const hand=gesture===4||gesture===5||gesture===1&&k>0
-      const at=(u,v,w)=>[x+u*s,y+v*s,z+w*s]
-      const e=at(k*.34,.424,.081)
-      rod(m,at(k*.205,.761,-.041),e,.093*s,.067*s,4)
-      rod(m,e,at(k*(hand?.111:.276),hand?.57:.24,.26),.068*s,.071*s,4)
+      const hand=gesture===5||gesture===4&&k>0||gesture===1&&k>0
+      const e=p(k*.339,.438,.073),w=p(k*(hand?.091:.191),hand?.571:.241,.233)
+      rod(m,p(k*.237,.699,-.041),e,.084*s,.065*s,4)
+      rod(m,e,w,.067*s,.052*s,4)
+      orb(m,...w,.057*s,.079*s,.053*s,5,2)
+      ell(k*.252,.142,.034,.271,.136,.227)
+      ell(k*.121,.117,.218,.246,.087,.107)
+      ell(k*.153,.964,-.011,.028,.082,.032,5,2)
+      ell(k*.069,1.031,.118,.037,.011,.009,5,2,umber)
+      if(inside){
+        ribbon(m,[[.041*k,1.074,.135],[.083*k,1.078,.124],[.119*k,1.049,.091]].map(q=>[...p(...q),.012*s]),.77)
+      }
     }
+    ribbon(grey,[[-.227,.438,.071],[-.069,.49,.134],[.102,.637,.14],[.179,.726,.082]].map(q=>[...p(...q),.029*s]),.66)
   }
   function pinnacle(x,y,z,r,h){
-    lathe(basalt(),x,z,[[r,y],[.834*r,y+.338*h],[.62*r,y+.473*h],[.361*r,y+.502*h],[.356*r,y+.681*h],[.077*r,y+h]],5)
+    lathe(basalt(),x,z,[[r,y],[.825*r,y+.337*h],[.62*r,y+.473*h],[.361*r,y+.502*h],[.356*r,y+.681*h],[.104*r,y+.953*h],[0,y+h]],7)
   }
   function shrine(x,y,z,gesture,extra){
     const s=basalt()
@@ -49,15 +66,19 @@ export function build({mat}){
     pinnacle(x,y+2.019,z+.177,.357,.931)
     if(extra)pinnacle(x+1.39,y+1.354,z+.039,.202,.599)
   }
-  // Reliefs stand in recessed fields. The shallow lozenges and curls
-  // locate ornament without attempting to recreate narrative scenes.
+  // Floral sprays mark the carved surfaces in each recessed field.
+  // They do not reproduce scenes of the individual story cycles.
   function panel(x,y,z,w,h){
-    const stone=basalt()
+    const stone=basalt(),t=Math.min(w,h)
     rect(umber,x,y+h/2,z+.031,w-.044,h-.112)
     rect(stone,x,y+h/2,z+.062,w-.236,h-.282)
-    for(let k=-1;k<=1;k++){
-      const ux=x+k*w*.262,ry=h*.259,rx=w*.118
-      boss(k?warm:pale,[[ux-rx,y+h*.5],[ux,y+h*.5-ry],[ux+rx,y+h*.5],[ux,y+h*.5+ry]],z+.073,.106)
+    const variation=.87+.247*rnd()
+    for(let j=-2;j<=2;j++){
+      const u=j/2
+      leaf(j%2?grey:warm,x+u*.067*t,y+h*.183,z+.059,t*.262,t*(.648-.147*abs(u)),.13,u*1.143*variation,2,3)
+    }
+    for(const k of k2){
+      leaf(stone,x+k*w*.266,y+.723*h,z+.063,t*.183,.376*t,.129,k*2.817,2,3)
     }
     box(grey,x-w/2+.048,y+h/2,z+.068,.084,h,.223)
   }
@@ -185,17 +206,37 @@ export function build({mat}){
   // Lions stand at the start of the stairs and guard successive landings.
   function lion(x,y,z){
     const m=basalt()
+    const body=(stations,col=m)=>volume(col,stations.map(([a,b,c,d])=>[x,y+a,z+b,c,d]),12)
+    const ell=(m,u,v,d,a,b,c,n=9,j=4)=>orb(m,x+u,y+v,z+d,a,b,c,n,j)
     box(m,x,y+.1235,z,.963,.247,1.33)
-    orb(m,x,y+.684,z-.078,.417,.49,.562,8,5)
-    orb(m,x,y+1.074,z+.189,.301,.479,.256,8,5)
-    orb(m,x,y+1.528,z+.266,.343,.341,.394,9,5)
-    orb(grey,x,y+1.428,z+.497,.29,.187,.293,8,5)
-    orb(deep,x,y+1.376,z+.658,.229,.066,.154,8,4)
+    body([[.21,-.167,.234,.416],[.347,-.149,.424,.491],[.618,-.139,.384,.457],
+      [.889,-.051,.331,.447],[1.009,.009,.339,.347],[1.179,.109,.365,.311],[1.291,.142,.285,.243]])
+    body([[1.132,.211,.174,.257],[1.26,.247,.305,.334],[1.431,.216,.374,.396],
+      [1.563,.203,.341,.355],[1.727,.15,.263,.279],[1.825,.147,.141,.133],[1.846,.147,0,0]])
+    ell(m,0,1.222,.51,.239,.084,.191)
+    ell(deep,0,1.314,.508,.211,.079,.134)
+    ell(umber,0,1.489,.584,.121,.072,.088)
     for(const k of k2){
-      rod(m,[x+k*.194,y+.284,z+.381],[x+k*.193,y+.922,z+.248],.136,.161,6)
-      orb(m,x+k*.208,y+.329,z+.471,.185,.096,.226,6,4)
-      orb(m,x+k*.219,y+1.723,z+.197,.172,.19,.104,7,4)
-      orb(deep,x+k*.161,y+1.589,z+.584,.064,.063,.042,7,4)
+      ell(m,.298*k,.506,-.32,.176,.261,.327)
+      ell(m,.327*k,.299,-.167,.111,.095,.253)
+      volume(m,[[x+.229*k,y+.312,z+.389,.114,.112],[x+.231*k,y+.481,z+.387,.109,.102],
+        [x+.224*k,y+.828,z+.298,.131,.142],[x+.202*k,y+1.029,z+.177,.179,.177],
+        [x+.181*k,y+1.143,z+.152,.068,.121]])
+      ell(m,.239*k,.331,.437,.164,.109,.201)
+      for(let j=-1;j<2;j++)ell(grey,.235*k+.086*j,.291,.568,.054,.06,.087,7,3)
+      ell(m,.296*k,1.669,.182,.136,.15,.093)
+      ell(grey,.11*k,1.419,.574,.15,.09,.137)
+      ell(umber,.163*k,1.555,.492,.096,.09,.086)
+      ell(m,.162*k,1.557,.533,.073,.064,.067)
+      ell(brown,.163*k,1.553,.585,.024,.028,.019,6,3)
+      rod(pale,[x+k*.144,y+1.419,z+.662],[x+k*.138,y+1.258,z+.653],.032,.004,7)
+      ribbon(m,[[.025,1.518,.609],[.083,1.638,.554],[.191,1.672,.503],[.278,1.664,.403],
+        [.334,1.715,.284]].map(([a,b,c])=>[x+k*a,y+b,z+c,.047]),1.24,5)
+      scroll(warm,x+.266*k,y+1.414,z+.487,.114,k,.419)
+      for(let j=0;j<7;j++){
+        const t=j/6
+        leaf(m,x+k*(.281-.184*t),y+1.552-.368*t,z+.336+.093*t,.171,.327,.131,k*(1.669+1.142*t),6,6)
+      }
     }
   }
   function portal(){
@@ -211,16 +252,35 @@ export function build({mat}){
         box(basalt(),k*(1.684-.171*j),y,0,1.301+.118*j,.259,1.535)
       }
       pinnacle(k*2.141,3.226,0,.302,.934)
-      for(let j=0;j<6;j++)orb(warm,k*(1.864-.209*j),3.297+.184*j,.821,.238,.231,.194,6,4)
+      ribbon(brown,[[k*2.061,3.143,.724,.223],[k*1.839,3.314,.771,.223],
+        [k*1.402,3.635,.761,.207],[k*.74,4.14,.777,.223]],.556,5)
+      for(let j=0;j<6;j++){
+        const x=k*(1.861-.219*j),h=3.297+.17*j
+        scroll(warm,x,h,.884,.187,k,.331,15)
+        leaf(grey,x,h-.012,.893,.209,.343,.16,k*.318,6,6)
+        leaf(warm,x,h+.021,.879,.169,.259,.136,PI-k*.271,4,5)
+      }
+      for(let j=0;j<5;j++)leaf(grey,x,1.103,.823,.216,.742,.121,k*(j-2)*.334)
     }
-    // The lost lintels are represented by a stepped corbel arch with
-    // a broad brow, round eyes and carved curls over the passage.
+    // The projecting kala face on the lintel has an upper jaw only.
+    // Its curls continue down the two sides of the corbel arch.
     box(brown,0,4.294,0,2.782,.4,1.769)
     for(let j=0;j<4;j++)box(basalt(),0,4.623+j*.224,0,2.456-j*.433,.235,1.546-j*.192)
+    box(brown,0,3.83,.886,1.202,.557,.447,1.551,.402)
+    orb(grey,0,4.083,.87,.774,.484,.201)
+    orb(grey,0,3.911,1.133,.188,.228,.162)
     for(const k of k2){
-      orb(umber,k*.294,3.946,.892,.365,.278,.197,9,5)
-      orb(pale,k*.302,3.95,1.065,.161,.154,.093,9,5)
-      for(let j=0;j<5;j++)box(grey,k*(.065+j*.124),3.591+.093*j/5,.906,.109,.248,.213)
+      orb(umber,k*.324,4.012,1.028,.263,.209,.128)
+      orb(warm,k*.322,4.004,1.133,.177,.156,.104)
+      orb(brown,k*.311,4.019,1.214,.079,.076,.041)
+      orb(grey,k*.129,3.832,1.157,.177,.089,.153)
+      orb(umber,k*.153,3.823,1.286,.069,.036,.027,9,4)
+      ribbon(grey,[[.081,4.031],[.132,4.198],[.334,4.27],[.561,4.219],[.739,4.223],[.821,4.329]].map(([u,v])=>[u*k,v,1.124,.083]),1.47,6)
+      ribbon(warm,[[0,3.722],[.293,3.687],[.483,3.719],[.607,3.799],[.705,3.987]].map(([u,v])=>[u*k,v,1.077,.118]),1.181,6)
+      scroll(grey,k*.739,3.983,1.063,.206,k,.636,17)
+      for(let i=0;i<5;i++)leaf(grey,k*.235,4.183,.999,.244,.52,.177,k*(.038+i*.311),6,6)
+      for(let j=0;j<4;j++)orb(warm,k*(.059+j*.118),3.579+.037*j/4,1.113,.061,.103,.077,8,4)
+      rod(warm,[k*.504,3.726,1.118],[k*.449,3.443,1.119],.1,.016,9)
     }
     pinnacle(0,5.413,0,.421,1.132)
   }
@@ -248,32 +308,59 @@ export function build({mat}){
     }
     box(brown,0,20.809,29.451,3.4,1.052,3.306)
   })
-  // The lattice in each bell has open reveals. A seated figure can be
-  // seen through the holes, square above and lozenge-shaped below.
+  // Every opening has two arrises, jambs and an inside face. Matching
+  // the eight points on each perimeter keeps even the narrow stones at
+  // the tips of the lozenges intact. The joints return into the shell.
   function bell(square){
-    lathe(basalt(),0,0,[[1.886,0],[1.9,.114],[1.824,.269],[1.539,.388],[1.459,.411],[0,.411]],20)
-    seated(0,.394,0,5,true)
+    lathe(grey,0,0,[[1.886,0],[1.899,.061],[1.881,.127],[1.856,.143],
+      [1.828,.211],[1.739,.293],[1.595,.361],[1.492,.377],[1.47,.443],[0,.443]],40)
     const n=16
-    for(let row=0;row<4;row++){
-      const P=(i,t,v,d=0)=>{
-        const h=(row+v)/4
-        const r=1.464-.54*h-.301*h**3
-        return polar(tau*(i+t)/n,.41+1.766*h,r-d)
+    function course(a,b,y,h,r,s,count,col=basalt){
+      for(let i=0;i<count;i++){
+        const at=(t,y,r)=>polar(mix(a,b,(i+t)/count),y,r)
+        face(col(),at(0,y,r),at(.988,y,r),at(.988,h,s),at(0,h,s),i*.231,y)
       }
+    }
+    course(0,tau,.004,.128,1.911,1.911,40)
+    course(0,tau,.131,.231,1.893,1.857,40)
+    course(0,tau,.234,.324,1.853,1.768,40)
+    course(0,tau,.326,.374,1.766,1.555,40)
+    course(0,tau,.376,.453,1.511,1.482,40)
+    seated(0,.42,0,5,true)
+    const cell=[[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]]
+    const aperture=square?cell.map(([x,y],i)=>[x*(i%2?.546:.528),y*(i%2?.586:.564)]):
+      cell.map(([x,y],i)=>[x*(i%2?.83:.423),y*(i%2?.877:.443)])
+    for(let row=0;row<4;row++){
       for(let i=0;i<n;i++){
-        const corners=[[0,0],[1,0],[1,1],[0,1]]
-        const hole=square?[[.22,.196],[.78,.196],[.78,.804],[.22,.804]]:[[.5,.063],[.896,.5],[.5,.937],[.104,.5]]
-        const m=basalt()
-        for(let k=0;k<4;k++){
-          const j=(k+1)%4
-          face(m,P(i,...corners[k]),P(i,...corners[j]),P(i,...hole[j]),P(i,...hole[k]))
-          face(umber,P(i,...hole[k]),P(i,...hole[j]),P(i,...hole[j],.179),P(i,...hole[k],.179))
+        const m=basalt(),off=.014*rnd()-.002
+        const point=([x,y],scale,d,dim=1)=>{
+          const t=(row+.5+.5*y*scale)/4
+          const radius=1.467-.466*t-.186*t*t-.211*t**4
+          return [...polar(tau*(i+.5+.5*x*scale)/n,.439+1.754*t,radius+d),dim]
+        }
+        const ring=(path,s,d,k)=>path.map(p=>point(p,s,d,k))
+        const rings=[ring(cell,1,-.019,.537),ring(cell,.963,off,1),ring(aperture,1.087,off,1),
+          ring(aperture,1,off-.024,.922),ring(aperture,.961,-.192,.669),ring(cell,1,-.192,.756)]
+        for(let k=0;k<8;k++){
+          const j=(k+1)%8
+          for(let t=0;t<rings.length-1;t++){
+            const a=rings[t],b=rings[t+1]
+            face(t<3?m:t===3?brown:umber,a[k],a[j],b[j],b[k],.125*i,.337*row)
+          }
         }
       }
     }
-    lathe(grey,0,0,[[.632,2.174],[.581,2.244],[.442,2.326],[.452,2.401],[0,2.401]],16)
-    rod(warm,[0,2.351,0],[0,2.71,0],.302,.379,square?8:4,true)
-    lathe(basalt(),0,0,[[.316,2.699],[.277,2.821],[.248,2.881],[.169,3.22],[.098,3.661],[0,3.7]],12)
+    lathe(grey,0,0,[[.405,2.171],[.612,2.179],[.621,2.207],[.593,2.264],
+      [.523,2.305],[.453,2.327],[.427,2.359],[.434,2.384],[.421,2.413],[0,2.413]],32)
+    course(0,tau,2.196,2.266,.638,.601,24)
+    course(0,tau,2.268,2.324,.601,.462,24)
+    const cap=(m,y,h,a,b)=>rod(m,[0,y,0],[0,h,0],a,b,square?8:4,true)
+    cap(warm,2.379,2.448,.304,.314)
+    cap(basalt(),2.444,2.643,.307,.367)
+    cap(grey,2.64,2.683,.375,.391)
+    cap(warm,2.681,2.72,.388,.385)
+    lathe(basalt(),0,0,[[.333,2.705],[.337,2.761,grey],[.301,2.787],[.292,2.841],[.265,2.884,basalt()],
+      [.239,2.988],[.188,3.187,grey],[.155,3.355],[.108,3.642],[.104,3.672],[.076,3.696],[0,3.7]],20)
   }
   const rings=[[28.459,23.953,32],[21.463,18.03,24],[15.563,12.112,16]]
   let y=21.335
@@ -299,7 +386,10 @@ export function build({mat}){
     around(n,()=>local(0,0,y,c,()=>bell(j===2)),PI/n)
   }
   lathe(warm,0,0,[[6.203,y],[6.186,y+.255],[5.274,y+.417],[5.058,y+.503],[4.994,y+.978],[4.827,y+1.163],[0,y+1.163]],112)
-  around(64,()=>boss(pale,[[-.244,y+.811],[-.159,y+.594],[0,y+.517],[.174,y+.598],[.245,y+.811],[0,y+1.067]],4.987,.118))
+  around(64,()=>{
+    leaf(basalt(),0,y+.492,4.973,.492,.659,.201,0,8,8)
+    for(const k of k2)leaf(grey,k*.207,y+.549,4.975,.213,.416,.107,k*.153,6,6)
+  })
   const radius=t=>4.779-.852*t-2.361*t**2.468
   let rows=23
   for(let j=0;j<rows;j++){

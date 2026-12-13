@@ -162,17 +162,20 @@ export async function woodland(scene,site,res,height,small,setting){
  }
  // Seed stands unevenly across the terrain. Leave space for the plaza,
  // historic structures and sight lines. Each species has a different habit.
- const radius=jp?131:it?424:site.horizon*2.16
- const count=jp?86:mex?172:it?174:111
+ const prairie=id==='cahokia'
+ const radius=prairie?920:jp?131:it?424:site.horizon*2.16
+ const count=prairie?189:jp?86:mex?172:it?174:111
  for(let i=0;i<count;i++){
    const cx=(rand()*2-1)*radius,cz=(rand()*2-1)*radius
-   const span=(jp?7:13)+rand()*(jp?16:33)
+   const span=prairie?22+rand()*74:(jp?7:13)+rand()*(jp?16:33)
    const species=jp?(rand()<.42?2:0):it?(rand()<.38?3:0):rand()<.42?1:0
-   const trees=(small?.65:1)*(jp?18:mex?19:9)
+   const trees=(small?.65:1)*(prairie?13:jp?18:mex?19:9)
    for(let j=0;j<trees;j++){
      const a=rand()*2*PI,d=span*Math.sqrt(rand())
      const x=cx+d*sin(a),z=cz+d*cos(a),distance=Math.hypot(x,z)
-     if(jp){
+     if(prairie){
+       if(Math.max(Math.abs(x),Math.abs(z))<165||x> -380&&x<295&&z> -84&&z<600||height(x,z)>.35)continue
+     }else if(jp){
        if(z<0&&Math.abs(x)<9&&distance<22||lakebank(x,z)>-1.45||distance<15||z>0&&z<38&&Math.abs(x)<17)continue
      }else if(id==='tonga'){
        if(distance<15||z< -66)continue
@@ -181,9 +184,9 @@ export async function woodland(scene,site,res,height,small,setting){
      }else if(it){
        if(distance<81)continue
      }else if(x>-85&&x<90&&z>-52&&z<118||distance<73)continue
-     const far=distance>(jp?43:mex?162:162)
+     const far=distance>(prairie?235:jp?43:mex?162:162)
      if(far&&rand()<.25)continue
-     const h=(jp?12:mex?17:it?14:15)*(.29+rand()*.75)
+     const h=(prairie?21:jp?12:mex?17:it?14:15)*(.29+rand()*.75)
      treeAt(x,z,h,species,far)
    }
  }
@@ -226,7 +229,7 @@ export async function woodland(scene,site,res,height,small,setting){
       }
       b.setColorAt(j,new T.Color().setRGB(.74+rand()*.51,.8+rand()*.31,.76+rand()*.45).multiplyScalar(.57+.73*rand()))
     })
-    a.castShadow=b.castShadow=jp&&i<4
+    a.castShadow=b.castShadow=(jp||prairie)&&i<4
     scene.add(a,b)
  }
  setting?.leaves(new Float32Array(patches))

@@ -278,5 +278,6 @@ export function contact(person,own){
  const shadow=new T.Mesh(own(new T.PlaneGeometry(1.08,1.04)),m)
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.002
  shadow.raycast=()=>{}
+ shadow.userData.passThrough=true
  person.add(shadow)
 }

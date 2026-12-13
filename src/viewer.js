@@ -1,3 +1,4 @@
+import {sightline,magnify} from './sightline.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {forget} from './assets.js'
@@ -90,7 +91,7 @@ function assemble(downloads,site,signal){
      scene.add(main)
      if(court)scene.add(court)
      scene.add(person)
-     return {main,person,context}
+     return {main,person,context,court}
    })
  return {scene,res,loaded}
 }
@@ -117,15 +118,15 @@ export async function createViewer(canvas,site,config,signal,report){
  const rig=camera.clone()
  const orbit=new OrbitControls(rig,canvas)
  orbit.screenSpacePanning=true
- orbit.rotateSpeed=.85;orbit.zoomSpeed=2.85;orbit.zoomToCursor=true
- // Keep a pinch at finger scale while allowing a mouse wheel to make
- // a useful change per detent. Do not amplify two-finger movement.
- canvas.addEventListener('pointerdown',event=>{
-   orbit.zoomSpeed=event.pointerType==='touch'?1.13:2.85
- },{signal,capture:true})
- canvas.addEventListener('wheel',()=>{orbit.zoomSpeed=2.85},{signal,capture:true,passive:true})
+ orbit.rotateSpeed=.85
+ orbit.enableZoom=false
+ orbit.zoomToCursor=false
+ const probes=sightline()
+ const surface=['cahokia','borobudur','gyantse','angkor','sanchi','gao','strasbourg','thanjavur','moscow','istanbul','uxmal'].includes(site.id)
+ let dollying=false,detail=false,usingPreset=false,anchor
+ const subjects=()=>[main,person,court,context?.summit,context?.neighbours,...(setting?.objects()??[])]
  orbit.maxPolarAngle=Math.PI*.82
- orbit.minDistance=.52
+ orbit.minDistance=.2
  orbit.maxDistance=site.horizon*1.78
  orbit.panSpeed=1.12
  orbit.enableDamping=false
@@ -145,8 +146,8 @@ export async function createViewer(canvas,site,config,signal,report){
  source.target.position.set(0,site.height*.43,0)
  const hemi=new T.HemisphereLight(0xc9e6ff,0xe5bd9c,1.18)
  scene.add(source,source.target,hemi)
- let main,person,setting,context,raf=0,alive=true,ready=false,preset='home'
- const tape=ruler(canvas,camera,signal,()=>[main,...(person.visible?[person]:[])])
+ let main,person,court,setting,context,raf=0,alive=true,ready=false,preset='home'
+ const tape=ruler(canvas,camera,signal,()=>[main,...(context?.summit?.visible?[context.summit]:[]),...(person.visible?[person]:[])])
  let floor,w=1,h=1
  const stopMotion=navigationKeys(canvas,rig,orbit,site,signal,nudge,shift,()=>{preset=null})
  // Only continuous camera input counts towards the frame budget. Ignore
@@ -183,10 +184,10 @@ export async function createViewer(canvas,site,config,signal,report){
    const dt=t-lastInput
    previous.copy(camera.matrixWorldInverse)
    lastInput=t
-   if(dt>130||dt<1){movingFrames=misses=0;return}
+   if(dt>440||dt<1){movingFrames=misses=0;return}
    if(dt>26)misses++
-   if(++movingFrames===28){
-      if(misses>=13&&resolution>.59){
+   if(++movingFrames===28||dt>95&&movingFrames>=10&&misses===movingFrames){
+      if(misses>=movingFrames*.46&&resolution>.59){
          resolution=Math.max(.57,resolution*.78)
          sizePending=true
       }
@@ -197,7 +198,7 @@ export async function createViewer(canvas,site,config,signal,report){
    raf=0
    if(!alive||!ready)return
    const d=camera.position.distanceTo(orbit.target)
-   camera.near=Math.min(.46,Math.max(.035,d*.00125))
+   camera.near=Math.min(.23,Math.max(.022,d*.00072))
    // The haze must meet the sky before the outer edge of the ground.
    scene.fog.near=Math.max(0,camera.position.length()*.88-site.height*.24)
    scene.fog.far=scene.fog.near+(site.id==='kyoto'?550:site.id==='pisa'?337:site.horizon*3.24)
@@ -214,6 +215,12 @@ export async function createViewer(canvas,site,config,signal,report){
  }
  function reposition(fit=true){
    if(!preset)return
+   if(context?.summit&&context.summit.visible!==(preset==='early')){
+     context.summit.visible=preset==='early'
+     // The scale figure is dressed for 1500.
+     person.visible=config.show&&!context.summit.visible
+     changedShadow()
+   }
    const studies={chichen:[[-29,96,69],[0,12,0]],pisa:[[62,90,36],[1,27,0]],
      delhi:[[-69,126,54],[0,38,0]],giza:[[-161,385,239],[0,42,0]]}
    const [x,y,z,yaw]=site.figure
@@ -221,6 +228,7 @@ export async function createViewer(canvas,site,config,signal,report){
    const range=site.id==='kyoto'?3.82:3.02
    const figure=[[x+Math.sin(angle)*range,y+(site.id==='kyoto'?1.49:1.12),z+Math.cos(angle)*range],[x,y+.86,z]]
    const [eye,target]=preset==='figure'?figure:preset==='aerial'&&!setting&&studies[site.id]||site[preset]
+   detail=false;anchor=null;usingPreset=true
    orbit.target.fromArray(target)
    const rel=new T.Vector3().fromArray(eye).sub(orbit.target)
    let factor=1
@@ -229,12 +237,16 @@ export async function createViewer(canvas,site,config,signal,report){
    }else if(fit&&preset==='aerial'){
       factor=Math.min(2.29,Math.max(1,1.58/camera.aspect))
       rel.y*=factor
+   }else if(fit&&preset==='early'){
+      factor=Math.min(2.96,Math.max(1,1.36/camera.aspect))
+      rel.y*=Math.sqrt(factor)
    }else if(fit&&preset==='close'&&site.id!=='lalibela'&&camera.aspect<.9)factor=Math.min(1.63,.9/camera.aspect)
    rel.x*=factor;rel.z*=factor
    orbit.maxDistance=Math.max(orbit.maxDistance,rel.length())
    rig.position.copy(orbit.target).add(rel)
    orbit.update()
    constrain()
+   usingPreset=false
    invalidate()
  }
  let sizePending=true
@@ -258,11 +270,24 @@ export async function createViewer(canvas,site,config,signal,report){
  // The camera can still rise above the terraces and look straight down.
  function constrain(flight=false,prior){
    const eye=camera.position
+   const start=prior??eye.clone()
+   const precise=surface||dollying||detail
    if(flight!==true)eye.copy(rig.position)
    if(flight===true){
      const limit=Math.max(reach,orbit.maxDistance+orbit.target.length())+site.width*.26
      if(eye.length()>limit)eye.setLength(limit)
    }
+   if(precise){
+     const before=eye.clone()
+     if(ready&&!usingPreset)probes.stop(subjects(),start,eye)
+     const base=(floor?.(eye.x,eye.z)??0)+.49
+     if(eye.y<base&&eye.y<start.y&&start.y>=base)eye.lerp(start,(base-eye.y)/(start.y-eye.y))
+     eye.y=Math.max(eye.y,base)
+     if(flight===true)return
+     // If a move is clipped, keep the old bearing. Never project an eye
+     // inside a terrace out to the closest side of its bounding box.
+     if(!usingPreset)orbit.target.add(eye.clone().sub(before))
+   }else{
    const y=Math.max(.65,eye.y)
    const radiusBySite={
      giza:Math.max(0,(115.3-y*.775)+2),
@@ -290,15 +315,6 @@ export async function createViewer(canvas,site,config,signal,report){
      }else if(y<20.91&&h<21.18/Math.cos(local)){
        const dist=(dz>0&&Math.abs(dx)<4.5?22.3:21.18)/Math.cos(local)
        eye.x=dist*Math.sin(angle);eye.z=dist*Math.cos(angle)
-     }
-   }else if(id==='gyantse'&&y>16.64||id==='borobudur'&&y>28.19||id==='angkor'&&y>46.1){
-     const cylinder=id==='angkor'?11.2:id==='gyantse'?11.31:7.25
-     const centre=id==='angkor'?-15:0
-     dz-=centre
-     if(y<site.height+.5&&Math.hypot(dx,dz)<cylinder){
-       const theta=Math.atan2(dx,dz)
-       eye.x=Math.sin(theta)*cylinder
-       eye.z=centre+Math.cos(theta)*cylinder
      }
    }else if(site.bounds&&y<site.height+.36){
      const [rx,rz]=id==='uxmal'&&y>7.5?[49.5,6.95]:
@@ -334,15 +350,16 @@ export async function createViewer(canvas,site,config,signal,report){
    }
    wallClearance(eye,prior,id)
    if(flight===true)return
+   }
    // Stop orbit and zoom at contact. Only the roof clearance is temporary.
    rig.position.copy(eye)
-   if(setting){
+   if(setting&&!dollying){
      eye.y=setting.nav.above(eye.x,eye.z,eye.y)
      // When circling the bell tower, see over the cathedral rather than
      // looking straight at the back of a roof. Keep the intended orbit
      // untouched. A deliberate focus on the cathedral uses its own target.
      const t=orbit.target
-     if(id==='pisa'&&Math.hypot(t.x,t.z)<12){
+     if(site.id==='pisa'&&Math.hypot(t.x,t.z)<12){
        const distance=Math.hypot(t.x-eye.x,t.z-eye.z)
        const aimY=Math.min(t.y,19)
        const n=Math.ceil(distance/6)
@@ -359,33 +376,83 @@ export async function createViewer(canvas,site,config,signal,report){
        eye.y=lift
      }
    }
+   if(!precise){
    orbit.target.y=T.MathUtils.clamp(orbit.target.y,-.1,site.height+1)
    const k=Math.max(site.width*.62,reach*.68)
    orbit.target.x=T.MathUtils.clamp(orbit.target.x,-k,k)
    orbit.target.z=T.MathUtils.clamp(orbit.target.z,-k,k)
+   }
    camera.lookAt(orbit.target)
    invalidate()
  }
  orbit.addEventListener('change',constrain)
- orbit.addEventListener('start',()=>{preset=null})
- canvas.addEventListener('dblclick',e=>{
-   if(!main||tape.active)return
-   const box=canvas.getBoundingClientRect(), ray=new T.Raycaster()
-   ray.setFromCamera(new T.Vector2((e.clientX-box.left)/box.width*2-1,1-2*(e.clientY-box.top)/box.height),camera)
-   const hit=ray.intersectObjects([main,...(person.visible?[person]:[]),...(setting?.objects()??[])],true)[0]
-   if(hit){
-     preset=null
-     orbit.target.copy(hit.point)
-     rig.position.copy(camera.position).lerp(hit.point,.41)
-     orbit.update()
+ orbit.addEventListener('start',()=>{preset=null;anchor=null})
+ function pick(x,y){
+   const ray=new T.Raycaster()
+   camera.updateMatrixWorld()
+   ray.setFromCamera(new T.Vector2(x,y),camera)
+   return ray.ray
+ }
+ function zoom(factor,x=0,y=0){
+   if(!ready)return
+   preset=null
+   const ray=pick(x,y)
+   const t=performance.now()
+   const reuse=anchor&&Math.hypot(x-anchor.x,y-anchor.y)<.015&&t-anchor.t<450
+   let focus=reuse?anchor.distance:probes.nearest(subjects(),camera.position,ray.direction)
+   if(!isFinite(focus)){
+      const ground=ray.direction.y<-.025?-camera.position.y/ray.direction.y:Infinity
+      focus=Math.min(ground,camera.position.distanceTo(orbit.target))
    }
+   const before=camera.position.clone()
+   const distance=magnify(camera,orbit,rig,ray,focus,factor,orbit.maxDistance)
+   detail=dollying=true
+   try{orbit.update();constrain()}finally{dollying=false}
+   const effective=focus-camera.position.clone().sub(before).dot(ray.direction)
+   anchor={x,y,t,distance:Math.max(.2,Number.isFinite(effective)?effective:distance)}
+ }
+ canvas.addEventListener('wheel',e=>{
+   if(!ready||e.metaKey)return
+   e.preventDefault()
+   const box=canvas.getBoundingClientRect()
+   const amount=e.deltaY*(e.deltaMode===1?17:e.deltaMode===2?box.height:1)
+   const step=T.MathUtils.clamp(amount*(e.ctrlKey?.009:.00235),-.42,.42)
+   zoom(Math.exp(step),(e.clientX-box.left)/box.width*2-1,1-2*(e.clientY-box.top)/box.height)
+ },{signal,passive:false})
+ const fingers=new Map()
+ let spread=0
+ const touch=e=>{
+   if(e.pointerType!=='touch')return
+   if(e.type==='pointerdown'||e.type==='pointermove'&&fingers.has(e.pointerId))fingers.set(e.pointerId,[e.clientX,e.clientY])
+   else fingers.delete(e.pointerId)
+   if(fingers.size!==2){spread=0;return}
+   const [[x,y],[u,v]]=fingers.values()
+   const now=Math.hypot(x-u,y-v)
+   if(spread>12&&now>12){
+      const box=canvas.getBoundingClientRect()
+      zoom(T.MathUtils.clamp(spread/now,.72,1.39),(x+u-2*box.left)/box.width-1,1-(y+v-2*box.top)/box.height)
+   }
+   spread=now
+ }
+ for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])canvas.addEventListener(type,touch,{signal,capture:true})
+ canvas.addEventListener('dblclick',e=>{
+   if(!ready||tape.active)return
+   const box=canvas.getBoundingClientRect()
+   const ray=pick((e.clientX-box.left)/box.width*2-1,1-2*(e.clientY-box.top)/box.height)
+   const d=probes.nearest(subjects(),camera.position,ray.direction)
+   if(!isFinite(d)||d<.42)return
+   preset=null;anchor=null
+   ray.at(d,orbit.target)
+   rig.position.copy(camera.position).lerp(orbit.target,.43)
+   detail=dollying=true
+   try{orbit.update()}finally{dollying=false}
  },{signal})
  function nudge(type){
    preset=null
+   if(type==='in'||type==='out'){zoom(type==='in'?.79:1/.79);return}
+   anchor=null
    const vector=rig.position.clone().sub(orbit.target)
    const spherical=new T.Spherical().setFromVector3(vector)
-   if(type==='in')spherical.radius*=.79
-   if(type==='out')spherical.radius/=.79
    if(type==='left')spherical.theta-=.205
    if(type==='right')spherical.theta+=.205
    if(type==='up')spherical.phi=Math.max(.04,spherical.phi-.105)
@@ -394,7 +461,8 @@ export async function createViewer(canvas,site,config,signal,report){
    orbit.update()
  }
  function shift(delta,approach){
-   const start=camera.position.clone(),steps=Math.ceil(delta.length()/.24)
+   anchor=null
+   const start=camera.position.clone(),steps=surface||detail?1:Math.ceil(delta.length()/.24)
    if(!steps)return
    delta.divideScalar(steps)
    for(let i=0;i<steps;i++){
@@ -426,7 +494,7 @@ export async function createViewer(canvas,site,config,signal,report){
    const bearing={
      pisa:3,lalibela:99,jerusalem:31,tonga:-79,kyoto:18,delhi:-77,
      trowulan:34,uxmal:24,raqchi:-24,wudang:28,samarkand:33,nanmadol:-78,
-     thanjavur:14,gao:24,gyantse:34,moscow:39,istanbul:16,borobudur:34,
+     thanjavur:-40,gao:-18,gyantse:34,moscow:39,istanbul:16,borobudur:9,
      angkor:34,strasbourg:-27
    }[site.id]
    const [x,y,z]=site.light
@@ -460,14 +528,14 @@ export async function createViewer(canvas,site,config,signal,report){
    resize()
    const [objects]=await Promise.all([loaded,skies()])
    if(!alive)return
-   ;({main,person,context}=objects)
+   ;({main,person,context,court}=objects)
    setting=context.setting
    floor=context.terrainHeight
    if(site.terrain){
       const points=main.children[0].geometry.attributes.position,grid=new Float32Array(291*291)
       for(let i=0;i<points.count;i++)grid[Math.round(points.getX(i))+145+(Math.round(points.getZ(i))+145)*291]=points.getY(i)
       floor=(x,z)=>{
-        if(Math.max(Math.abs(x),Math.abs(z))>=144)return 0
+        if(Math.max(Math.abs(x),Math.abs(z))>=144)return context.outerHeight?.(x,z)??0
         const a=Math.floor(x),b=Math.floor(z),i=a+145+(b+145)*291,u=x-a,v=z-b
         return (1-v)*((1-u)*grid[i]+u*grid[i+1])+v*((1-u)*grid[i+291]+u*grid[i+292])
       }

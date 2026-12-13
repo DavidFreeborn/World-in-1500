@@ -1,15 +1,18 @@
 // Angkor Wat. The west entrance is local +z. Gallery axes are offset
 // along the approach. See Glaize pp. 62–65 and Nafilyan's sections.
-import {atelier,PI,sin,abs,mix,round} from './carving.js'
+import {atelier,PI,sin,cos,abs,mix,round} from './carving.js'
+
+import {relief} from './stonework.js'
 
 export function build({mat}){
-  const {material,rnd,face,box,rect,rod,orb,lathe,local,around,boss,flower,finish}=atelier(mat,1123)
+  const shop=atelier(mat,1123),{leaf,scroll,ribbon,volume}=relief(shop)
+  const {material,rnd,face,box,rect,rod,orb,lathe,local,around,flower,finish,grid}=shop
   const sandstone=material('stone',2.612)
-  const recess=sandstone(0x393733),dark=sandstone(0x61594b),earth=sandstone(0x78654c)
-  const soot=sandstone(0x504c40),dull=sandstone(0x86775c),tan=sandstone(0xa6997c)
-  const honey=sandstone(0xc3af85),cream=sandstone(0xb0a186),grey=sandstone(0x928c78)
+  const recess=sandstone(0x393733),dark=sandstone(0x61594b),earth=sandstone(0x766d5d)
+  const soot=sandstone(0x49483e),dull=sandstone(0x817869),tan=sandstone(0x9d9481)
+  const honey=sandstone(0xb6a584),cream=sandstone(0xaba38e),grey=sandstone(0x918c7c)
   const oldWood=material('wood',2.4)(0x483128)
-  const shade=(r=1)=>sandstone([0x9e9075,0x827c6c,0x93836a,0x988e78,0xac9878,0x9b8564][Math.floor(6*rnd())],r*(.85+.23*rnd()))
+  const shade=(r=1)=>sandstone([0x978d74,0x807c71,0x8e8673,0x939081,0xa89b84,0x938669][Math.floor(6*rnd())],r*(.85+.23*rnd()))
   const both=[-1,1],front=3.73,middle=9.77,top=21
   const Z=-15
   function blocks(w,h,z,x,y,dx=1.884,dy=.608){
@@ -79,7 +82,7 @@ export function build({mat}){
       for(const k of both)rect(cream,x+k*r*.621,h*.511,z+.877*r,.046,.526*h)
       for(const q of [.287,.736]){
         const y=h*q
-        boss(tan,[[x-r*.496,y],[x,y-r*.714],[x+r*.496,y],[x,y+r*.714]],z+.871*r,r*.11)
+        leaf(tan,x,y-r*.769,z+.863*r,.919*r,1.483*r,.193*r,0,4,3)
       }
     }
   }
@@ -140,7 +143,7 @@ export function build({mat}){
   }
   // A gallery runs along local x. Modes distinguish the open outer
   // aisle, the enclosed second gallery and the galleries at the summit.
-  function gallery(len,type,rich=false){
+  function gallery(len,type,rich=false,cut=true){
     const outer=type===0,enclosed=type===1,upper=type===2,cloister=type===3
     const h=outer?4.127:cloister?4.53:3.94
     const w=outer?3.284:upper?2.824:cloister?3.9:3.36
@@ -152,12 +155,16 @@ export function build({mat}){
     for(let j=0;j<fields;j++){
       const x=-len/2+d*(j+.5)
       if(outer){
-        // Recessed fields mark the relief band. Geometric ornament
-        // takes the place of the narrative carving.
-        rect(earth,x,h*.492,-w*.5+.223,d-.088,2.285)
-        for(let k=-1;k<=1;k++){
-          const X=x+k*d*.276,Y=1.803+(j%2)*.15
-          boss(tan,[[X-.359,Y],[X,Y-.631],[X+.359,Y],[X,Y+.622]],-w*.5+.239,.103)
+        // Indicate the carved fields with scrolling ornament. At the
+        // northeast corner the two late stretches are left in reserve.
+        const z=-w*.5+.224,Y=1.939
+        rect(earth,x,Y,z,d-.04,2.057)
+        if(cut){
+          for(const k of both){
+            scroll(shade(1.092),x+k*d*.214,Y,z+.027,d*.187,k,.723,9)
+            for(let i=0;i<3;i++)leaf(grey,x+k*d*.197,Y-.429,z+.016,.254,.626,.093,k*(.342+i*.666),2,4)
+          }
+          leaf(tan,x,Y-.727,z+.037,.421,1.367,.093,0,4,4)
         }
       }
       if(!cloister){
@@ -173,6 +180,19 @@ export function build({mat}){
         }
       }
     }
+    // The orange layer survives in protected parts of the cruciform
+    // gallery. Limit the indication to petals beneath that inner vault.
+    if(cloister&&len>20){
+      const pigment=sandstone(0xae693b)
+      for(const k of both)local(k>0?0:PI,0,0,0,()=>{
+        for(let i=0;i<fields*3;i++){
+          const u=len*((i+.5)/(fields*3)-.5)
+          const z=-w/2+.37
+          box(dull,u,h-.103,z,d/3,.236,.176)
+          for(let j=0;j<5;j++)leaf(rnd()<.52?pigment:tan,u,h-.126,z+.087,.068,.11,.033,j*PI*.4,2,3)
+        }
+      })
+    }
     box(earth,0,h+.081,0,len,.342,w+.824)
     box(tan,0,h+.349,0,len,.241,w+1.176)
     for(const k of both)box(honey,0,h+.26,k*(w*.5+.574),len,.092,.203)
@@ -184,31 +204,45 @@ export function build({mat}){
   }
   // The ridged, curling border of a pediment projects in front of its
   // relief field. Small pointed antefixes follow both sloping edges.
-  function pediment(w,y,z,h,rich){
-    const P=(k,t,d)=>[k*w*.5*(1-t**1.44)*(1-.232*t),y+h*(t-.118*sin(t*PI*1.864)),z+d]
-    const n=rich?12:7
-    for(const k of both)for(let j=0;j<n;j++){
-      const a=(j+(k<0?1:0))/n,b=(j+(k>0?1:0))/n
-      const p=P(k,a,0),q=P(k,b,0)
-      face(shade(),p,q,[0,y,z])
-      const rim=(point,t,d)=>[point[0]*(1+t),point[1]+h*t,point[2]+d]
-      face(cream,p,rim(p,.085,.101),rim(q,.085,.101),q)
-      face(earth,rim(p,.085,.101),rim(p,.113,.055),rim(q,.113,.055),rim(q,.085,.101))
-      const [x,v]=P(k,(j+.5)/n,0)
-      if(j%2===0)boss(tan,[[x-.144,v+.063],[x+.138,v+.091],[x+k*.196,v+h*.244]],z+.083,.136)
-    }
-    box(honey,0,y-.124,z-.101,w+.483,.272,.588)
-    if(rich){
-      flower(tan,0,y+h*.414,z+.061,h*.289,10)
-      for(const k of both){
-        const x=w*.247*k
-        flower(cream,x,y+h*.219,z+.057,h*.143,6)
-        for(let j=0;j<6;j++){
-          const u=j/6
-          boss(honey,[[x-.114,y+h*.27],[x+.089,y+h*.26],[x+k*w*.193*u,y+h*(.219+.152*sin(u*PI))]],z+.103,.066)
+  function pediment(w,y,z,h,rich,spire=false){
+    const n=rich?16:8
+    const P=(k,t,d)=>[k*w*.5*(1-t**1.424)*(1-.226*t),y+h*(t-.107*sin(t*PI*1.824)),z+d]
+    const base=spire?.023*h:.119
+    for(const k of both){
+      const crest=[]
+      for(let j=0;j<n;j++){
+        const a=(j+(k<0?1:0))/n,b=(j+(k>0?1:0))/n
+        const p=P(k,a,0),q=P(k,b,0)
+        face(tan,p,q,[0,y,z])
+        const back=p=>[p[0],p[1],p[2]-.167*w]
+        face(dull,q,p,back(p),back(q))
+        const t=j/n,[x,v]=P(k,t,0)
+        crest.push([x,v,z,h*(.082-.039*t)])
+        if(j%2===0){
+          leaf(grey,x,v,z+base*.07,h*.139,h*(.219-.08*t),base*.99,k*(.951-.786*t),rich?4:2,rich?4:3,k*.053*h)
         }
       }
+      crest.push([0,y+1.06*h,z,h*.025])
+      ribbon(dull,crest,1.041,rich?6:3)
+      ribbon(cream,crest.map(([x,y,z,r])=>[x,y,z+.81*r,r*.401]),1.218,3)
+      scroll(tan,k*w*.474,y+h*.083,z+h*.066,h*.115,k,.169,rich?12:6)
+      if(rich){
+        for(let j=0;j<4;j++){
+          const t=j/4
+          const x=w*(.163+.073*t)*k
+          leaf(cream,x,y+.137*h,z+.022,h*.137,h*.369,.128,k*(.28+t*1.7))
+        }
+        scroll(cream,k*.229*w,y+.283*h,z+.041,.133*h,k,-.811)
+      }
     }
+    const b=spire?h*.107:.272
+    box(dull,0,y-b*.511,z-.073*w,w*1.096,b,w*.258)
+    box(tan,0,y-b*.111,z-.071*w,w*1.119,b*.319,w*.261)
+    if(rich){
+      for(let j=0;j<9;j++)leaf(grey,0,y+h*.433,z+.011,h*.171,h*.307,.166,j*2*PI/9)
+      orb(tan,0,y+h*.433,z+.046,h*.083,h*.078,.121,9,4)
+      for(let k=-4;k<=4;k++)leaf(cream,k*w*.107,y-.168*b,z+.052*w,.098*w,b*.847,.048,PI,4,3)
+    }else flower(grey,0,y+h*.414,z+.003,h*.273,7)
   }
   function doorway(w,h,z,rich){
     rect(recess,0,h*.5,z,w,h)
@@ -283,9 +317,9 @@ export function build({mat}){
         const rich=(!side&&type===0)||type===2
         for(const k of both){
           const run=length-3.049-gap
-          local(0,k*(gap+run*.5),height,z,()=>gallery(run,type,rich))
+          local(0,k*(gap+run*.5),height,z,()=>gallery(run,type,rich,!(side===2&&k>0||side===3&&k<0)))
           if(major){
-            local(0,k*9.235,height,z,()=>gallery(10.17,type,rich))
+            local(0,k*9.235,height,z,()=>gallery(10.17,type,rich,!(side===2&&k>0)))
             local(0,k*16.319,height,z,()=>pavilion(5.387,4.71,false,rich))
             if(!(type===1&&side===0))local(0,k*16.319,0,end-1.104,()=>stair(3.792,height,1.092+height*1.074,round(height/.197)))
           }
@@ -327,7 +361,7 @@ export function build({mat}){
         }
         box(dull,0,base*.454,scale+1.02,w*.445,base*.921,3.46)
         doorway(w*.278,base*.626,scale+2.779,true)
-        pediment(w*.466,base*.668,scale+3.034,base*.373,true)
+        pediment(w*.466,base*.668,scale+3.034,base*.373,!small)
         if(!small){
           for(const k of both)pillar(k*scale*.434,scale+3.948,base*.656,.448,true)
           local(PI*.5,0,0,scale+2.593,()=>roof(4.035,scale*1.133,base*.656,base*.227,false,true))
@@ -346,51 +380,158 @@ export function build({mat}){
           }
         })
       }
-      const core=[.892,.867,.793,.708,.617,.485,.337,.162]
+      const central=x===0
+      const core=[.892,.838,.767,.671,.564,.463,.336,.161]
       const levels=[.227,.377,.517,.643,.746,.832,.911,.971]
+      // At each return of the tower, the small shrine projects forward
+      // from its own base. The central rib splits near the foot, where
+      // carved leaves wrap around the sides of the stone.
+      function antefix(r,s,a,h,upper,phase,dx){
+        const finish=shade(.978+rnd()*.168),wide=upper?.218:.166
+        const V=central?18:small?7:8,U=central?20:8
+        const extent=upper?1.156:.923
+        const f=upper?.294:.238
+        // Section from the squared foot through the hollow waist,
+        // rolled shoulders and tapering point, aligned to a redent.
+        const station=t=>{
+          const k=Math.min(1,t*extent)
+          const flare=sin(PI*t)**.642
+          const crown=sin(PI*Math.min(1,1.462*t))**2
+          const L=(.813+.311*flare-.514*t)*(1-t**2.06)**.711
+          const cx=mix(r,s,k)*dx
+          const cy=a+h*(.101+t*extent)
+          const cz=mix(r,s,k)*(1.194+.082*t)-r*.134*t
+          return [cx,cy,cz,r*wide*L,r*(f*L+.014*crown)]
+        }
+        const point=(v,t)=>{
+          const [x,y,z,rx,rz]=station(t)
+          const facet=.967+.063*cos(v*4+phase)+.032*cos(v*8)
+          const roll=.862+.138*sin(PI*t)**.58
+          return [x+sin(v)*rx*facet,y,z+cos(v)*rz*roll*facet,.901+.096*cos(8*v)-.114*cos(12*PI*t)]
+        }
+        grid(finish,U,V,(u,t)=>point(u*PI*2,t),1.55*r,h*extent,dx*r,a)
+        // The projecting base carries the full width of the return.
+        // A closed underside matters when the tower is seen from below.
+        const rr=r*(upper?.184:.17),zz=r*1.189,depth=r*(upper?.228:.201)
+        grid(dull,10,1,(u,t)=>[r*dx+sin(u*PI*2)*rr*t,a+.104*h,zz+depth*cos(u*PI*2)*t],rr*6,depth)
+        grid(finish,10,1,(u,t)=>[r*dx+sin(u*PI*2)*rr*(1-.231*t),a+h*(.103+.125*t),zz+depth*cos(u*PI*2)*(1-.127*t)],rr*6,.13*h)
+        if(central){
+          for(const k of both){
+            const pts=[]
+            for(let i=0;i<=7;i++){
+              const t=i/7,[x,y,z]=point(k*(1.833-t*.683),.126+.698*t)
+              pts.push([x,y,z-.009*r,r*(.044+.023*sin(PI*t)-.034*t)])
+            }
+            ribbon(grey,pts,1.35,4)
+            for(let j=0;j<4;j++){
+              const [x,y,z]=point(k*.913,.109+j*.146)
+              leaf(finish,x,y,z-.023*r,.103*r,.223*h,.052*r,k*.327,4,5)
+            }
+          }
+        }
+        // A second curved surface forms a projecting cusped border.
+        // Its relief wraps the bud. The tips point back up the spire.
+        for(const sign of both){
+          const line=(u,t)=>{
+            const T=.135+.789*t
+            const v=sign*(.867*(1-t)**.56+.177*cos(PI*t))+.128*(2*u-1)
+            const [x,y,z]=point(v,T)
+            const e=(.061*sin(PI*u)-.028)*r*(1-t)
+            return [x+sin(v)*e,y,z+cos(v)*e]
+          }
+          grid(tan,central?4:2,central?10:4,line,r*.083,h*.779)
+        }
+        if(!small){
+          const [u,b,d,X,D]=station(.31)
+          for(const k of both){
+            const size=central?.084*r:.061*r
+            scroll(finish,u+k*X*.522,b,d+D*.833,size,k,.124,central?12:4)
+          }
+          if(central){
+            const pts=[]
+            for(let k=0;k<=10;k++){
+              const [a,b,d]=point(0,.139+k*.079)
+              pts.push([a,b,d-.009*r,.056*r*(1-.063*k)])
+            }
+            ribbon(cream,pts,1.158,5)
+            for(let k=0;k<4;k++){
+              const [a,b,d]=point(0,.169+k*.103)
+              leaf(finish,a,b,d+.021*r,.099*r,.166*h,.046*r,0,4,5)
+            }
+          }
+        }
+      }
       for(let i=0;i<7;i++){
         const a=height*levels[i],b=height*levels[i+1],h=b-a
         const r=scale*core[i],s=scale*core[i+1]
-        const profile=[[0,.963,dark],[.047,1.027,tan],[.124,1.057,honey],[.159,1.024,dark],[.201,.941,grey],[.361,.902,earth],[.411,.933,tan],[.473,.916,earth],[1,s/r]]
+        const profile=[[0,.969,dark],[.023,1.002,grey],[.051,1.036,tan],[.083,1.043,cream],
+          [.109,1.028,dull],[.128,1.063,tan],[.159,1.051,earth],[.183,1.016,grey],
+          [.207,.971,soot],[.247,.942,dull],[.342,.911,earth],[.359,.924,grey],
+          [.392,.941,cream],[.423,.939,dull],[.447,.917,dark],[.47,.908,earth],[1,s/r*.969]]
+        if(small)for(const j of [14,11,9,7,4,2])profile.splice(j,1)
         for(let j=1;j<profile.length;j++){
           const [v,l,m]=profile[j-1],[u,k]=profile[j]
           band(a+h*v,a+h*u,r*l,r*k,m)
         }
         if(i<4)around(4,()=>{
-          const z=1.181*r
-          box(shade(),0,a+h*.568,z,r*.633,h*.732,.291*r,r*.522,r*.248)
-          const w=r*.405
-          // Carved false doors continue back into the tower. Even high
-          // on the spire a gable has solid masonry behind its ornament.
-          box(shade(),0,a+.911*h,1.124*r,.629*r,.549*h,.473*r,.048*r,.473*r)
-          box(soot,0,a+.521*h,1.24*r,.419*r,.393*h,.203*r)
-          for(let k=-1;k<=1;k++)box(grey,w*.3*k,a+h*.541,z+.177*r,.054*r,.482*h,.089*r)
-          pediment(r*.641,a+.662*h,z+.187*r,h*.474,false)
-        })
-        const leaves=i<4?20:16
-        around(leaves,j=>{
-          if(i<4&&j%(leaves/4)===0)return
-          const k=i<4?.244:.312
-          const sx=t=>r*k*Math.sin(PI*t)**.593*(.972-.509*t)
-          const z=t=>mix(r,s,t)*(.878+.43*sin(PI*t)+.142*t)
-          const point=(u,t)=>[u*sx(t),a+h*(.133+1.111*t),z(t)-abs(u)*r*.166]
-          const m=shade(1.078)
-          for(let k=0;k<4;k++)for(const sign of both){
-            const u=k*.25,v=u+.25
-            const l=sign===1?0:-1,R=l+1
-            face(m,point(l,u),point(R,u),point(R,v),point(l,v))
-          }
-          if(!small&&i<6){
-            for(const sign of both){
-              const p=point(0,.48),q=point(.69*sign,.407),l=point(0,.996)
-              const v=[p[0],p[1]-.136*h,p[2]+.068*r]
-              if(sign>0)face(honey,v,q,l)
-              else face(honey,q,v,l)
+          // Small false doors, set back between turned colonnettes.
+          const z=1.309*r
+          if(central){
+            for(const side of both){
+              local(0,side*r*.509,a+h*.407,r*1.151,()=>{
+                blocks(.223*r,.564*h,0,0,0,.415,.957)
+              })
             }
           }
-        },i%2?PI/leaves:0)
+          box(shade(),0,a+h*.593,1.113*r,r*.678,h*.679,.379*r,r*.536,r*.374)
+          box(dull,0,a+.952*h,1.067*r,.686*r,.546*h,.494*r,.039*r,.494*r)
+          rect(soot,0,a+.449*h,z,.452*r,.423*h)
+          for(const k of both){
+            box(shade(),k*.099*r,a+.444*h,z+.022*r,.172*r,.421*h,.064*r)
+            for(const j of [.316,.45,.586]){
+              box(grey,k*.099*r,a+j*h,z+.053*r,.138*r,.112*h,.032*r)
+              rect(dull,k*.099*r,a+j*h,z+.071*r,.099*r,.079*h)
+            }
+            if(central){
+              for(let i=0;i<3;i++){
+                const q=a+(.316+i*.135)*h
+                const X=k*.099*r
+                for(let j=0;j<5;j++)leaf(grey,X,q-.026*h,z+.074*r,.029*r,.069*h,.011*r,.658*(j-2),2,4)
+              }
+              for(let i=0;i<9;i++){
+                const q=a+h*(.275+.039*i)
+                orb(cream,k*.033*r,q,z+.084*r,.012*r,.012*r,.012*r,6,3)
+              }
+            }
+            const A=small?[[.066,0],[.048,.23],[.037,.74],[.061,1]]:
+              [[.061,0],[.061,.133],[.042,.18],[.046,.269],[.038,.345],[.034,.436],
+                [.044,.558],[.035,.641],[.035,.789],[.049,.824],[.043,.88],[.063,.951],[.062,1]]
+            lathe(tan,k*.247*r,z+.042*r,A.map(([d,t])=>[r*d,a+(.196+t*.45)*h]),central?10:6)
+            box(shade(),k*.339*r,a+h*.449,1.238*r,r*.096,.463*h,r*.216)
+          }
+          for(const q of [.209,.231,.624,.644,.699]){
+            box(q===.644?dark:grey,0,a+h*q,z+.043*r,r*(q>.6?.787:.686),.029*h,r*.196)
+          }
+          pediment(r*.639,a+.721*h,z+.091*r,h*.411,central,1)
+        })
+        // Corner ornaments on each storey, followed by the
+        // three overlapping rows of petals at the top. Keep the angle
+        // of the returns fixed in successive courses.
+        const count=central&&i<4?20:16
+        around(count,j=>{
+          if(i<4&&j%(count/4)===0)return
+          antefix(r,s,a,h,i>=4,.3*rnd(),.014*(rnd()-.5))
+        },i<4?0:i%2?PI/16:0)
       }
-      lathe(tan,0,0,[[.231*scale,.961*height],[.231*scale,.974*height],[.176*scale,.98*height],[.156*scale,.986*height],[.076*scale,.999*height],[0,height]],24)
+      lathe(tan,0,0,[[.231,.953],[.242,.965],[.226,.972],[.216,.974],[.19,.977],
+        [.198,.981],[.169,.984],[.133,.991],[.096,.995],[0,1]].map(([r,y])=>[r*scale,y*height]),32)
+      around(16,()=>{
+        grid(cream,4,4,(u,v)=>{
+          const angle=(u-.5)*.48*sin(PI*v)**.55,t=.97+v*.029
+          const d=scale*(.197*(1-v)**.504+.056*sin(PI*u)*sin(PI*v))
+          return [d*sin(angle),t*height,d*cos(angle)]
+        },.115*scale,.029*height)
+      })
     })
   }
   tower(0,top,Z,65-top,6.534)
@@ -488,21 +629,57 @@ export function build({mat}){
   }
   function serpent(x,z){
     local(0,x,0,z,()=>{
-      box(earth,0,.32,0,1.17,.64,.974)
-      box(tan,0,.619,0,1.292,.153,1.044)
+      box(earth,0,.328,0,1.189,.656,1.063,1.029,.89)
+      for(const [w,h] of [[1.308,.076],[1.223,.168],[1.127,.451],[1.269,.551],[1.369,.663]]){
+        box(shade(1.06),0,h,0,w,.112,w*.77)
+      }
+      // The seven hoods meet in a broad fan. Carved seams radiate from
+      // the neck and the scales turn at the edge of the stone.
+      const crown=t=>2.763-.588*abs(t)**1.411
+      const hood=(t,v)=>[t*(.273+1.123*v),mix(.659,crown(t),v),-.139+.114*v]
+      grid(grey,28,9,(u,v)=>[...hood((u-.5)*2,v),.934+.107*cos(u*PI*12)],2.65,1.877)
+      grid(dull,14,7,(u,v)=>{const [x,y,z]=hood(1-2*u,v);return [x,y,z-.178]},2.65,1.877)
       for(let i=-3;i<=3;i++){
-        const t=i/3,h=2.703-.587*abs(t),u=1.201*t
-        rod(shade(),[.273*t,.663,-.148],[u,h,.113],.139,.189,7)
-        orb(cream,u,h,.132,.222,.293,.149,7,4)
-        orb(tan,u,h-.026,.335,.187,.124,.217,7,4)
-        for(const k of both)orb(soot,u+k*.121,h+.068,.353,.043,.036,.031,5,3)
-        rod(tan,[u,h+.177,.075],[u*1.154,h+.491,-.176],.119,.019,6)
+        const t=i/3,h=crown(t),u=1.222*t
+        const m=shade(1.081)
+        grid(m,12,8,(s,v)=>{
+          const a=2*PI*s,rx=.074+.127*v
+          const x=t*(.252+.973*v)+rx*sin(a)
+          const y=mix(.675,h,v)-t*.124*sin(a)*v
+          const z=.013+.116*v+cos(a)*(.123+.036*v)
+          return [x,y,z,.983+.099*cos(8*PI*v)]
+        },.929,h-.663)
+        for(let j=0;j<7;j++){
+          const v=.173+.109*j,x=t*(.252+.973*v),w=.081+.119*v
+          ribbon(grey,[[-1,.047],[0,-.053],[1,.047]].map(([a,b])=>
+            [x+w*a,mix(.675,h,v)+b-t*.117*a*v,(a?.049:.131)+.155*v,.034]),1.267,3)
+        }
+        volume(m,[[u*.869,h-.302,.119,.112,.137],[u*.913,h-.193,.136,.188,.183],
+          [u,h-.076,.152,.232,.201],[u,h+.037,.161,.228,.218],
+          [u*1.012,h+.124,.124,.209,.171],[u*1.039,h+.207,.069,.159,.126],
+          [u*1.088,h+.279,.019,.113,.083],[u*1.153,h+.459,-.033,.016,.017]],12)
+        orb(dull,u,h-.137,.354,.166,.078,.157,10,5)
+        orb(recess,u,h-.084,.414,.137,.031,.093,10,4)
+        orb(tan,u,h-.034,.391,.171,.064,.182,10,5)
+        leaf(cream,u,h+.054,.323,.172,.298,.073,t*.474,6,7)
+        for(const k of both){
+          rod(cream,[u+k*.093,h-.044,.484],[u+k*.082,h-.159,.503],.025,.003,7)
+          orb(earth,u+k*.123,h+.074,.31,.074,.063,.068,10,5)
+          orb(tan,u+k*.124,h+.069,.358,.041,.043,.032,9,5)
+          orb(dark,u+k*.058,h+.014,.493,.026,.018,.021,7,4)
+          ribbon(cream,[[u+k*.021,h+.106,.341,.027],[u+k*.119,h+.147,.314,.032],
+            [u+k*.185,h+.142,.258,.041],[u+k*.217,h+.213,.129,.008]],1.36,4)
+          scroll(grey,u+k*.174,h-.074,.29,.082,k,.25)
+          leaf(tan,u+k*.076,h+.081,.287,.134,.247,.074,k*.633+t*.211)
+        }
       }
     })
   }
   local(0,0,0,117.284,()=>{
     box(earth,0,1.652,0,17.77,3.304,24.993)
+    blocks(17.77,3.266,12.513,0,0,1.106,.46)
     box(dark,0,1.499,0,41.34,2.998,10.948)
+    for(const k of both)blocks(11.77,2.982,5.488,k*14.77,0,1.104,.466)
     box(cream,0,front-.226,0,20.54,.452,25.669)
     box(tan,0,front-.232,0,43.926,.429,13.128)
     for(const k of both){

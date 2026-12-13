@@ -100,6 +100,7 @@ function launch(site,signal){
           ${site.passage?'<button data-pose="passage">Passage</button>':''}
           <button data-pose="figure" title="See the 1.70 m figure up close">Figure</button>
           <button data-pose="close">${site.detail}</button>
+          ${site.early?'<button data-pose="early">Summit c. 1150</button>':''}
         </div>
         <label class="sun" title="Illustrative daylight from sunrise to sunset">Time <input type="range" id="hour" aria-label="Time of day" min="360" max="1080" step="1" value="600"><output for="hour" id="clock">10:00</output></label>
         <div class="options">
@@ -181,8 +182,16 @@ function launch(site,signal){
  frame.addEventListener('keydown',e=>{
    if(e.key==='Escape'&&!pad.hidden){e.preventDefault();e.stopPropagation();controls(false);toggle.focus()}
  },{signal})
+ function chooseView(name){
+   api.view(name)
+   if(site.early){
+     const banner=$('#settingNote')
+     banner.textContent='Cahokia c. 1150 · The roof and walls are conjectural. Choose Full view to return to 1500.'
+     banner.hidden=name!=='early'
+   }
+ }
  for(const b of poses)b.onclick=()=>{
-   if(api)api.view(b.dataset.pose)
+   if(api)chooseView(b.dataset.pose)
    else{
      requested=b.dataset.pose
      notice.textContent='Opening '+b.textContent.toLowerCase()+'…'
@@ -211,6 +220,7 @@ function launch(site,signal){
     console.warn('Viewer unavailable',e.message)
     stage.setAttribute('aria-busy','false');stage.classList.add('unavailable')
     notice.hidden=false
+    if(site.early)$('#settingNote').hidden=true
     notice.textContent='Still view · Interactive 3D could not start in this browser.'
     disabled(true)
     poster.hidden=false
@@ -231,11 +241,11 @@ function launch(site,signal){
    if(signal.aborted||failed)return
    api=await createViewer(canvas,site,{show:true,downloads},lifetime.signal,report)
    if(!api||signal.aborted)return
-   if(requested)api.view(requested)
+   if(requested)chooseView(requested)
    if(+hour.value!==600)api.light(hour.value/60)
-   disabled(false)
    await new Promise(requestAnimationFrame)
    if(signal.aborted||failed)return
+   disabled(false)
    stage.setAttribute('aria-busy','false')
    notice.hidden=true
    resizePoster.disconnect()
@@ -263,7 +273,9 @@ function launch(site,signal){
        if(signal.aborted)return
        $('#settingNote').hidden=!box.checked
        notice.hidden=true
-     }catch{
+     }catch(cause){
+       if(signal.aborted)return
+       console.warn('Setting',cause)
        box.checked=false
        notice.textContent='Surroundings could not load. The monument is still available.'
        notice.hidden=false

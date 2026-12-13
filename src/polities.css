@@ -34,7 +34,7 @@
 #lettering .people{font-weight:500;font-style:italic;color:#392c20}
 #lettering .realm{letter-spacing:.008em}
 #pinLeaders>path{stroke:#56341bc0;stroke-width:var(--line);vector-effect:non-scaling-stroke}
-#mapGallery,#placeCard{min-height:0;border-top:1px solid var(--rule)}
+#mapGallery{min-height:0;border-top:1px solid var(--rule)}
 #mapGallery{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px}
 #mapGallery header{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:6px}
 #mapGallery h2{font-size:clamp(20px,1.6vw,25px);line-height:1.05}
@@ -48,15 +48,6 @@
 #map #index em{font-size:clamp(14px,1.2vw,18px)}
 #map #index a span:last-child{margin:0}
 #map #index img{width:70%;height:100%;min-height:0;object-fit:contain}
-#placeCard:not([hidden])+#mapGallery{display:none}
-#map #placeCard{position:relative;overflow:auto;padding:6px 0;overscroll-behavior:contain;font-size:18px;line-height:1.24;display:flex;align-items:safe center}
-#placeDetails{min-width:0;flex:1;display:grid;grid-template-columns:minmax(24%,1fr) minmax(45%,2fr) minmax(15%,.69fr);gap:3px 3%;align-items:center}
-#placeCard h3{grid-column:1;font-size:clamp(21px,1.9vw,28px);line-height:1.08;align-self:start}
-#placeCard small{align-self:end}
-#placeCard small,#placeCard a{font:13px/1.3 var(--tool-sans);color:var(--accent)}
-#placeCard p,#placeSources{grid-row:1/3;grid-column:2}
-#placeSources{grid-column:3;display:flex;flex-direction:column;gap:5px}
-#map #closePlace{position:sticky;order:2;right:0;top:0;align-self:flex-start;font-size:25px!important;padding:0;width:40px;border:0;margin:0 0 0 12px}
 @media(max-width:1360px){#map{--page-size:5}}
 @media(max-width:1120px){#map{--page-size:4}}
 @media(max-width:990px){#map{--page-size:3}.legend{gap:12px}.mapHeading{gap:8px}}
@@ -72,20 +63,13 @@
  #map .mapTools{grid-row:3;grid-column:1/-1;justify-self:center;margin:auto 0}
  #map .mapTools button{min-height:40px;padding-inline:10px}
  #lettering span{font-size:15px}
- #mapGallery,#placeCard{grid-column:1/-1;grid-row:4}
+ #mapGallery{grid-column:1/-1;grid-row:4}
  #mapGallery{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:2px}
  #mapGallery header{flex-direction:row;gap:10px;align-items:center;justify-content:space-between;padding-top:4px}
  #map #index{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row;grid-template-rows:none;grid-auto-rows:min-content;scroll-snap-type:y proximity;align-content:start}
  #map #index a{grid-template-columns:24% 1fr;grid-template-rows:auto;text-align:left;gap:6px;justify-items:start;padding:7px 4px;min-height:65px;font-size:clamp(16px,2.8vw,20px);border-top:1px solid #d7d1bf}
  #map #index img{width:100%;height:clamp(47px,8vw,67px)}
  #map #index em{font-size:clamp(15px,2.3vw,18px)}
- #map #placeCard{padding:10px 5px;display:block}
- #placeDetails{display:block}
- #placeCard h3{font-size:23px;margin:4px 0}
- #placeCard p{margin-bottom:5px}
- #placeSources{display:block}
- #placeSources a{margin-right:10px}
- #map #closePlace{top:-4px;right:0;float:right;margin:0}
 }
 @media(max-width:600px){
  #map{--bar:53px}
@@ -116,7 +100,7 @@
  #map .mapHeading{display:flex;grid-column:1/-1;grid-row:1;gap:8px}
  .legend{margin:0 auto 0 0;gap:12px}
  #map .chart{grid-column:1;grid-row:2;margin:auto;width:min(100%,calc((var(--available) - var(--bar) - 7px)*2.05))}
- #map #mapGallery,#map #placeCard{grid-column:2;grid-row:2}
+ #map #mapGallery{grid-column:2;grid-row:2}
  #mapGallery h2{font-size:18px}
  #mapGallery header{flex-wrap:wrap;padding-top:1px;gap:4px}
  #mapGallery .cluster{margin-left:auto}
@@ -124,8 +108,6 @@
  #map #index{grid-template-columns:minmax(0,1fr)}
  #map #index a{grid-template-columns:20% 1fr;min-height:51px;padding:4px 1px;font-size:16px;gap:6px}
  #map #index img{height:40px}
- #map #placeCard{font-size:16px;padding:3px 1px}
- #placeCard h3{font-size:20px}
 }
 @media(max-height:530px) and (orientation:landscape) and (max-width:750px){
  #mapGallery h2{font-size:16px}
@@ -143,3 +125,7 @@
   #viewport.enlarged #ink .pin .seal{r:13px}
   #viewport.enlarged #ink .pin image{transform:none}
 }
+
+#lettering .chosen{z-index:2;color:#592114;font-weight:650;font-style:normal;text-shadow:0 0 2px #fffbec,0 0 5px #fffbec,0 0 9px #fffbec}
+#boundaries path:focus{outline:none}
+#regionIndex p{margin-bottom:1em}

@@ -1,4 +1,5 @@
-import {meadow} from './meadow.js'
+import {prairie} from './floodplain.js'
+import {meadow,pastureNormal} from './meadow.js'
 import {bedFor,contactFor} from './assets.js'
 import * as T from 'three'
 import {chips,grass,groundShader,shelf,stones} from './ground.js'
@@ -69,8 +70,8 @@ export function terrain(site,grid){
 // in Lalibela is cut through this surface, which ends beneath its lip.
 async function floorMesh(site,res){
  const {own}=res,bed=bedFor(site.id),contact=contactFor(site.id)
- const [stain,shade,map,normalMap]=await Promise.all([res.texture('patina'),contact&&res.texture(contact),
-   bed&&res.texture(bed),bed&&res.texture(bed,true)])
+ const [stain,shade,map,normalMap,straw]=await Promise.all([res.texture('patina'),contact&&res.texture(contact),
+   bed&&res.texture(bed),bed&&res.texture(bed,true),site.terrain&&res.texture('meadow')])
  if(shade)shade.wrapS=shade.wrapT=T.ClampToEdgeWrapping
  const plan=typeof __PLATES__==='undefined'?null:__PLATES__[site.id]?.plan
  const extent=plan?Math.max(Math.abs(plan.left),plan.left+plan.width,Math.abs(plan.top),plan.top+plan.height)*1.3:1
@@ -93,15 +94,15 @@ async function floorMesh(site,res){
  if(site.id==='nanmadol')m.roughness=.35
  m.customProgramCacheKey=()=> 'ground'+(pit?'pit':site.id==='nanmadol'?'lagoon':site.terrain?'grass':'court')
  m.onBeforeCompile=s=>{
-   s.vertexShader='varying vec2 metres;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n metres=position.xz;')
-   s.fragmentShader=(site.terrain?meadow:'')+(pit?shelf:site.id==='nanmadol'?stones:'')+'uniform sampler2D shadeTex; uniform float span; uniform float naturalCover; uniform sampler2D stain; varying vec2 metres;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+   s.vertexShader='varying float landY; varying vec2 metres;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n metres=position.xz;landY=position.y;')
+   s.fragmentShader=(site.terrain?meadow:stones)+(pit?shelf:'')+'uniform sampler2D shadeTex; uniform float span; varying float landY; uniform float naturalCover; uniform sampler2D stain; varying vec2 metres;\n'+s.fragmentShader.replace('#include <map_fragment>',`
       vec2 q=abs(metres);
       ${pit?'if(abs(metres.x)<1.56 && metres.y>17.97 && metres.y<38.)discard;':''}
       float rim=length(q);
       // A matte display ground. Keep even the finest grain fixed to the
       // surface when the camera moves. Mipmaps filter it into the distance.
       vec2 p=mat2(.819,.574,-.574,.819)*metres;
-      float wash=texture2D(stain,p*.023).r;
+      float wash=patchwork(stain,p*.023).r;
       float cloud=texture2D(stain,metres*.171+.18*wash).r;
       float grain=texture2D(stain,p*1.29+.19*cloud).r;
       float dust=texture2D(stain,metres*5.71+.11*grain).r;
@@ -111,7 +112,7 @@ async function floorMesh(site,res){
         shade=texture2D(shadeTex,clamp(atlas,.001,.999)).r;
       `:''}
       ${bed?`
-        vec3 textureColour=mix(texture2D(map,vMapUv).rgb,texture2D(map,p*.251+.029*cloud).rgb,.32);
+        vec3 textureColour=mix(patchwork(map,vMapUv),patchwork(map,p*.251+.029*cloud),.25);
         textureColour*=vec3(1.03,1.021,.99);
         float pale=dot(textureColour,vec3(.28,.62,.10));
         float farEdge=smoothstep(.8,6.35,rim/span);
@@ -120,11 +121,11 @@ async function floorMesh(site,res){
         vec3 court=mix(paper*.48+textureColour*.56,textureColour*vec3(1.,1.12,1.22),naturalCover);
         float relief=.73+.27*wash+.18*cloud+.16*(grain-.45)+.22*(dust-.5);
         court*=relief*(.87+.24*pale);
-        float groundMix=texture2D(stain,p*.009).r;
+        float groundMix=patchwork(stain,p*.009).r;
         float grit=texture2D(stain,metres*.67+vec2(.115*cloud,.09*dust)).r;
         court*=.858+.19*groundMix+.132*grit;
         diffuseColor.rgb=mix(court,paper,soft)*(1.-.92*shade);
-        ${site.terrain?'diffuseColor.rgb=mix(pasture(map,stain,metres),vec3(.39,.448,.245),smoothstep(180.,750.,rim));':''}
+        ${site.terrain?'diffuseColor.rgb=mix(pasture(map,stain,metres),vec3(.39,.448,.245),smoothstep(580.,1250.,rim)); diffuseColor.rgb*=mix(vec3(1.),vec3(1.33,1.14,.84),smoothstep(0.,4.,landY)); diffuseColor.rgb*=1.-vec3(.82,.71,.64)*texture2D(canopy,clamp(.5+metres/2048.,.001,.999)).r;':''}
       `:''}
       ${pit?'diffuseColor.rgb=mix(shelfTone(stain,metres),diffuseColor.rgb,smoothstep(23.2,38.+14.*texture2D(stain,metres*.037).r,min(length(metres),16.+length(metres-vec2(0.,clamp(metres.y,0.,37.))))));':''}
       ${site.id==='nanmadol'?`
@@ -138,6 +139,12 @@ async function floorMesh(site,res){
         diffuseColor.rgb+=.28*smoothstep(.65,.88,ripple);
       `:''}
    `)
+   if(straw){
+     s.uniforms.straw={value:straw}
+     s.uniforms.canopy={value:m.userData.canopy}
+     s.fragmentShader='uniform sampler2D canopy;\n'+s.fragmentShader
+   }
+   if(bed)s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',pastureNormal)
    s.uniforms.shadeTex={value:shade}
    s.uniforms.span={value:site.terrain?310:extent}
    s.uniforms.naturalCover={value:site.terrain?1:bed==='grass_ground'?.54:bed==='gravelly_sand'?.32:0}
@@ -182,6 +189,7 @@ export async function landscape(scene,site,res,small){
    env=await environment(scene,surround,site,res,small)
    state.water=env.water
  }
+ if(site.terrain)Object.assign(state,await prairie(scene,site,res,small,floor))
  await state.show(false)
  return state
 }

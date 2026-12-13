@@ -9,6 +9,7 @@ const rock={
  marrakesh:'fired',gao:'earthwork',moscow:'cutstone',istanbul:'fired'
 }
 export function imageFor(k,id){
+ if(k==='wood'&&id==='gao')return 'bark'
  if(k==='plain')return null
  if(k==='tile'||k==='bronze')return 'enamel'
  if(k==='stone'&&rock[id]||id==='gao'&&k==='plaster')return rock[id]
@@ -24,7 +25,8 @@ const materials=typeof __MATERIALS__==='undefined'?{}:__MATERIALS__
 // secondary scenes and their relief are released as soon as the visitor leaves.
 const common=new Set(['stone','wood','plaster','marble','ashlar','twill','visitor-young','visitor-older',
   'patina','micro','cutstone','enamel','granite','fired','grass_ground','gravelly_sand','rough_plaster_03','clear','clouds','sunset'])
-export const resident=k=>common.has(k.replace(/-n$/,''))
+const mobileCommon=new Set(['patina','micro','visitor-young','visitor-older','twill','clear','clouds','sunset','plaster'])
+export const resident=(k,small=false)=>(small?mobileCommon:common).has(k.replace(/-n$/,''))
 const narrow=()=>matchMedia('(max-width:730px)').matches
 let pool
 function storeForViewer(){
@@ -147,6 +149,7 @@ function fetchSet(site,signal,store){
  const bed=bedFor(site.id),contact=contactFor(site.id)
  if(bed){images.add(bed);images.add(bed+'-n')}
  if(contact)images.add(contact)
+ if(site.terrain)for(const key of ['meadow','sprigs','meadow-n','rough_plaster_03','wood'])images.add(key)
  const ids=[site.id,figureId(site)]
  if(site.id==='lalibela')ids.push('lalibela-court')
  function always(key,task){

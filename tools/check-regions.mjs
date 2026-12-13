@@ -73,14 +73,13 @@ try{
      const issues=await page.evaluate(id=>{
        const out=[]
        const box=s=>document.querySelector(s).getBoundingClientRect()
-       const frame=box('#viewport'),card=box('#placeCard')
+       const frame=box('#viewport')
        if(document.documentElement.scrollWidth>innerWidth+1||document.documentElement.scrollHeight>innerHeight+1)out.push('document overflow')
        if(!document.querySelector('#boundaries path.active[data-region="'+id+'"]'))out.push('wrong outline')
-       if(!document.querySelector('#placeName').textContent)out.push('missing title')
-       if(!document.querySelector('#placeDetails a[href^="https://"]'))out.push('missing source')
-       if(card.top<frame.bottom-1&&card.left<frame.right-1)out.push('map obscured')
-       if(card.height<98||card.bottom>innerHeight+1)out.push('details clipped')
-       for(const s of ['#closePlace','[data-scale=fit]','[data-scale=in]']){
+       if(document.querySelector('#placeCard')||!document.querySelector('#mapGallery').offsetHeight)out.push('gallery obscured')
+       const name=document.querySelector('#lettering .chosen')
+       if(!name||name.hidden||name.dataset.region!==id||name.textContent!==document.querySelector('#boundaries path.active').getAttribute('aria-label'))out.push('missing direct label')
+       for(const s of ['[data-scale=fit]','[data-scale=in]']){
          const b=box(s)
          if(!document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest(s))out.push(s+' obscured')
        }
@@ -88,12 +87,17 @@ try{
      },id)
      assert.deepEqual(issues,[],width+'×'+height+' in region '+id+': '+issues)
      if(id==='75'||id==='78')await page.screenshot({path:dir+'/'+width+'-'+id+'.png'})
-     await page.click('#closePlace')
+     await page.keyboard.press('Escape')
+     await select.focus()
      assert.ok(await select.evaluate(s=>s===document.activeElement))
      assert.ok(await page.locator('#index').isVisible())
      await page.click('[data-scale=fit]')
    }
    console.log(width,height,'pin spacing, gallery, region selection, controls and reset passed')
  }
+ await page.click('#methodsJump')
+ await page.locator('#regionIndex summary').click()
+ await page.waitForSelector('#regionIndex p')
+ assert.equal(await page.locator('#regionIndex p a:first-of-type').count(),ids.length)
  assert.deepEqual(errors,[])
 }finally{await browser.close()}

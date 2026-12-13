@@ -3,9 +3,9 @@ export const site={
  coords:[-.04493,16.28942],height:17,width:17,breadth:'east side of the base',bounds:[9.78,7.73],
  horizon:105,sky:'clear',light:[-.796,.97,.58],shadow:49,span:26,figure:[-6.41,0,8.69,.37],
  home:[[-21.7,11.52,27.87],[0,7.58,0]],aerial:[[23,34,-25],[0,6.9,0]],
- near:[[-7.31,1.67,15.7],[-4.61,2.13,6.11]],close:[[-12.53,8.88,-.31],[-5.94,8.25,-1.1]],
+ near:[[-7.31,1.67,15.7],[-4.61,2.13,6.11]],close:[[-6.93,9.92,4.72],[-5.122,8.731,-.743]],
  detail:'Acacia poles',period:'Late 15th century',
- intro:'The branches sticking out of the walls serve as scaffolding. Masons climb them to replace the earthen plaster that the rains wash away.',
+ intro:'Acacia branches project from the tower at different angles. They form a scaffold that masons climb to replace the earthen plaster washed away by the rains.',
  caveat:'The model follows the surviving tower. No one knows when builders first cut the stair into its sides or whether the tower had three terraces in 1500.'
 }
 export const notes=[

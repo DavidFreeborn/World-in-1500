@@ -68,12 +68,11 @@ export function build({mat}){
    // Nearly spherical shell, raised standing seams and staggered sheet joints.
    const A=(R*R+H*H)/(2*H),a=Math.acos((A-H)/A),span=half?PI:tau
    for(let i=0;i<count;i++){
-     const section=half?9:15,shade=.927+rnd()*.089
+     const section=half?18:32,shade=.927+rnd()*.089
      for(let j=0;j<section;j++){
-       const phi=(i%2)*.23
-       grid(sheet(0x8e979f,shade*(.956+rnd()*.083)),4,2,(u,v)=>{
+       grid(sheet(0x8e979f,shade*(.967+rnd()*.056)),7,3,(u,v)=>{
          const t=(i+u)*span/count,F=(1-(j+v)/section)*a
-         const q=F+phi*sin(PI*F/a)*sin(PI*u)/section,B=A+.05*(u===0||u===1)+.021*(v===0||v===1)
+         const q=F,B=A+.033*(u===0||u===1)+.011*(v===0||v===1)
          return [B*sin(q)*sin(t-span*.5),y+H-A+B*cos(q),B*sin(q)*cos(t-span*.5)*stretch]
        },span*R/count,H*1.72/section)
      }
@@ -182,6 +181,17 @@ export function build({mat}){
    local(0,x,0,z,()=>{
      lathe(small?red:warm(),0,0,[[R,19.372],[R,y-.492],[R+.119,y-.406,light],[R+.119,y-.271],[R+.293,y-.258,lead],[R+.293,y],[R,y+.045]],64,-PI/2,PI/2)
      cap(R,y,H,true,small?24:52)
+     // The vertical back of each shell rises above the adjoining roof
+     // near its shoulders. Close those exposed lunettes to the eaves.
+     const radius=(R*R+H*H)/(2*H),angle=Math.acos((radius-H)/radius)
+     grid(red,80,2,(u,v)=>{
+       const a=angle*(1-2*u)
+       return [radius*sin(a),mix(19.371,y+H-radius+radius*cos(a),v),-.038]
+     },2*R,H)
+     grid(seam,80,1,(u,v)=>{
+       const a=angle*(1-2*u)
+       return [(radius+.038)*sin(a),y+H-radius+(radius+.038)*cos(a),v*.115-.049]
+     },2*R,.115)
      const n=small?5:11
      for(let i=0;i<n;i++)local(((i+.5)/n-.5)*PI,0,0,0,()=>{
        lightBay(0,y-(small?2.339:3.401),y-1.581,R+.051,small?.446:.688,3)
@@ -263,19 +273,88 @@ export function build({mat}){
    local(s*PI/2,0,0,0,flank)
    local(s<0?PI:0,0,0,0,()=>end(s>0))
  }
- // Timber minaret on the turret. Its gallery, roof and detail are conjectural.
- local(0,18.69,0,18.673,()=>{
-   lathe(timber,0,0,[[1.755,43.729],[1.755,45.374],[1.498,45.811],[1.157,46.158],[1.018,50.98],[1.24,51.247],[1.935,51.86],[2.04,51.939],[2.04,52.151],[.892,52.151],[.892,55.814],[1.205,55.861,lead],[.11,59.91,gold],[.108,60.163],[.001,60.522]],20)
+ // Twin west stair turrets flanking the western half-dome. A short
+ // wooden shaft and balcony rise from the southern one in the model.
+ for(const s of [-1,1])local(0,s*11.91,0,34.872,()=>{
+   box(red,0,25.769,0,5.692,8.29,6.163)
+   for(let j=0;j<5;j++)box(j%2?pink:frame,0,24.236+j*1.274,0,5.79,.19,6.262)
+   lightBay(0,25.714,27.735,3.19,.541,3,true)
+   eaves(0,0,29.996,5.677,6.172,.423)
+   lathe(warm(),0,0,[[2.372,29.841],[2.372,31.948],[2.508,32.092],[2.467,32.227],[2.255,32.241,lead],[2.327,32.411,lead],[1.669,33.226,lead],[.966,33.646,lead],[0,33.878]],16)
+   around(8,()=>lightBay(0,30.777,31.248,2.384,.216,2))
+ })
+ local(0,11.91,-7,34.872,()=>{
+   lathe(timber,0,0,[[1.786,39.684],[1.786,40.633],[1.325,41.157],[1.152,41.477],[1.023,50.98],[1.242,51.247],[1.935,51.86],[2.04,51.939],[2.04,52.151],[.892,52.151],[.892,55.814],[1.205,55.861,lead],[.11,59.91,gold],[.108,60.163],[.001,60.522]],20)
    orb(gold,0,60.167,0,.183)
-   around(20,()=>{
-     rod(wood(0xa57a54),[0,45.906,1.311],[0,51.112,1.009],.062,.049,4,true)
+   for(const y of [41.417,44.073,47.241,50.648])lathe(bronze,0,0,[[1.136,y-.088],[1.226,y-.053],[1.225,y+.051],[1.061,y+.108]],20)
+   around(20,i=>{
+     const post=wood(0x936242,.791+rnd()*.449)
+     rod(post,[0,41.296,1.172],[0,51.112,1.009],.062,.049,4,true)
      rod(timber,[0,50.401,1.01],[0,51.881,1.932],.066,.128,4,true)
+     rod(post,[0,51.658,1.719],[0,52.081,1.418],.052,.061,4,true)
+     if(!((i+1)%4))rect(dark,0,49.567,1.042,.191,.584)
      for(const k of [-1,1]){
        box(wood(0x966747),k*.136,52.714,1.921,.073,1.146,.073)
        rod(timber,[k*.27,52.205,1.922],[-k*.27,53.106,1.922],.032,.032,5)
      }
      box(wood(0xb38256),0,53.232,1.931,.628,.105,.127)
+     box(bronze,0,52.318,1.931,.623,.068,.123)
      rod(seam,[0,55.87,1.199],[0,59.91,.111],.029,.02,4)
+   })
+   box(timber,0,53.132,.914,.799,1.956,.12)
+   for(let j=-2;j<=2;j++)box(wood(0x835336),j*.14,53.132,.996,.13,1.896,.036)
+ })
+ // The 1493 storm illustration suggests a second minaret. Represent it
+ // in brick on a buttress at the apse end. Neither attribution nor the
+ // survival of fifteenth-century material in this corner is certain.
+ local(0,34.44,0,-36.05,()=>{
+   box(base,0,7.422,0,7.842,14.844,7.644,7.24,7.174)
+   for(let j=0;j<12;j++)box(j%2?burnt:pink,0,.781+j*1.209,0,7.962-j*.052,.271,7.733-j*.04)
+   box(light,0,15.139,0,7.543,.807,7.43,7.667,7.553)
+   local(0,0,15.54,0,()=>{
+     lathe(base,0,0,[[3.177,0],[3.177,.42],[3.023,.52],[3.022,3.431],[3.183,3.534],[3.151,3.747],[1.793,6.434],[1.854,6.539],[1.854,6.771],[1.647,6.847]],12)
+     lathe(burnt,0,0,[[1.648,6.841],[1.648,25.051],[1.697,25.091],[1.692,25.387],[1.729,25.501],[2.266,26.517],[2.438,26.551],[2.438,26.844],[1.346,26.844],[1.346,33.389],[1.517,33.511],[1.517,33.609]],112)
+     // Staggered courses on the shaft and smaller upper chamber.
+     for(const [Y,top,R,n,rows] of [[6.847,25.076,1.651,35,163],[26.831,33.376,1.35,31,60]]){
+       for(let j=0;j<rows;j++)for(let i=0;i<n;i++){
+         const point=(a,t,d=0)=>{
+           const q=(i+(j%2)*.5+a)*tau/n
+           return [(R+d)*sin(q),mix(Y,top,(j+t)/rows),(R+d)*cos(q)]
+         }
+         const m=brick(0xbd674d,.731+.453*rnd())
+         face(m,point(.017,.069),point(.984,.069),point(.984,.936),point(.017,.936),i*tau*R/n,j*.113)
+       }
+     }
+     for(const y of [6.861,7.157,24.711,24.985,25.324,26.611,26.851,33.307,33.491]){
+       const R=y>32?1.419:y>26?2.422:1.69
+       lathe(frame,0,0,[[R-.078,y-.116],[R+.061,y-.076],[R+.087,y+.013],[R+.022,y+.081],[R-.081,y+.108]],72)
+     }
+     for(let i=0;i<6;i++)local(.664+i*1.713,0,0,0,()=>{
+       rect(dark,0,9.097+i*2.819,1.679,.176,.616)
+       box(frame,0,8.723+i*2.819,1.711,.328,.071,.202)
+     })
+     around(24,i=>{
+       // Polygonal balcony with a stepped corbel course, carved parapet
+       // and stone coping. Use the same spacing for supports and panels.
+       for(let j=0;j<3;j++)local(j%2?PI/24:0,0,0,0,()=>{
+         const y=25.436+j*.339,D=1.852+j*.19
+         box(i%2?frame:light,0,y,D,.139,.617,.181,.384,.285)
+         arch(veal,0,y+.019,D+.129,.115,.069,.032,9)
+       })
+       box(light,0,27.353,2.326,.609,1.066,.175)
+       for(const s of [-1,1]){
+         box(frame,s*.264,27.353,2.42,.073,1.065,.092)
+         rod(veal,[0,26.955,2.422],[s*.214,27.342,2.422],.028,.029,4)
+         rod(veal,[0,27.739,2.422],[s*.214,27.342,2.422],.028,.029,4)
+       }
+       flower(frame,0,27.342,2.459,.145,6)
+       box(frame,0,27.906,2.339,.652,.143,.347)
+       rod(seam,[0,33.621,1.64],[0,43.948,.097],.032,.016,5)
+     })
+     lightBay(0,26.863,28.573,1.368,.372,3,true)
+     lathe(lead,0,0,[[1.422,33.566],[1.653,33.585],[1.659,33.738],[.109,43.969]],48)
+     lathe(gold,0,0,[[.227,43.834],[.233,44.03],[.071,44.129],[.064,44.854],[0,44.96]],24)
+     orb(gold,0,44.376,0,.203,.217,.203)
    })
  })
  return finish()

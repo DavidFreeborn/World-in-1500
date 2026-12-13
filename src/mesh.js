@@ -4,12 +4,12 @@ import * as T from 'three'
 import {stones,shelf} from './ground.js'
 import {url,imageFor,readMesh,readImage,getFile,resident,cacheModel} from './assets.js'
 
-const normalPower={granite:.84,cutstone:.77,fired:.94,enamel:.39,earthwork:1.01,jerusalem:.62,coral:.94,marble:.22,stone:.67,wood:.44,plaster:.38,ashlar:.96,delhi:.78,gold:.55}
-const styleFor=id=>['chichen','giza','tonga','lalibela','lalibela-court','raqchi','gonbad','trowulan'].includes(id)?id:'base'
+const normalPower={bark:1.22,granite:.84,cutstone:.77,fired:.94,enamel:.39,earthwork:1.01,jerusalem:.62,coral:.94,marble:.22,stone:.67,wood:.44,plaster:.38,ashlar:.96,delhi:.78,gold:.55}
+const styleFor=id=>['chichen','giza','tonga','lalibela','lalibela-court','gao','raqchi','gonbad','trowulan'].includes(id)?id:'base'
 // Fade accumulated dirt up from the ground. Mineral patina is continuous across
 // blocks and uses object metres, independent of the stone or carving UVs.
 function weather(m,map,micro,strength,frequency,id,kind,retention){
- const mineral=['stone','plaster','marble','tile','coral'].includes(kind)
+ const mineral=['stone','ashlar','plaster','marble','tile','coral'].includes(kind)
  const coat=id==='chichen'&&['ashlar','stone','plaster'].includes(kind)
  const ornament=kind==='plaster'
  const rock=kind==='ashlar'
@@ -22,6 +22,7 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
    s.uniforms.detailHeight={value:micro}
    s.uniforms.amplitude={value:gloss?.00021:kind==='wood'?.00045:id==='tonga'||id==='zimbabwe'||id==='gao'?.0017:.00105}
    s.uniforms.wear={value:strength}
+   s.uniforms.rockAge={value:({borobudur:.92,uxmal:1,sanchi:.84,angkor:.83,gao:.69,thanjavur:.58,istanbul:.55,zimbabwe:.83,raqchi:.75,tulum:.81,nanmadol:.86,strasbourg:.48})[id]??.34}
    s.uniforms.retention=retention
    s.uniforms.invLength={value:frequency}
    // At grazing angles a narrow ledge may cover only one of a pixel's
@@ -35,12 +36,12 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
    }
    s.vertexShader='centroid varying vec3 atMetres;\n'+s.vertexShader.replace('#include <begin_vertex>',
      '#include <begin_vertex>\n atMetres=position;')
-   s.fragmentShader=stones+(id==='lalibela-court'?shelf:'')+'\nuniform sampler2D patina; uniform sampler2D detailHeight; uniform float amplitude; uniform float retention; uniform float wear; uniform float invLength; centroid varying vec3 atMetres;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+   s.fragmentShader=stones+(id==='lalibela-court'?shelf:'')+'\nuniform sampler2D patina; uniform sampler2D detailHeight; uniform float amplitude; uniform float rockAge; uniform float retention; uniform float wear; uniform float invLength; centroid varying vec3 atMetres;\n'+s.fragmentShader.replace('#include <map_fragment>',`
      vec3 local=atMetres*invLength;
      vec2 pair=(mat3(.8,.19,.47,.06,1.,.11,.47,-.3,.94)*local).xy;
-     float cloud=texture2D(patina,pair*.057).r;
+     float cloud=patchwork(patina,pair*.057).r;
      float grain=texture2D(patina,pair*1.36+.13*cloud).r;
-     float streak=texture2D(patina,vec2(local.x*.48+local.z*.32,local.y*.052)+grain*.018).r;
+     float streak=patchwork(patina,vec2(local.x*.48+local.z*.32,local.y*.052)+grain*.018).r;
      float erosion=texture2D(patina,pair*.27+vec2(.032*grain,.013*streak)).r;
      float variation=mix(streak,cloud,.53)*.56+grain*.16+erosion*.28;
      float low=1.-smoothstep(.01,1.82,atMetres.y+cloud*.87);
@@ -51,11 +52,26 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
      vec3 dxM=dFdx(atMetres),dyM=dFdy(atMetres);
      vec3 faceNormal=abs(cross(dxM,dyM));
      faceNormal/=max(1.e-16,dot(faceNormal,vec3(1.)));
-     vec2 uSide=vec2(atMetres.x+atMetres.z,atMetres.y+.117*atMetres.x);
-     float reliefH=mix(texture2D(detailHeight,uSide*1.41).r,texture2D(detailHeight,atMetres.xz*1.41).r,faceNormal.y);
+
+     // Large scale staining crosses the joints. The grains follow the
+     // particular slab, even if a modeller reused the same UV island.
+     vec2 axisU=vec2(atMetres.x+.7317*atMetres.z,atMetres.y-.347*atMetres.z+.25*atMetres.x);
+     vec2 axisV=vec2(atMetres.z-.509*atMetres.x,atMetres.y+.615*atMetres.x+.18*atMetres.z);
+     float reliefH=mix(texture2D(detailHeight,axisV*1.081).r,texture2D(detailHeight,axisU*1.47).r,.56);
+     float sediment=patchwork(patina,vec2(atMetres.x-.87*atMetres.z,atMetres.y+.046*atMetres.x)*vec2(.143,.16)+cloud*.13+erosion*.05).r;
+     float runoff=texture2D(patina,axisU*vec2(.83,.079)+.13*sediment+.059*grain).r;
+     float freckles=texture2D(detailHeight,axisV*.288).r;
+     // Use the least foreshortened coordinate pair on each face.
+     // Summing two oblique axes almost cancelled x on long walls.
+     vec2 mineralPlane=faceNormal.y>max(faceNormal.x,faceNormal.z)?atMetres.xz:
+                        faceNormal.x>faceNormal.z?atMetres.zy:atMetres.xy;
+     float pocket=patchwork(patina,mineralPlane*1.28+vec2(.06*streak,.1*cloud)).r;
+     float mottle=.39*sediment+.33*pocket+.15*freckles+.13*runoff;
+     float damp=clamp(rockAge*(1.-smoothstep(.19,.475,mottle-.075*low+.08*(reliefH-.5))),0.,1.);
+     vec2 stoneUV=vMapUv+axisU*.178+axisV*.067;
      float footprint=max(length(dxM),length(dyM));
      float fine=1.-smoothstep(.009,.047,footprint);
-     float gritH=(reliefH-.5)*fine;
+     float gritH=(reliefH-.5)*fine+.33*(freckles-.5)*(1.-smoothstep(.019,.12,footprint));
      diffuseColor.rgb*=1.+gritH*min(.88,amplitude*790.);
 
      ${id==='giza'&&mineral?`
@@ -75,8 +91,14 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
        coatAmount*=.965*step(-.9,retention);
      `:''}
      ${mineral?`
-       vec3 limestone=patchwork(map,vMapUv);
-       diffuseColor.rgb*=limestone;
+       vec3 limestone=patchwork(map,stoneUV);
+       float chipped=smoothstep(.2,.49,mottle+.12*freckles+.09*reliefH-.12);
+       vec3 washes=mix(vec3(.52,.555,.46),vec3(1.22,1.16,1.09),smoothstep(.25,.68,.47*sediment+.28*grain+.25*runoff));
+       diffuseColor.rgb*=limestone*mix(vec3(1.),washes,rockAge*.67);
+       diffuseColor.rgb*=1.-damp*.32-rockAge*.23*(1.-chipped);
+       diffuseColor.rgb*=1.+rockAge*(.43*(pocket-.44)+.29*(freckles-.5));
+       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.75,.82,.67),damp);
+       gritH+=(pocket-.5)*.37*rockAge*(1.-smoothstep(.045,.2,footprint));
      `:T.ShaderChunk.map_fragment}
      ${id==='tonga'&&kind==='stone'?`
        float bedding=texture2D(patina,pair*vec2(.41,2.28)+.047*erosion).r;
@@ -106,6 +128,19 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
      `:''}
      diffuseColor.rgb *= 1.+wear*(.04-.31*deposit+.18*(grain-.5)+.14*(erosion-.5));
      diffuseColor.r *= 1.-.067*deposit*wear;
+     ${id==='gao'&&kind==='plaster'?`
+       float clayFine=texture2D(map,axisU*vec2(.53,.72)+vec2(.12*sediment,.035*streak)).r;
+       float breakage=smoothstep(.43,.69,runoff*.48+pocket*.17+.35*sediment);
+       float scratch=texture2D(detailHeight,axisV*vec2(2.25,1.7)).r;
+       gritH+=.42*(clayFine-.72)+.45*(scratch-.5)*fine;
+       diffuseColor.rgb*=1.27+.56*(clayFine-.68)-.26*breakage+.21*(scratch-.5);
+       diffuseColor.rgb*=mix(vec3(.81,.75,.68),vec3(1.04,1.02,.95),smoothstep(.1,.85,sediment));
+     `:''}
+     ${id==='gao'&&kind==='wood'?`
+       float knots=texture2D(patina,vMapUv*vec2(1.2,.22)).r;
+       diffuseColor.rgb*=vec3(1.43,1.64,1.31)*(1.11+.61*knots);
+       gritH+=.37*(texture2D(map,vMapUv).r-.69)*fine;
+     `:''}
      // Mineral inclusions in world units. Mip levels suppress the
      // finest detail as the camera pulls away from the surface.
      float grit=texture2D(patina,pair*6.32+.021*grain).r;
@@ -137,18 +172,20 @@ function weather(m,map,micro,strength,frequency,id,kind,retention){
        diffuseColor.rgb=mix(diffuseColor.rgb,shelfTone(patina,atMetres.xz),coatAmount);`:''))
     .replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps
      .replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1. - '+(id==='lalibela-court'?'1.':'.68')+' * coatAmount);')
-     .replaceAll('texture2D( normalMap, vNormalMapUv ).xyz',mineral?'normals(normalMap,vNormalMapUv)':'texture2D( normalMap, vNormalMapUv ).xyz')+`
+     .replaceAll('texture2D( normalMap, vNormalMapUv ).xyz',mineral?'normals(normalMap,stoneUV)':'texture2D( normalMap, vNormalMapUv ).xyz')+`
        // Surface-gradient bump mapping in the current tangent plane.
        // This preserves the scanned low-frequency normal underneath.
        vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);
        vec3 tx=cross(sy,normal),ty=cross(normal,sx);
        float det=dot(sx,tx);
        vec3 dH=dFdx(gritH)*tx+dFdy(gritH)*ty;
-       normal=normalize(normal-sign(det)*dH*amplitude/max(abs(det),1.e-12));
+       // Limit relief across a silhouette or a discontinuous normal.
+       vec3 slopeBump=sign(det)*dH*amplitude/max(abs(det),1.e-10);
+       normal=normalize(normal-slopeBump/max(1.,1.26*length(slopeBump)));
      `)
      .replace('#include <roughnessmap_fragment>',`
        #include <roughnessmap_fragment>
-       roughnessFactor=clamp(roughnessFactor+wear*(erosion-.46)*.18-gritH*.41,.14,1.);
+       roughnessFactor=clamp(roughnessFactor+wear*(erosion-.46)*.18-gritH*.41-.19*damp,.14,1.);
      `)
  }
 }
@@ -169,8 +206,9 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity,prepared)
    if(!textures.has(key))textures.set(key,(async()=>{
      const bitmap=await (prepared?.take('tex:'+key)??readImage(key,textureLimit,signal))
      if(dead){bitmap.close();throw new DOMException('Disposed','AbortError')}
+     if(store?.images.has(key)){bitmap.close();return store.images.get(key)}
      const t=new T.Texture(bitmap)
-     if(store&&resident(key))store.images.set(key,t)
+     if(store&&resident(key,store.small))store.images.set(key,t)
      else{own(t);bitmaps.add(bitmap)}
      t.flipY=false
      t.colorSpace=normal||name.endsWith('-n')||name==='patina'||name==='micro'||name.endsWith('-contact')||name.endsWith('-land')?T.NoColorSpace:T.SRGBColorSpace
@@ -195,12 +233,12 @@ export function resources(signal,maxAnisotropy=4,textureLimit=Infinity,prepared)
    if(small)return own(new T.MeshStandardMaterial({vertexColors:true,roughness:kind==='bronze'?.51:.87,
       metalness:kind==='bronze'?.37:0,...opts}))
    const k=imageFor(kind,id)
-   const reuse=store&&(!k||resident(k))
+   const reuse=store&&id!=='cahokia'&&(!k||resident(k,store.small))
    const wear={gao:.53,cahokia:0,lalibela:.8,'lalibela-court':.8,jerusalem:.35,tonga:.82,chichen:.92,giza:.89,delhi:.85,pisa:.64,kyoto:.25,miyakami:.25,nanmadol:.82,tulum:.55,uxmal:.96,raqchi:.36,wudang:.21,aksum:.76}[id]??(id.startsWith('person-')?0:.58)
-   const key=k+'@'+kind+'@'+styleFor(id)+'@'+wear+JSON.stringify(opts)
+   const key=k+'@'+kind+'@'+(wear?id:'')+'@'+styleFor(id)+'@'+wear+JSON.stringify(opts)
    if(reuse&&store.materials.has(key))return store.materials.get(key)
    const material=await surface(kind,opts,true,id)
-   if(id==='cahokia'&&kind==='grass_ground')turf(material,await texture('patina'))
+   if(id==='cahokia'&&kind==='grass_ground')turf(material,await texture('patina'),await texture('meadow'))
    if(wear&&material.map&&kind!=='grass_ground')weather(material,await texture('patina'),await texture('micro'),wear,id==='giza'?.55:1,id,kind,retention)
    if(reuse&&!dead){
       if(store.materials.has(key))return store.materials.get(key)

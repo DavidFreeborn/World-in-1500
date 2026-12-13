@@ -119,10 +119,10 @@ export function build({mat}){
          for(let j=0;j<4;j++)box(j===3?trim:base,0,[.28,.69,.913,1.04][j],.123,pitch,[.56,.26,.185,.08][j],[.47,.378,.326,.401][j])
        }
        // Semicircular zakomary, one to each vault.
-       arch(wall,0,h,.012,0,4.25,h,0,32)
+       arch(wall,0,h,.012,0,4.25,h,0,112)
        let R=3.32,D=.022
        for(const [m,d,t] of [[base,.04,.131],[trim,.115,.04],[wall,.254,.01],[ochre,.014,.123],[trim,.184,.03],[base,.055,.107],[trim,.167,.052],[lead,.1,.103],[lead,.114,-.743]]){
-         arch(m,0,h,D,R,d,h,t,36);R+=d;D+=t
+         arch(m,0,h,D,R,d,h,t,112);R+=d;D+=t
        }
        for(let j=0;j<45;j++){
          const a=(j+.5)*PI/45
@@ -139,16 +139,45 @@ export function build({mat}){
        box(y<2?base:trim,x,y,.175,d+1.14,t,d)
      }
    }
-   for(let j=0;j<n;j++){
-     // Barrel sheeting with standing seams down the fall of the roof.
-     const x=(j+.5-n/2)*pitch,D=(n===4?12.75:17)
-     for(let k=0;k<21;k++)grid(metal(0x606c74,.87+.22*rnd()),28,2,(u,v)=>[
-       x+(4.292+.039*abs(v*2-1))*cos(PI*u),
-       h+(4.292+.039*abs(v*2-1))*sin(PI*u),
-       -D+(k+v)*D/21
-     ],13.5,D/21)
-   }
  }
+ // One groin per bay. Cut the four adjoining roof webs on their shared
+ // diagonal valleys instead of pushing whole barrels through one another.
+ // Parameterising the fall by angle keeps the final courses smooth.
+ function vault(){
+   const A=pitch/2,R=4.324,T=Math.asin(A/R),n=112
+   const iron=metal(0x778590),lip=metal(0x8e9da5),fold=metal(0x4e5a61)
+   function point(a,v,d=0){
+     return [(R+d)*sin(a),h+(R+d)*cos(a),v]
+   }
+   // Smooth sheets with shallow variations in tone. Their borders and
+   // the seams above them share the same circular section.
+   for(let i=0;i<4;i++)local(i*PI/2,0,0,0,()=>{
+     grid(iron,n,12,(u,v)=>{
+       const a=T*(1-2*u),x=abs(R*sin(a))
+       return [...point(a,mix(x,A,v)),.976+.033*cos(a*7)+.017*sin(64*v+.91*a)]
+     },2*R*T,A)
+     // Cap the uphill edge of each diagonal joint once. The narrow
+     // trough sits between two folded rims on the adjoining leaves.
+     const seam=[[-.113,.012],[-.078,.046],[-.059,.058],[-.045,.055],[-.034,.034],[0,.028],[.034,.034],[.045,.055],[.059,.058],[.078,.046],[.113,.012]]
+     grid(fold,64,seam.length-1,(u,v,j,k)=>{
+       const [offset,r]=seam[k],a=T*u,w=R*sin(a)
+       const d=offset*min(1,u*18,(1-u)*72)
+       return [w+d,h+sqrt(R*R-(w-abs(d))**2)+r,w-d]
+     },7,.23)
+     // Long standing seams are tucked into the valley at each end.
+     for(let k=1;k<=7;k++){
+       const v=k*A/7,a=Math.asin((v-.034)/R)
+       const section=[[-.037,.001],[-.014,.013],[-.012,.049],[.006,.052],[.011,.011],[.029,.001]]
+       grid(lip,8*k,section.length-1,(u,t,_,j)=>point(a*(1-2*u),v+section[j][0],section[j][1]),2*a*R,.127)
+     }
+     for(let j=-5;j<=5;j++){
+       const a=T*j/6,x=abs(R*sin(a))+.013
+       grid(fold,2,1,(u,v)=>point(a+.0024*(1-2*u),mix(x,A,v),.011*(1-abs(2*u-1))+.003),.022,A-x)
+     }
+   })
+   orb(lip,0,h+R+.012,0,.143,.054,.143,16,5)
+ }
+ for(let i=0;i<4;i++)for(let j=0;j<3;j++)local(0,(i-1.5)*pitch,0,(j-1)*pitch,vault)
  box(base,0,h/2,0,34,h,25.5)
  for(let i=0;i<4;i++)local(i*PI/2,[0,17,0,-17][i],0,[12.75,0,-12.75,0][i],()=>front(i%2?3:4,i))
  local(PI/2,17,0,0,()=>{
@@ -168,20 +197,61 @@ export function build({mat}){
  function crown(x,z,R,y,major){
    local(0,x,0,z,()=>{
      const n=major?12:8,H=major?7.09:5.72
-     lathe(wall,0,0,[[R+.42,21.1],[R+.42,25.722],[R+.326,25.82],[R+.326,25.94],[R,26.02],[R,y-.91],[R+.07,y-.86],[R+.07,y-.53],[R+.208,y-.45],[R+.208,y-.29],[R+.311,y-.25],[R+.311,y-.094],[R+.415,y-.03],[R+.415,y+.052],[R,y+.052]],84)
-     around(n,()=>slit(0,26.738,y-1.72,R+.02,.306),PI/n)
-     around(n*6,()=>box(ochre,0,y-.693,R+.119,.199,.219,.137))
-     // A pointed helmet over the drum. Treat its sheets as warm-toned
-     // metal, without projecting the documented 1550 gilding backwards.
-     const section=[[1.073,.001],[1.083,.022],[1.045,.058],[1.027,.131],[.99,.229],[.889,.384],[.728,.512],[.547,.625],[.289,.754],[.13,.874],[.067,1]]
-     const point=(k,t,a,d)=>{
-       const [r,v]=section[k],[s,w]=section[k+1],D=mix(r,s,t)*R+d
-       return [D*sin(a),y+mix(v,w,t)*H,D*cos(a)]
+     // Web flashing wraps the cylinder where the vaulted roof runs into
+     // the drum. The bedding rings rise from that line to the window belt.
+     lathe(wall,0,0,[[R+.386,21.1],[R+.386,25.469,lead],[R+.442,25.539,lead],[R+.447,25.672,lead],[R+.318,25.783],[R+.304,25.871],[R+.286,25.91],[R+.274,25.94],[R+.242,25.948],[R+.204,25.997],[R+.071,26.021],[R+.069,26.087],[R,26.123],[R,y-1.011],[R+.062,y-.943],[R+.062,y-.891],[R+.111,y-.86],[R+.111,y-.549],[R+.172,y-.546],[R+.196,y-.5],[R+.216,y-.452],[R+.219,y-.332],[R+.302,y-.302],[R+.326,y-.222],[R+.334,y-.111],[R+.415,y-.03],[R+.415,y+.052],[R,y+.052]],192)
+     const courses=major?17:11,D=(y-27.15)/courses
+     for(let i=1;i<=courses;i++){
+       const Y=26.128+i*D
+       lathe(stone(0xc7baa1),0,0,[[R+.004,Y-.008],[R+.006,Y],[R+.004,Y+.005]],128)
+       around(n*2,()=>rect(base,0,Y-D*.5,R+.006,.011,D),i*.167)
+     }
+     around(n*6,()=>{
+       box(trim,0,y-.693,R+.143,.199,.231,.119)
+       box(ochre,0,y-.792,R+.175,.211,.076,.096,.192,.082)
+     })
+     around(n,()=>{
+       // Splayed limestone reveal recessed into an outer dressed frame.
+       const b=26.646,t=y-1.871,Z=R+.019,r=.321
+       rect(glass,0,(b+t)/2,Z,r*2,t-b)
+       arch(glass,0,t,Z,0,r,t,0,26)
+       let w=r,z=Z
+       for(const [m,d,e] of [[bronze,.032,.016],[dark,.023,.051],[base,.119,.117],[trim,.055,.04],[wall,.091,-.018],[base,.018,-.066],[trim,.087,-.023],[wall,.045,-.174]]){
+         arch(m,0,t,z,w,d,b,e,26);w+=d;z+=e
+       }
+       box(trim,0,b-.054,Z+.119,1.568,.133,.361)
+       box(ochre,0,b-.161,Z+.079,1.495,.089,.261,1.531,.317)
+       for(let j=-1;j<=1;j++)box(iron,j*.174,(b+t+.21)/2,Z+.041,.023,t-b+.21,.025)
+       for(let i=0,Y=b+.343;Y<t+.059;Y+=.38,i++){
+         box(bronze,0,Y,Z+.043,.686,.024,.042)
+         for(let k=-1;k<=1;k++)orb(iron,.174*k,Y,Z+.066,.024,.024,.012,6,3)
+       }
+       for(let j=1;j<10;j++){
+         const a=PI*j/10
+         rod(base,[.507*cos(a),t+.507*sin(a),Z+.229],[.619*cos(a),t+.619*sin(a),Z+.206],.008,.01,4,true)
+       }
+     },PI/n)
+     // A smoothly interpolated helmet, with folded joint caps as separate
+     // relief. Their highlights remain narrow even near a grazing view.
+     const meridian=[[1.067,0],[1.082,.018],[1.078,.031],[1.044,.065],[1.025,.141],[.991,.233],[.892,.383],[.739,.515],[.547,.625],[.299,.755],[.139,.869],[.081,.943],[.068,1]]
+     const interpolate=(a,b,c,d,t)=>b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
+     function point(a,t,delta=0){
+       const q=t*(meridian.length-1),k=min(meridian.length-2,Math.floor(q))
+       const at=j=>interpolate(meridian[max(0,k-1)][j],meridian[k][j],meridian[k+1][j],meridian[min(k+2,meridian.length-1)][j],q-k)
+       const radius=R*at(0)+delta
+       return [radius*sin(a),y+at(1)*H,radius*cos(a)]
      }
      const sheets=major?48:40
-     for(let i=0;i<sheets;i++)for(let k=0;k<section.length-1;k++){
-       grid(metal(0xd9ac60,.897+rnd()*.193),4,1,(u,v)=>point(k,v,(i+u)*tau/sheets,u===0||u===1?.037:0),tau*R/sheets,H*(section[k+1][1]-section[k][1]))
-     }
+     grid(metal(0xdeb46e),sheets*5,76,(u,v)=>{
+       const k=Math.floor(u*sheets+.0001),f=.974+.027*cos(k*2.37)+.021*sin(k*7.46+2*v)
+       return [...point(u*tau,v),f]
+     },tau*R,H*1.221)
+     around(sheets,()=>{
+       const ridge=[[-.033,.001],[-.009,.023],[.009,.025],[.029,.001]]
+       grid(metal(0xd5a358),3,48,(u,v,i)=>point(ridge[i][0]/R,v,ridge[i][1]*min(1,2*(1.07-v))),.071,H*1.21)
+     })
+     for(const f of [.194,.329,.448,.553,.646,.74,.861])grid(metal(0xb98c4a),sheets*3,2,(u,v)=>point(u*tau,f+.0018*(2*v-1),.004+.009*sin(PI*v)),tau*R,.03)
+     lathe(bronze,0,0,[[R+.16,y-.01],[R*1.076,y+.017],[R*1.086,y+.034],[R*1.087,y+.097],[R*1.075,y+.15]],176)
      const Y=y+H
      lathe(bronze,0,0,[[.41,Y-.21],[.4,Y+.088],[.29,Y+.146],[.238,Y+.348],[.112,Y+.596]],18)
      orb(gold,0,Y+.662,0,.297,.355,.297,20,10)
@@ -189,7 +259,11 @@ export function build({mat}){
      box(gold,0,Y+2.55,0,1.79,.121,.115)
      box(gold,0,Y+3.095,0,.862,.102,.1)
      rod(gold,[-.53,Y+1.95,0],[.53,Y+1.543,0],.056,.056,4,true)
-     around(4,()=>rod(bronze,[0,Y+1.46,0],[0,y+H*.302,R*.945],.013,.013,5),PI/4)
+     around(4,()=>{
+       const end=point(0,.437,.011)
+       grid(bronze,6,31,(u,v)=>[.015*sin(tau*u),mix(Y+1.46,end[1],v)-.31*sin(PI*v),v*end[2]+.015*cos(tau*u)],.092,H)
+       orb(gold,0,end[1],end[2],.065,.063,.049,8,5)
+     },PI/4)
    })
  }
  crown(4.25,0,4.6,34.505,true)

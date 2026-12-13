@@ -31,7 +31,7 @@ foreach($name in 'pine_tree_01','island_tree_03'){
  }
 }
 
-foreach ($t in 'sandstone_cracks','white_plaster_rough_01','rock_face_04','clay_floor_001') {
+foreach ($t in 'sandstone_cracks','white_plaster_rough_01','rock_face_04','clay_floor_001','bark_brown_02','clay_plaster','mud_cracked_dry_03','withered_grass','brown_mud_dry') {
   Get-AtlasSource "https://api.polyhaven.com/files/$t" "$t.json"
   $data = Get-Content -Raw ".cache/$t.json" | ConvertFrom-Json
   foreach ($channel in 'Diffuse','Displacement','nor_gl'){

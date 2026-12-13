@@ -10,46 +10,164 @@ export const profile={
 }
 
 export function build({mat}){
-  const {material,rnd,face,grid,box,rod,orb,lathe,around,local,flower,finish}=atelier(mat,1819)
-  const stone=material('stone',1.467),plaster=material('plaster',3.12)
-  const grey=stone(0x786256),deep=stone(0x695149),buff=stone(0xc6a27e),pink=stone(0xb48e71),pale=stone(0xcebaa1)
-  const dressed=()=>stone([0xad8f73,0xc19c7b,0xbb9884,0xbb9272,0xc3987a,0xa88775][Math.floor(6*rnd())],.877+.233*rnd())
+  const {material,rnd,face,grid,box,rod,orb,lathe,around,local,flower,boss,finish}=atelier(mat,1819)
+  const stone=material('stone',1.467,{side:2}),plaster=material('plaster',3.12)
+  const grey=stone(0x766459),buff=stone(0xc5ab91),pink=stone(0xb09a89),pale=stone(0xcab6a0)
+  const dressed=()=>stone([0xac9784,0xb9a388,0xb99f8a,0xb99e8d,0xbda083,0xa99080][Math.floor(6*rnd())],.877+.233*rnd())
   const rubble=()=>stone([0x987961,0x715f5a,0x806d64,0x957a6f,0x887266,0x755f57][Math.floor(6*rnd())],.824+.284*rnd())
   const {height:H,terrace:B,crown:topR}=profile
   const dome=y=>profile.at(y)
   const T=dome(B)+1.753,F=T+B*.2,G=F+2.9
-  // Rough, horizontal sandstone courses interrupted by remnants of render.
-  function stonework(y0,y1,rad){
-    let y=y0
+  const clamp=x=>Math.max(0,Math.min(1,x))
+  const smooth=t=>t*t*(3-2*t)
+  const hash=(i,j)=>{
+    let n=Math.imul(i,16807)^Math.imul(j,160481183)
+    n=Math.imul(n^(n>>>16),0x21f0aaad)
+    n=Math.imul(n^(n>>>15),0x735a2d97)
+    return ((n^(n>>>16))>>>0)/2147483648-1
+  }
+  function field(x,y){
+    const i=Math.floor(x),j=Math.floor(y),u=smooth(x-i),v=smooth(y-j)
+    return mix(mix(hash(i,j),hash(i+1,j),u),mix(hash(i,j+1),hash(i+1,j+1),u),v)
+  }
+  // The revetment is a succession of shallow sandstone slabs, not fired
+  // bricks. Lay a continuous recessed surface beneath the stones. The
+  // reversed surface inside the solid mound also occludes the sky when a
+  // camera comes too close to the joints on the steep upper courses.
+  const core=stone(0x857b73)
+  const finishCoat=plaster(0xb1a590)
+  const lip=plaster(0x908574)
+  function stonework(y0,y1,rad,upper){
+    const centre=(y0+y1)/2
+    const bed=(a,y,d=0)=>polar(a,y,rad(y)+d)
+    grid(core,398,upper?81:32,(u,v)=>bed(u*tau,mix(y0,y1,v),-.019),tau*rad(centre),y1-y0)
+    let y=y0,course=0
+    const path=(a,h,bias)=>{
+      const r=rad(h)
+      const x=sin(a)*r,z=cos(a)*r
+      const t=field(.331*x+.133*z,.311*z+.121*h)+.43*field(x*.74-z*.137,z*.88-.246*h)
+      const w=field(2.638*x+1.927*z,bias*3.041-.569*x+.699*z)
+      return h+clamp(Math.min(y1-h,h-y0)*11)*(.046*t+.013*w)
+    }
     while(y<y1){
-      const next=Math.min(y1,y+.094+.142*rnd())
-      const n=round(tau*rad(y)/(.303+.154*rnd())),start=tau*rnd()
-      const P=(u,h,r=0)=>polar(start+tau*u/n,h,rad(h)+r)
-      grid(deep,144,1,(u,v)=>P(u*n,mix(y,next,v),-.017),tau*rad(y),next-y)
-      let a=0
-      for(let j=0;j<n;j++){
-        const b=j===n-1?n:j+.73+rnd()*.54
-        const r=rnd()*.032,ang=start+(a+b)*PI/n
-        const patches=sin(9*ang+y*.242)+.57*cos(17*ang-y*.683)+.414*sin(y*1.74+ang*5)+.418*cos(4.33*y-ang*16)
-        const plastered=y>B+.175&&patches>1.47+rnd()*.148
-        const d=plastered?.058:r
-        const a0=a+.007,b0=b-.007
-        const h0=y+.004,h1=next-.003
-        const p=P(a0,h0,d),q=P(b0,h0,d),s=P(b0,h1,d),l=P(a0,h1,d)
-        face(plastered?plaster(0xc8ae91,.954+.082*rnd()):rubble(),p,q,s,l)
-        face(grey,l,s,P(b0,next,-.019),P(a0,next,-.019))
+      const high=(y-y0)/(y1-y0)
+      const h=(.106+.105*rnd())*(upper?1-.384*high**4:1.101)
+      const next=y1-y<h*1.42?y1:y+h
+      const total=round(tau*rad(y)/(.516+.327*rnd())),start=tau*rnd()
+      let a=start
+      const delta=tau/total
+      const tint=.972+.089*rnd()
+      for(let j=0;j<total;j++){
+        const b=start+(j+1+(j===total-1?0:(rnd()-.5)*.762))*delta
+        const x=sin((a+b)/2)*rad(y),z=cos((a+b)/2)*rad(y)
+        const wet=.07*field(x*.713+.47*z,y*.904+z*.373)+.036*field(3.17*x,y*2.733)
+        const stoneTint=(.92+.147*rnd()+wet)*tint
+        const brick=stone([0x998a81,0xa49589,0x948b84,0xaba08e,0xa09188,0x93877f][Math.floor(6*rnd())],stoneTint)
+        const length=(b-a)*rad(y),height=next-y
+        const pitch=(rnd()-.5)*.127
+        const d=.001+.017*rnd()
+        const chipped=.005+.017*rnd()
+        const middle=.221+.573*rnd()
+        // Ten irregular corners, with one larger spall on the
+        // upper or lower arris and a gradual bevel to the recessed joint.
+        const corners=[
+          [.013,.12+.12*rnd()],[.065,.02],[middle,.018+.031*rnd()],[.923,.017],
+          [.989,.171],[.991,.86],[.947,.98],[1-middle,.977-.05*rnd()],
+          [.077,.98],[.013,.744+.18*rnd()]
+        ]
+        const spall=Math.floor(rnd()*corners.length)
+        const anchor=corners.map(([u,v],i)=>{
+          const bulk=(i===spall?1.72:.44+.497*rnd())*chipped
+          const s=u+pitch*(v-.5)*height/length
+          const e=bulk/length,f=.591*bulk/height
+          return [s,v,clamp(s+e*(1-2*u)),clamp(v+f*(1-2*v)),.932+.134*rnd()]
+        })
+        const offsetU=rnd()*5.67,offsetV=rnd()*8.1
+        // Give each slab planar metric UVs. A shared centre and ten
+        // bevelled edges avoid a seam or pinching across the broad face.
+        const {p,indices,uv,colour}=brick.data
+        const base=p.length/3
+        const rise=hypot(height,rad(y)-rad(next))
+        const point=(u,v,d,gain)=>{
+          const angle=mix(a,b,u)
+          const h=mix(path(angle,y,course),path(angle,next,course+1),v)
+          p.push(...bed(angle,h,d))
+          uv.push(offsetU+u*length,offsetV+v*rise)
+          colour.push(brick.c.r*gain,brick.c.g*gain,brick.c.b*gain)
+        }
+        for(const [u,v,,,f] of anchor)point(u,v,-.023,.716*f)
+        for(const [i,[,,s,t,f]] of anchor.entries())point(s,t,d+.009*(f-.93)-.005*(spall===i),f)
+        point(.482,.536,d+.004,1.03)
+        for(let k=0;k<10;k++){
+          const v=base+k,w=base+(k+1)%10
+          indices.push(v,w,w+10,v,w+10,v+10,v+10,w+10,base+20)
+        }
         a=b
       }
-      y=next
+      y=next;course++
+    }
+    // Marshall identified patches of the thick levelling coat on the
+    // masonry. Clip an independent sheet across many courses and close
+    // its eroded edge against the stones. No pencil-straight block edges.
+    const nc=426,nr=upper?80:32
+    function vertex(i,j){
+      const a=i*tau/nc,y=mix(y0,y1,j/nr),[x,,z]=bed(a,y)
+      const q=x*.782-z*.477,t=z*.713+.463*x
+      const soft=field(t*.287+y*.114,q*.338+y*.36)
+      const grain=field(t*1.627-.551*y,q*1.39+.781*y)
+      const erosion=.476*field(q*.773+y*.743,t*.717-.115*y)+.241*grain+.135*hash(i%nc,j)
+      const h=(upper?.56:.725)-soft-erosion+Math.max(0,1.118-Math.min(j,nr-j)*.21)
+      return {a,y,grain,h}
+    }
+    const volume=v=>[...bed(v.a,v.y,.059+.023*clamp(-v.h*3)+.0071*v.grain),.924+.076*v.grain+.056*clamp(-v.h*5)]
+    const rim=v=>bed(v.a,v.y,-.012)
+    let row=Array.from({length:nc+1},(_,i)=>vertex(i,0))
+    for(let j=1;j<=nr;j++){
+      const next=Array.from({length:nc+1},(_,i)=>vertex(i,j))
+      for(let i=0;i<nc;i++){
+        const cell=[row[i],row[i+1],next[i+1],next[i]]
+        if(cell.every(p=>p.h>=0))continue
+        const poly=[]
+        for(let k=0;k<4;k++){
+          const p=cell[k],q=cell[(k+1)%4]
+          if(p.h<0)poly.push(p)
+          if((p.h<0)!==(q.h<0)){
+            const u=p.h/(p.h-q.h)
+            const m={a:mix(p.a,q.a,u),y:mix(p.y,q.y,u),grain:mix(p.grain,q.grain,u),h:0}
+            poly.push(m)
+          }
+        }
+        const points=poly.map(volume)
+        for(let k=1;k<poly.length-1;k++)face(finishCoat,points[0],points[k],points[k+1],null,.291*i,.136*j)
+        for(let k=0;k<poly.length;k++){
+          const l=(k+1)%poly.length
+          if(poly[k].h===0&&poly[l].h===0)face(lip,points[l],points[k],rim(poly[k]),rim(poly[l]))
+        }
+      }
+      row=next
     }
   }
-  stonework(.007,B,y=>F-.2*y)
-  stonework(B,H,dome)
-  lathe(pink,0,0,[[T,B],[dome(B)-.032,B],[dome(B)-.032,B-.025]],196)
-  lathe(grey,0,0,[[topR,H],[0,H]],128)
+  stonework(.001,B,y=>F-.2*y,false)
+  stonework(B,H,dome,true)
+  // Both edges overlap the backing surface. The terrace is paved in
+  // radial bays to stop light leaking around the foot of the dome.
+  lathe(pink,0,0,[[T-.039,B-.092],[T+.005,B],[dome(B)-.092,B],[dome(B)-.092,B-.081]],296)
+  lathe(grey,0,0,[[topR+.005,H-.041],[topR+.002,H],[0,H]],192)
   function segment(a,b,work){
     const dx=b[0]-a[0],dz=b[2]-a[2],len=hypot(dx,dz)
     local(atan2(-dz,dx),.5*(a[0]+b[0]),(a[1]+b[1])*.5,.5*(a[2]+b[2]),()=>work(len,b[1]-a[1]))
+  }
+  function shaft(m,x,y,z,w,bar,d){
+    const lip=Math.min(w,d)*.108
+    const shape=[[-w*.5+lip,d*.5],[w*.5-lip,d*.5],[w*.5,d*.5-lip],[w*.5,lip-d*.5],
+      [w*.5-lip,-d*.5],[-w*.5+lip,-d*.5],[-w*.5,lip-d*.5],[-w*.5,d*.5-lip]]
+    const base=shape.map(([s,t])=>[x+s,y,z+t])
+    const top=shape.map(([s,t])=>[x+s*(.968+.026*rnd()),y+bar,z+t*(.968+.026*rnd())])
+    for(let j=0;j<8;j++){
+      const k=(j+1)%8
+      face(m,base[j],base[k],top[k],top[j])
+      face(m,base[k],base[j],[x,y,z]);face(m,top[j],top[k],[x,y+bar,z])
+    }
   }
   // Each upright has broad bevels. Crossbars are oval in section, their
   // narrow ends tenoned into the posts in the original construction.
@@ -59,32 +177,27 @@ export function build({mat}){
       const m=small?buff:dressed(),x=-len/2,y=-dy/2
       if(post){
         const w=small?.237:.443*s,d=small?.205:.405*s
-        box(m,x,y+bar/2,0,w,bar,d*.813)
-        box(m,x,y+bar/2,0,w*.812,bar,d)
-        for(const k of [-1,1])for(const j of [-1,1]){
-          const p=[x+k*w*.5,y,j*d*.405],q=[x+k*w*.405,y,j*d*.5]
-          const top=v=>[v[0],v[1]+bar,v[2]]
-          if(k*j===1)face(m,q,p,top(p),top(q))
-          else face(m,p,q,top(q),top(p))
-        }
+        shaft(m,x,y,0,w,bar,d)
         if(small)flower(pink,x,y+bar*.5,.11,.099,8)
       }
       const count=slope?2:3
       for(let i=0;i<count;i++){
         const z=small?.057:.139*s,ry=bar/(2*count+2)
         const center=bar*(i+1)/(count+1)
-        grid(small?buff:dressed(),10,1,(u,v)=>[mix(x,-x,v),center+mix(y,-y,v)+ry*sin(-tau*u),z*cos(tau*u)],tau*ry,len)
+        grid(small?buff:dressed(),13,1,(u,v)=>[mix(x,-x,v),center+mix(y,-y,v)+ry*sin(-tau*u),z*cos(tau*u)],tau*ry,len)
       }
-      const r=small?.099:.232*s,lower=bar+.008,half=cap*.553
+      const r=small?.099:.232*s,half=cap*.553
       const stoneCap=dressed()
-      const p=(u,v)=>[mix(x,-x,v),lower+mix(y,-y,v)+half+.449*cap*sin(u),-r*cos(u)]
-      grid(stoneCap,8,1,(u,v)=>p(u*PI,v),r*PI,len)
-      for(const k of [-1,1]){
-        const p=(x,y)=>[k*x,bar+k*y,k*r]
-        const upper=v=>[v[0],v[1]+half+.009,v[2]]
-        face(stoneCap,p(x,y),p(-x,-y),upper(p(-x,-y)),upper(p(x,y)))
+      const profile=[[-r,bar],...Array.from({length:11},(_,i)=>{
+        const a=i*PI/10
+        return [-r*cos(a),bar+.008+half+.449*cap*sin(a)]
+      }),[r,bar]]
+      const rim=(k,i)=>[x*k,y*k+profile[i][1],profile[i][0]]
+      for(let i=0;i<profile.length;i++){
+        const j=(i+1)%profile.length
+        face(stoneCap,rim(1,i),rim(1,j),rim(-1,j),rim(-1,i))
+        for(const k of [-1,1])face(stoneCap,rim(k,k>0?j:i),rim(k,k>0?i:j),[x*k,y*k+bar+half,0])
       }
-      face(stoneCap,[x,bar+y,-r],[-x,bar-y,-r],[-x,bar-y,r],[x,bar+y,r])
     })
   }
   // Northern quadrants are circular. The southern approach widens out
@@ -96,7 +209,7 @@ export function build({mat}){
     for(let j=0;j<29;j++)rail(ground(mix(a,b,j/29)),ground(mix(a,b,(j+1)/29)))
     const p=ground(b)
     local(b,...p,()=>{
-      box(dressed(),0,1.2685,0,.443,2.537,.405)
+      shaft(dressed(),0,0,0,.443,2.537,.405)
       box(dressed(),0,2.864,0,.475,.672,.46)
     })
   }
@@ -119,23 +232,192 @@ export function build({mat}){
       const low=Math.min(a,b),high=Math.max(a,b)
       const end=k>0?high:low
       const p=(r,y)=>polar(end,y,r)
-      const inner=F-.2*h
+      const inner=T-.092
       if(k>0)face(pink,p(outer,0),p(inner,0),p(inner,h),p(outer,h))
       else face(pink,p(inner,0),p(outer,0),p(outer,h),p(inner,h))
     }
     for(let j=0;j<15;j++){
-      const p=i=>polar(k*(land+i*length/15),B*(1-i/15)+.109,outer-.055)
+      const p=i=>polar(k*(land+i*length/15),B*(1-i/15)+.142,outer-.055)
       const a=p(j),b=p(j+1)
       rod(grey,a,b,.142,.142,4,true)
       rail(k>0?a:b,k>0?b:a,.398,true)
     }
   }
+  // Build up the cheek walls of the landing and the two stairs in courses
+  // just short of each tread. The solid backing also closes the risers.
+  for(let row=0;row<25;row++){
+    const a=land+(25-row)*length/25
+    const n=round(outer*2*a/(.494+.184*rnd()))
+    const left=B*row/25,right=B*(row+1)/25
+    let start=-a
+    for(let j=0;j<n;j++){
+      const end=j===n-1?a:mix(-a,a,(j+1+(rnd()-.5)*.489)/n)
+      const d=.005+.015*rnd(),m=dressed()
+      const outline=[
+        [outer-.006,left+.001],[outer+d,left+.011],[outer+d,right-.016],[outer-.005,right-.004]
+      ]
+      lathe(m,0,0,outline,2,start+.00008,end-.00008)
+      for(const a of [start+.00008,end-.00008]){
+        const corners=outline.map(([r,h])=>polar(a,h,r))
+        if(a<end-.00008)corners.reverse()
+        face(m,...corners)
+      }
+      start=end
+    }
+  }
   // Harmika. The coping fixes the eight-post layout on each side.
   const W=6.553
   around(4,()=>{
-    for(let j=0;j<7;j++)rail([(j/7-.5)*W,H,W*.5],[((j+1)/7-.5)*W,H,W*.5],.86)
+    for(let j=0;j<7;j++)rail([(j/7-.5)*W,H,W*.5],[((j+1)/7-.5)*W,H,W*.5],.8665)
   })
   lathe(pale,0,0,[[.768,H],[.768,H+.772],[.852,H+.812],[.852,H+.894],[.733,H+1.142],[.31,H+1.306],[0,H+1.306]],36)
+  // South torana. Four lions share a single block. The locks of the
+  // mane are carved into the chest, with a staggered scallop on each row.
+  function lions(x){
+    local(0,x,3.74,0,()=>{
+      lathe(buff,0,0,[[.36,-.082],[.49,.01],[.516,.047],[.499,.068],[.48,.075],[.48,.252],[.517,.263],[.517,.291],[.478,.307],[0,.307]],40)
+      around(18,i=>{
+        const points=[[-.075,.069],[-.058,.19],[0,.242],[.058,.19],[.075,.069],[0,.117]]
+        boss(i%2?pink:buff,points.reverse(),.474,.049)
+        boss(pale,[[-.029,.141],[0,.096],[.029,.141],[0,.223]],.494,.038)
+      })
+      lathe(pink,0,0,[[.345,.283],[.343,.58],[.398,.781],[.368,1.198],[.32,1.503],[.448,1.596],[.472,1.61],[.477,1.645],[.392,1.789]],32)
+      around(4,()=>{
+        for(const s of [-1,1]){
+          const leg=[[.31,.138,.374,.066],[.377,.137,.338,.074],[.492,.141,.332,.066],[.752,.142,.333,.105],[.922,.129,.309,.121],[1.029,.121,.267,.079]]
+          grid(buff,12,5,(u,v,i,j)=>{
+            const [h,x,z,r]=leg[j]
+            return [x*s+r*sin(tau*u),h,z+r*cos(tau*u)]
+          },.55,.72)
+          orb(buff,.138*s,.353,.397,.091,.058,.111,11,6)
+          for(let j=-1;j<=1;j++)orb(buff,.138*s+.05*j,.339,.472-.013*abs(j),.028,.039,.052,7,4)
+        }
+        const mane=[[.75,.182,.158],[.824,.257,.216],[.937,.295,.258],[1.038,.282,.231],[1.18,.213,.161],[1.31,.189,.134],[1.425,.163,.123]]
+        grid(buff,52,32,(u,v)=>{
+          const h=.75+.675*v
+          const k=Math.max(0,mane.findIndex(line=>line[0]>=h)-1)
+          const lo=mane[k],hi=mane[k+1],t=clamp((h-lo[0])/(hi[0]-lo[0]))
+          const a=tau*u
+          const wave=PI*2*10*v+1.74*cos(13*a)
+          const lock=.56*cos(26*a)+.774*sin(wave)-.34*sin(wave*2)
+          const d=.013*lock
+          return [(mix(lo[1],hi[1],t)+d)*sin(a),h,.244+(mix(lo[2],hi[2],t)+d)*cos(a),.943+.135*lock]
+        },1.35,.69)
+        orb(buff,0,1.369,.337,.198,.187,.197,17,11)
+        for(const k of [-1,1]){
+          orb(buff,.155*k,1.502,.372,.062,.065,.043,10,6)
+          orb(pink,.154*k,1.507,.395,.043,.046,.023,10,6)
+          orb(buff,.091*k,1.36,.458,.104,.121,.083,11,7)
+          rod(buff,[.027*k,1.437,.502],[.136*k,1.423,.468],.041,.024,8)
+          orb(pink,.083*k,1.39,.532,.046,.017,.013,9,5)
+          orb(buff,.083*k,1.391,.536,.032,.009,.01,8,5)
+          orb(buff,.061*k,1.318,.544,.081,.055,.078,12,6)
+        }
+        orb(pink,0,1.273,.524,.106,.041,.093,12,5)
+        orb(buff,0,1.233,.533,.107,.053,.087,12,5)
+        orb(buff,0,1.374,.534,.055,.09,.061,10,5)
+        orb(pink,0,1.352,.586,.056,.034,.036,10,5)
+        for(const s of [-1,1])orb(grey,.027*s,1.354,.613,.013,.009,.009,7,4)
+      },PI/4)
+      around(12,()=>boss(buff,[[-.079,1.571],[0,1.47],[.079,1.571],[0,1.62]],.375,.06))
+    })
+  }
+  // Rounded relief cut on a recessed field. The motif set takes its
+  // subjects from the carvings, without attempting a complete narrative.
+  function leaf(x,y,z,dx,dy,r,m=buff){
+    const norm=r/hypot(dx,dy)
+    grid(m,3,4,(u,t)=>{
+      const a=(1-u*2),w=(.86+.318*t)*sin(PI*t)**.68+.037
+      return [x+dx*t-dy*norm*a*w,y+dy*t+dx*norm*a*w,z-.005+.737*r*w*(1-a*a),.87+.19*w]
+    },r*2,hypot(dx,dy))
+  }
+  function tendril(m,at,n,r){
+    grid(m,n,5,(u,v)=>{
+      const [x,y,z]=at(u),[a,b]=at(u+.001)
+      const t=PI*v,den=hypot(a-x,b-y)||1
+      return [x+(b-y)*r*cos(t)/den,y-(a-x)*r*cos(t)/den,z+r*sin(t)]
+    },.4,PI*r)
+  }
+  function relief(x,y,z,type){
+    local(0,x,y,z,()=>{
+      if(type===0){
+        // Stupa, railing and finial
+        const bell=Array.from({length:15},(_,i)=>[.175*cos(i*PI/14),.159*sin(i*PI/14)-.061])
+        boss(buff,bell,-.007,.074)
+        for(let j=0;j<3;j++)box(buff,0,-.077-j*.042,.018,.371+.032*j,.044,.056)
+        for(let j=-3;j<=3;j++)box(pale,j*.058,-.118,.046,.025,.111,.032)
+        box(buff,0,.109,.011,.137,.042,.04)
+        box(buff,0,.162,.011,.023,.123,.036)
+        for(let j=0;j<2;j++)orb(buff,0,.156+j*.035,.019,.093-j*.023,.014,.021,8,4)
+        for(const s of [-1,1]){
+          leaf(.195*s,-.01,0,-.054*s,.12,.039)
+          leaf(.195*s,-.01,0,.051*s,.108,.045)
+        }
+      }else if(type===1){
+        const p=(u)=>[.034*sin(6*u),u*.347-.177,.011]
+        tendril(buff,p,8,.027)
+        box(buff,0,-.166,.014,.358,.057,.045)
+        for(let j=-3;j<=3;j++){
+          const a=j*.465
+          const dx=.214*sin(a),dy=.192*cos(a)
+          leaf(0,.012,0,dx,dy,.035)
+          leaf(.5*dx,.5*dy,.007,.55*dx,.58*dy,.043,j%2?buff:pale)
+        }
+        for(const s of [-1,1]){
+          tendril(buff,u=>[s*(.206*u),-.09+.135*u*u,.023],6,.017)
+          leaf(s*.121,-.041,.004,s*.081,-.083,.044)
+        }
+      }else{
+        for(let j=0;j<12;j++){
+          const a=j*PI/6
+          leaf(0,0,.002,.201*sin(a),.201*cos(a),.038)
+          leaf(0,0,.026,.119*sin(a+PI/12),.119*cos(a+PI/12),.024)
+        }
+        orb(pale,0,0,.035,.054,.054,.033,9,4)
+        tendril(pink,u=>[.207*sin(u*tau),.207*cos(u*tau),.006],18,.013)
+        for(const a of [-1,1])for(const b of [-1,1])leaf(.241*a,.185*b,.002,-.086*a,-.048*b,.041)
+      }
+    })
+  }
+  function elephant(x,y,z,dir){
+    local(0,x,y,z,()=>{
+      orb(buff,-dir*.04,.019,.008,.163,.125,.064,12,7)
+      for(const k of [-1,1]){
+        for(const s of [-1,1]){
+          const a=(.096*k+.039*s)*dir-.06*dir
+          rod(buff,[a,.017,.022],[a+.029*s,-.165,.024],.044,.031,7)
+          orb(buff,a+.029*s+.01*dir,-.167,.021,.046,.023,.037,7,3)
+        }
+      }
+      orb(buff,.123*dir,.062,.023,.107,.099,.071,10,6)
+      orb(pale,.061*dir,.066,.07,.066,.068,.037,9,5)
+      orb(pink,.147*dir,.082,.091,.012,.01,.008,6,4)
+      tendril(buff,u=>[(.186+.036*u+.018*sin(5*u))*dir,.052-.201*u,.026],9,.028)
+      leaf(.245*dir,-.044,.034,-.099*dir,.049,.023,pale)
+      tendril(buff,u=>[-dir*(.175+.053*sin(2.6*u)),.062-.176*u,.01],7,.012)
+      for(const k of [-1,1])leaf(-.064+.076*k,.118,.026,.057*k,.087,.032)
+    })
+  }
+  function vine(x,y,z,s,pitch,seed){
+    const h=.121
+    const P=u=>[x+(u-.5)*s,y+(u-.5)*pitch+h*sin(u*tau),z]
+    tendril(buff,P,14,.022)
+    tendril(buff,u=>[x-.128*sin(tau*u),y+.047*cos(tau*u),z+.001],16,.013)
+    for(const d of [-1,1]){
+      const k=d*.22*s
+      const b=y+d*.044
+      tendril(buff,u=>[x+k+.104*cos(PI*u),b+d*.097*sin(PI*u),z+.002],7,.014)
+      leaf(x+k,b,z+.001,-d*.117,d*.135,.067)
+      leaf(x+k,b,z+.003,d*.114,d*.102,.054)
+      leaf(x+k,b,z+.004,0,d*.14,.048,seed%3?buff:pale)
+      leaf(x+d*.33*s,y-d*.187,z+.003,.084*d,d*.24,.057)
+      if(seed%4===1&&d===1){
+        orb(buff,x+k,y-.034,z+.02,.085,.049,.033,8,4)
+        orb(buff,x+k+.062,y+.025,z+.019,.039,.044,.028,8,4)
+        leaf(x+k+.131,y+.023,z+.013,-.061,.011,.024)
+      }
+    }
+  }
   // Animal capitals above each pair of gate posts.
   function carving(x,y,z,type){
     local(0,x,y,z,()=>around(4,()=>{
@@ -156,12 +438,6 @@ export function build({mat}){
           rod(pink,prev,p,.088-.052*(u-.11),.088-.052*u,7)
           prev=p
         }
-      }else if(type===0){
-        orb(pink,0,.469,.398,.215,.22,.197,10,6)
-        orb(buff,0,.498,.524,.161,.166,.135,9,5)
-        for(const k of [-1,1])orb(buff,.119*k,.63,.518,.067,.069,.036,8,4)
-        orb(pale,0,.428,.623,.109,.067,.063,8,5)
-        orb(grey,0,.462,.682,.039,.023,.016,7,4)
       }else{
         orb(buff,0,.507,.435,.129,.136,.113,9,6)
         for(const k of [-1,1]){
@@ -183,24 +459,33 @@ export function build({mat}){
   function gate(i){
     for(const k of [-1,1]){
       const x=k*1.432
-      box(pink,x,2.179,0,.745,4.358,.693)
-      for(const y of [.12,.354,4.147,4.374])box(buff,x,y,0,.898,.154,.826)
+      const tall=i===0?3.783:4.41
+      shaft(pink,x,0,0,.745,tall,.693)
+      for(const y of [.124,tall-.106])box(buff,x,y,0,.829,.163,.785)
       local(0,x,0,0,()=>around(4,j=>{
-        const z=j%2?.38:.356
+        const z=j%2?.374:.348
         for(let a=0;a<6;a++){
-          const y=.756+a*.592
-          box(grey,0,y,z,.617,.525,.025)
-          box(dressed(),0,y,z+.026,.56,.464,.038)
-          flower(buff,0,y,z+.047,.202,(a+j+i)%2?8:6)
+          const len=(tall-.378)/6
+          const y=.19+len*(a+.5)
+          box(pink,0,y,z,.59,len-.024,.037)
+          for(const s of [-1,1]){
+            box(buff,s*.278,y,z+.02,.032,len-.023,.042)
+            box(buff,0,y+s*(len*.5-.026),z+.021,.547,.033,.047)
+          }
+          relief(0,y,z+.019,(a+j+i+(k+1)/2)%3)
         }
       }))
-      box(pink,x,4.502,0,1.074,.166,.953)
-      carving(x,4.566,0,i)
-      box(buff,x,5.282,0,1.176,.168,1.026)
+      if(i===0)lions(x)
+      else{
+        box(pink,x,4.472,0,1.036,.224,.953)
+        carving(x,4.566,0,i)
+        box(buff,x,5.282,0,1.118,.168,1.026)
+      }
+      box(buff,x,5.426,0,i===0?.801:1.18,.21,i===0?.683:1.026)
       for(let j=0;j<2;j++){
-        const y=6.349+j*1.301
-        box(pink,x,y,0,.753,.726,.675)
-        for(const a of [-1,1])local(a===1?0:PI,x,y,0,()=>flower(buff,0,0,.346,.313,12))
+        const y=6.498+j*1.301
+        shaft(pink,x,y-.362,0,.753,.724,.675)
+        for(const a of [-1,1])local(a===1?0:PI,x,y,0,()=>relief(0,0,.338,(j+i+2)%3))
       }
     }
     for(let j=0;j<3;j++){
@@ -216,25 +501,32 @@ export function build({mat}){
         }
       }
       for(const k of [-1,1]){
-        orb(pink,k*half,y,0,.361,.352,.287,14,8)
+        rod(pink,[k*half,y,-.281],[k*half,y,.281],.349,.349,29)
         local(k===1?0:PI,0,0,0,()=>{
-          for(let a=-7;a<=7;a++){
-            const x=a*(half-.32)/7
-            for(const s of [-1,1])box(buff,x,y+rise(x)+s*.268,.303,(half-.317)/7,.061,.062)
-            flower(buff,x,y+rise(x),.301,.186,7+(a+7+i)%3)
+          const step=half/5.5
+          for(const dir of [-1,1]){
+            grid(buff,26,7,(u,v)=>{
+              const x=half*(2*u-1),a=PI*(v-.5)
+              return [x,y+rise(x)+dir*.285+.046*sin(a),.282+.049*cos(a)]
+            },2*half,.15)
+          }
+          for(let a=-5;a<=5;a++){
+            const x=a*step,cy=y+rise(x)
+            if((a===0&&i===0&&j===1)||(a===0&&i!==0)||abs(a)===3){
+              if(j===0&&abs(a)===3)elephant(x,cy,.289,a<0?1:-1)
+              else relief(x,cy,.291,a===0?((i===0||j===1)?0:1):2)
+            }else vine(x,cy,.286,step,rise(x+step*.5)-rise(x-step*.5),j+a+i)
           }
           for(const s of [-1,1]){
-            let last
-            for(let n=0;n<=26;n++){
-              const a=n*3.423*PI/26,r=.292*(1-.812*n/26)
-              const p=[s*(half+r*cos(a)),y+r*sin(a),.263]
-              if(last)rod(buff,last,p,.043,.043,5)
-              last=p
+            const spiral=u=>{
+              const a=u*3.423*PI,r=.292*(1-.812*u)
+              return [s*(half+r*cos(a)),y+r*sin(a),.282]
             }
+            tendril(buff,spiral,53,.051)
           }
         })
       }
-      if(j<2)for(const x of [-.567,0,.567])box(dressed(),x,y+.824,0,.231,.688,.441)
+      if(j<2)for(const x of [-.567,0,.567])shaft(dressed(),x,y+.482,0,.231,.705,.441)
     }
     box(pink,0,8.927,0,.684,.266,.482)
     wheel(0,9.642,0,.651,16)
@@ -256,7 +548,7 @@ export function build({mat}){
     }
     for(const [x,d] of [[2.266,2.236],[4.598,2.237]]){
       const m=dressed()
-      box(m,x,1.2685,z+d,.443,2.537,.405)
+      shaft(m,x,0,z+d,.443,2.537,.405)
       box(m,x,2.864,z+d,.475,.672,.46)
     }
     local(0,0,0,z+4.317,()=>gate(i))

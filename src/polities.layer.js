@@ -48,7 +48,7 @@ function arrange(pins,span){
 
 const $=s=>document.querySelector(s)
 export function politicalLayer({project,sites,locate}){
- const card=$('#placeCard'),ink=$('#boundaries')
+ const ink=$('#boundaries')
  const marks=document.querySelectorAll('.pin>g'),leaders=document.querySelectorAll('#pinLeaders>g>g')
  const pins=sites.map((s,i)=>({p:project(s.coords),g:marks[i],leader:leaders[i]}))
  // Nearby positions are considered only when the anchor is occupied
@@ -66,39 +66,29 @@ export function politicalLayer({project,sites,locate}){
  const places=[],measure=document.createElement('canvas').getContext('2d')
  let selected,last,layout,lastSpan
  function clear(){
-   selected?.shape.classList.remove('active')
-   card.hidden=true;selected=null
+   if(!selected)return
+   selected.shape.classList.remove('active')
+   selected.shape.setAttribute('aria-pressed','false')
+   selected.text.classList.remove('chosen')
+   selected.text.textContent=selected.label
+   selected=null
+   if(last)draw(...last)
  }
  function show(id,focus=false){
-    clear()
-    const r=places.find(p=>p.id===id)
-    if(!r)return
-    selected=r
-    const info=regionNote(r)
-    const label=r.c==null?'Region':r.focus?'Political heartland':'Political geography'
-    r.shape.classList.add('active')
-    const element=(tag,text)=>{
-      const el=document.createElement(tag)
-      el.textContent=text
-      return el
-    }
-    const link=(source,url)=>Object.assign(element('a',source+' ↗'),{href:url,target:'_blank',rel:'noopener noreferrer'})
-    const details=$('#placeDetails'),name=element('h3',r.name)
-    name.id='placeName'
-    const links=document.createElement('div')
-    links.id='placeSources'
-    links.append(link(info.source,info.url))
-    if(info.also)links.append(link(...info.also))
-    details.replaceChildren(element('small',label+' · c. 1500'),name,element('p',info.text),links)
-    card.hidden=false
-    card.scrollTop=0
-    // Use enough of the available map to see even the smallest tints.
-    if(focus)locate(r.x,r.y,Math.max(r.min,2140,r.focus?19000/r.focus[0]:0))
-    if(last)draw(...last)
+   const r=places.find(p=>p.id===id)
+   if(!r)return
+   if(!focus&&r===selected){clear();return}
+   clear()
+   selected=r
+   r.shape.classList.add('active')
+   r.shape.setAttribute('aria-pressed','true')
+   r.text.classList.add('chosen')
+   r.text.textContent=r.name
+   if(focus)locate(r.x,r.y,Math.max(r.min,2140,r.focus?19000/r.focus[0]:0))
+   else if(last)draw(...last)
  }
- $('#closePlace').onclick=()=>{clear();$('#viewport').focus({preventScroll:true})}
  window.addEventListener('keydown',e=>{
-   if(!card.hidden&&e.key==='Escape'&&!$('#map').hidden&&!$('#methodology').open){clear();e.preventDefault()}
+   if(selected&&e.key==='Escape'&&!$('#map').hidden&&!$('#methodology').open){clear();e.preventDefault()}
  })
  // Regions can be reached directly by mouse, touch or keyboard. Keep
  // a single tab stop amongst the 177 areas and navigate by name.
@@ -173,13 +163,22 @@ export function politicalLayer({project,sites,locate}){
    const priority=selected?[selected,...places.filter(r=>r!==selected)]:places
    for(const r of priority){
      const x=sx+r.x*k,y=sy+r.y*k
-     const hw=r.width/2+3
+     const chosen=selected===r
+     if(chosen)measure.font=getComputedStyle(r.text).font
+     const hw=chosen?Math.min(w/2-3,measure.measureText(r.name).width/2+5):r.width/2+3
      let printed=false
-     if(span>=Math.max(600,at[r.id]??r.min)&&x>=0&&x<w&&y>=0&&y<h){
+     if((chosen||span>=Math.max(600,at[r.id]??r.min))&&x>=0&&x<w&&y>=0&&y<h){
        const tiny=r.focus&&r.focus[0]*k<18
        const positions=tiny?[[0,-26],[0,26],...offsets[r.id]||[]]:[[0,0],...offsets[r.id]||[]]
        if(r===selected||[75,41,63,44].includes(r.id)){
          positions.push([0,-27],[0,27],[-hw-16,0],[hw+16,0])
+       }
+       if(chosen){
+         for(let dy=0;dy<h;dy+=20)for(const sy of [1,-1]){
+           const py=y+dy*sy
+           if(py<11||py>h-11)continue
+           for(const dx of [0,-hw-17,hw+17])positions.push([Math.max(hw,Math.min(w-hw,x+dx))-x,dy*sy])
+         }
        }
        for(const [ox,oy] of positions){
          const tx=x+ox,ty=y+oy
@@ -214,10 +213,9 @@ export function politicalLayer({project,sites,locate}){
        shape.setAttribute('fill','url(#'+fill+')')
        shape.style.stroke='none'
      }
-     const title=document.createElementNS(ink.namespaceURI,'title')
-     title.textContent=name;shape.append(title)
      shape.classList.add(c==null?'culture':'state')
      shape.setAttribute('role','button')
+     shape.setAttribute('aria-pressed','false')
      shape.setAttribute('aria-label',name)
      shape.setAttribute('tabindex','-1')
      shape.onclick=()=>show(id)
@@ -234,6 +232,22 @@ export function politicalLayer({project,sites,locate}){
    places.sort((a,b)=>(at[a.id]??a.min)-(at[b.id]??b.min))
    names.push(...[...places].sort((a,b)=>a.name.localeCompare(b.name)))
    names[0].shape.setAttribute('tabindex',0)
+   // The atlas keeps the regional essays and source links in the notes.
+   const index=$('#regionIndex')
+   index?.addEventListener('toggle',()=>{
+     if(!index.open||index.querySelector('p'))return
+     for(const r of names){
+       const info=regionNote(r)
+       const text=document.createElement('p')
+       const name=document.createElement('b')
+       name.textContent=r.name
+       text.append(name,' · ',info.text,' ')
+       for(const [source,url] of [[info.source,info.url],...(info.also?[info.also]:[])]){
+         text.append(Object.assign(document.createElement('a'),{href:url,textContent:source,target:'_blank',rel:'noopener noreferrer'}),' ')
+       }
+       index.append(text)
+     }
+   })
    if(last)draw(...last)
    document.fonts.ready.then(()=>{
      for(const r of places){

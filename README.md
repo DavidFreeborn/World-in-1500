@@ -8,7 +8,7 @@ Explore 31 monuments as they may have looked around 1500. Look up at the undersi
 
 ## Exploring the buildings
 
-Choose a picture on the map or in the gallery to open a monument. Select a shaded area to read its history and see the source. With a keyboard, tab to an area and use the arrow keys to move between names. Type a letter to jump to the next name that starts with it. The [map](research/regions.md) distinguishes 66 political areas and 111 broader regions. Boundaries are approximate. Communities within a single region often had different languages, histories and rulers.
+Choose a picture on the map or in the gallery to open a monument. Select a shaded area to highlight it and see its name. Regional histories and sources are in **Research and sources**. With a keyboard, tab to an area and use the arrow keys to move between names. Type a letter to jump to the next name that starts with it. The [map](research/regions.md) distinguishes 66 political areas and 111 broader regions. Boundaries are approximate. Communities within a single region often had different languages, histories and rulers.
 
 - Drag to turn. Scroll or pinch to zoom. Double-click a detail to bring it closer. Slide the view with a right drag or two fingers.
 - Move with W, A, S and D. E raises the viewpoint and Q lowers it. Hold Shift to move faster. **Controls** contains buttons for the same movements.
@@ -16,6 +16,8 @@ Choose a picture on the map or in the gallery to open a monument. Select a shade
 - Move **Time** between 06:00 and 18:00 to see the shadows change. The path of the sun illustrates a day. It has no particular date or season.
 - **Measure** gives the straight-line distance between two points on the model. Click the points, or use Shift with the arrow keys to position the crosshair and Enter to select.
 - Select **About this monument** for the evidence behind a reconstruction. Seven sites have a wider landscape under **Controls**. The surroundings are generally less certain than the monument.
+
+At [Monks Mound](https://davidfreeborn.github.io/World-in-1500/#cahokia), **Aerial** looks across the Grand Plaza. **Summit c. 1150** takes you back to the time of a large timber building. Excavations give us its footprint. The walls and roof are a possible reconstruction. Choose **Full view** to return to 1500.
 
 ## Comparing sizes
 
@@ -86,6 +88,8 @@ node tools/check-regions.mjs
 node tools/reuse.mjs
 node tools/handoff.mjs
 node tools/orbit.mjs
+node tools/zoom.mjs
+node tools/chronology.mjs
 node tools/speed.mjs
 node tools/travel.mjs
 ```
